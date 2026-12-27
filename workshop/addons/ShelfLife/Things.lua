@@ -5,11 +5,16 @@ local P = A.Plain
 local T = {}
 A.T = T
 local function call(name, ...) local f = rawget(_G, name); if type(f) == "function" then f(...) return true end end
+local ICON = "Interface\\Icons\\"
+local function inUse(n) local b, bar = n and rawget(_G, n), rawget(_G, "MicroMenu"); return b and b:IsShown() and (not bar or b:GetParent() == bar) and b or nil end          -- (some buttons exist but aren't used on Forever)
 local BUILT = {
-  { "bags", "Bags", 133633, function() call("ToggleAllBags") end, mark = function() local f = 0; for b = 0, 4 do f = f + ((C_Container.GetContainerNumFreeSlots(b)) or 0) end return f <= 3 and f or nil end },
+  { "bags", "Bags", 133633, function() call("ToggleAllBags") end, free = function() return A.M.Free() end },
   { "char", "Character", 136516, click = "CharacterMicroButton", run = function() call("ToggleCharacter", "PaperDollFrame") end }, { "spells", "Spellbook", 133741, click = "SpellbookMicroButton", alt = "PlayerSpellsMicroButton" }, { "talents", "Talents", 136222, click = "TalentMicroButton" },
   { "quests", "Quest log", 132172, click = "QuestLogMicroButton", run = function() call("ToggleQuestLog") end }, { "social", "Friends", 132174, run = function() if A.hub.addons.buddysystem and A.hub.addons.buddysystem:Live() then A.hub.addons.buddysystem.Open() else call("ToggleFriendsFrame", 1) end end }, { "guild", "Guild", 135026, click = "GuildMicroButton", run = function() call("ToggleGuildFrame") end },
-  { "map", "World map", 134269, run = function() call("ToggleWorldMap") end }, { "mail", "Mail", 133460, run = function() end, mark = function() return HasNewMail() and "!" or nil end }, { "menu", "Game menu", 134400, run = function() if InCombatLockdown() then A:Print("not during a fight.") elseif rawget(_G, "GameMenuFrame") then GameMenuFrame:Show() end end },
+  { "map", "World map", 134269, run = function() call("ToggleWorldMap") end }, { "mail", "Mail", 133460, run = function() end, mark = function() return HasNewMail() and "!" or nil end }, { "menu", "Game menu", 134400, function() A.M.GameMenu() end },
+  { "craft", "Professions", ICON .. "Trade_BlackSmithing", click = "ProfessionMicroButton" }, { "legacy", "Legacy", ICON .. "INV_Shield_06", click = "LegacyMicroButton" }, { "achieve", "Achievements", ICON .. "INV_Shield_04", click = "AchievementMicroButton" }, { "house", "Housing", ICON .. "INV_Misc_Key_03", click = "HousingMicroButton" },
+  { "finder", "Group finder", ICON .. "INV_Misc_GroupLooking", click = "LFDMicroButton" }, { "mounts", "Mounts and pets", ICON .. "Ability_Mount_RidingHorse", click = "CollectionsMicroButton" }, { "journal", "Adventure guide", ICON .. "INV_Misc_Book_09", click = "EJMicroButton" }, { "shop", "Shop", ICON .. "INV_Misc_Coin_01", click = "StoreMicroButton" }, { "help", "Help", ICON .. "INV_Misc_QuestionMark", click = "HelpMicroButton" },
+  { "rest", "All other menu buttons", ICON .. "INV_Misc_Gear_01", run = function(_, b) local skip = {}; for _, e in ipairs(A.db.list) do if e.k == "game" then skip[e.id] = true end end if A.M.Sheet(b, skip) == nil then A:Print("all menu buttons are on the shelf already.") end end },
   { "line", "A separator", nil },
 }
 local by = {}
@@ -18,8 +23,8 @@ T.BUILT = BUILT
 -- one entry of the saved list -> what it is now. e = { k = "game" / "ours" / "item" / "spell" / "macro" / "broker", id }
 function T.Get(e)
   if e.k == "game" then local b = by[e.id]; if not b then return end
-    local btn = b.click and rawget(_G, b.click) or b.alt and rawget(_G, b.alt)
-    return { name = b[2], icon = b[3], line = e.id == "line", run = b[4] or b.run, click = btn and btn.GetName and btn:GetName(), mark = b.mark, ok = btn ~= nil or b[4] ~= nil or b.run ~= nil or e.id == "line" }
+    local btn = inUse(b.click) or inUse(b.alt)
+    return { name = b[2], icon = b[3], line = e.id == "line", run = b[4] or b.run, click = btn and btn.GetName and btn:GetName(), mark = b.mark, free = b.free, ok = btn ~= nil or b[4] ~= nil or b.run ~= nil or e.id == "line" }
   elseif e.k == "ours" then local a = A.hub.addons[e.id]; if not a then return end return { name = a.cfg.name, icon = a.MEDIA .. "icon", own = true, ok = true, run = function() if a.ShelfClick then a.ShelfClick() else a:ToggleWindow() end end, mark = a.ShelfMark }
   elseif e.k == "item" then return { name = C_Item.GetItemNameByID(e.id) or "Item " .. e.id, icon = C_Item.GetItemIconByID(e.id), item = e.id, ok = true, count = function() return C_Item.GetItemCount(e.id) end, tip = function() GameTooltip:SetItemByID(e.id) end }
   elseif e.k == "spell" then return { name = C_Spell.GetSpellName(e.id) or "Spell", icon = C_Spell.GetSpellTexture(e.id), spell = e.id, ok = true, tip = function() GameTooltip:SetSpellByID(e.id) end }

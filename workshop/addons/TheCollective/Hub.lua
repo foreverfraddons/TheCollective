@@ -58,6 +58,7 @@ local function grid(row, items, w, h, make)
   function r:Height() r:Read(); return r.h end
   return r
 end
+S.Grid = grid
 local function tile(row)
   local c = U.Button(row, "", 250, function() end, 58); c.text:Hide()
   c.i = c:CreateTexture(nil, "ARTWORK"); c.i:SetSize(32, 32); c.i:SetPoint("LEFT", 11, 0); c.i2 = U.Pic(c, "round", 32, "chosen"); c.i2:SetPoint("LEFT", 11, 0); c.i3 = U.Text(c, 15, "accent", true); c.i3:SetPoint("CENTER", c.i2)
@@ -179,8 +180,8 @@ S.WINDOW = { { "toggle", "menu", "Button in the game menu", hint = "CollectiveUI
 S.FLIGHT = { { "text", "Every flight, with the time that is left. A flight that nobody has timed yet is timed once, and known from then on." }, { "toggle", "flight.on", "Flight timer" }, { "toggle", "flight.rest", "Rest while EverArrow counts the flight itself", show = function() return C_AddOns.IsAddOnLoaded("EverArrow") end } }
 -- one slider, but every look keeps its own roundness
 for i, k in ipairs({ "round", "rail", "bare", "framed", "five" }) do table.insert(S.MAP, 6, { "slider", "map.r." .. k, "Roundness", 0, 10, 1, function(v) return v <= 0 and "square" or v >= 10 and "a circle" or ("%d%%"):format(v * 10) end, show = function() return A.db.map.style == k end }) end
-S.PAGES = { home = { "Home", homePage }, layouts = { "Layouts", layoutPage }, look = { "Colours and looks", lookPage }, moments = { "Moments", momentPage }, profiles = { "Profiles and codes", profilePage }, map = { "Minimap", function() return S.MAP end }, flight = { "Flight timer", function() return S.FLIGHT end }, window = { "Window and menu", function() return S.WINDOW end } }
-local TOP = { "home", "layouts", "look", "moments", "profiles", "map", "flight", "window" }
+S.PAGES = { home = { "Home", homePage }, layouts = { "Layouts", layoutPage }, look = { "Colours and looks", lookPage }, moments = { "Moments", momentPage }, profiles = { "Profiles and codes", profilePage }, map = { "Minimap", function() return S.MAP end }, buttons = { "Menu and bags", function() return S.BUTTONS end }, flight = { "Flight timer", function() return S.FLIGHT end }, window = { "Window and menu", function() return S.WINDOW end } }
+local TOP = { "home", "layouts", "look", "moments", "profiles", "map", "buttons", "flight", "window" }
 
 -- ---------------------------------------------------------------- the window
 local filter, clicked = "", nil

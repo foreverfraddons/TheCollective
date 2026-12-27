@@ -1,1 +1,1 @@
-{"name": "Shelf Life", "version": "0.3.2", "notes": "A row of icons at the edge of your screen that grow under the mouse: windows, game menu, bags, items, spells and macros you drag in.", "files": ["Things.lua", "Main.lua"]}
+{"name": "Shelf Life", "version": "0.4.0", "notes": "A row of icons at the edge of your screen that grow under the mouse: windows, game menu, bags, items, spells and macros you drag in.", "files": ["Things.lua", "Main.lua"], "kit": ["Menu"]}

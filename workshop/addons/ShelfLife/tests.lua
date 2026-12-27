@@ -13,3 +13,12 @@ A:Set("hide", true); W.Wait(0.2); local shelf, cells, slots = A.view(); assert(s
 A:Set("hide", false); A:Set("fight", "away"); W.Wait(0.1); W.Fight(true); assert(not shelf:IsShown()); W.Fight(false); W.Wait(0.1); assert(shelf:IsShown())
 for _, e in ipairs({ "TOP", "LEFT", "RIGHT", "BOTTOM" }) do A:Set("edge", e); W.Wait(0.1); for _, l in ipairs(A.cfg.looks) do A:UseLook(l.id); W.Wait(0.1) end end
 A.db.list = { 5, { k = "x", id = {} }, { k = "game", id = "nothing" }, { k = "game", id = "map" } }; A.cfg.check(A.db); A:Changed("list"); W.Wait(0.2); assert(#A.shown == 1)
+--# menu buttons on the shelf, the rest behind one icon, the bag with its free places
+W.Micro()
+--START
+local T = A.T; for _, id in ipairs({ "craft", "legacy", "finder", "mounts", "shop", "char" }) do assert(T.Get({ k = "game", id = id }).ok, id) end for _, id in ipairs({ "house", "journal", "help", "achieve" }) do assert(not T.Get({ k = "game", id = id }).ok, id) end
+A.Put({ k = "game", id = "rest" }); A.Put({ k = "game", id = "finder" }); W.Wait(0.3); local _, cells, slots = A.view(); local r, b, c
+for i, t in ipairs(A.shown) do if t.e.id == "rest" then r = slots[i] elseif t.e.id == "bags" then b = cells[i] elseif t.e.id == "char" then c = slots[i] end end
+assert(b.n:GetText() == tostring(A.M.Free()), b.n:GetText()); W.Press(c); assert(W.opened[1] == "Character")
+W.Press(r); local s = A.M.view(); assert(s:IsVisible()); local n = 0; for _, q in ipairs(s.b) do if q:IsShown() then n = n + 1; assert(q.x.id ~= "finder" and q.x.id ~= "char" and q.x.id ~= "menu") end end assert(n == 6, n); W.Press(r); assert(not s:IsShown())
+for i, t in ipairs(A.shown) do if t.e.id == "menu" then GameMenuFrame = rawget(_G, "GameMenuFrame") or CreateFrame("Frame", "GameMenuFrame", UIParent); GameMenuFrame:Hide(); W.Press(slots[i]); assert(GameMenuFrame:IsShown(), "the game menu") end end A:Set("put.menu", true); W.Wait(0.3); assert(not MicroMenuContainer:IsVisible() and BagsBar:IsVisible()); A:Set("put.menu", false); W.Wait(0.3); assert(MicroMenuContainer:IsVisible())

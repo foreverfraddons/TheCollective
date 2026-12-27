@@ -7,7 +7,7 @@ local shelf, cells, slots, grow, fight, undo, bye = nil, {}, {}, nil, false, nil
 local EDGES = { { "BOTTOM", "Bottom" }, { "TOP", "Top" }, { "LEFT", "Left" }, { "RIGHT", "Right" } }
 local MOST = 40
 local function g(id) return { k = "game", id = id } end
-local defaults = { style = "plank", edge = "BOTTOM", size = 48, big = 175, gap = 8, at = 0, off = 6, back = 0.85, few = 5, hide = false, fight = "stay", marks = "number", names = true, xp = false, first = { g("char"), g("spells"), g("quests"), g("map"), g("line"), g("bags"), g("social"), g("menu") } }
+local defaults = { style = "plank", edge = "BOTTOM", size = 48, big = 175, gap = 8, at = 0, off = 6, back = 0.85, few = 5, hide = false, fight = "stay", marks = "number", names = true, xp = false, put = { menu = false, bags = false }, first = { g("char"), g("spells"), g("quests"), g("map"), g("line"), g("bags"), g("social"), g("menu") } }
 defaults.list = defaults.first; defaults.first = nil
 local looks = {
   { id = "plank", name = "Plank", about = "The icons stand on a plank.", values = { style = "plank", size = 48, gap = 8, big = 175, back = 0.85 } }, { id = "loose", name = "Loose", about = "Only the icons, nothing behind them.", values = { style = "loose", size = 44, gap = 10, big = 190, back = 0 } },
@@ -35,6 +35,7 @@ local function face(c, t, style, far)
   if t.own then c.pic:SetTexCoord(-0.12, 1.12, -0.12, 1.12) else c.pic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
   if t.icon then c.pic:SetTexture(t.icon) end
   local n = t.count and t.count() or nil; c.n:SetText(n and (n ~= 1 or A.db.few > 0) and not far and n or ""); U.Wear(c.n, n and n <= A.db.few and "bad" or "text"); c.pic:SetDesaturated(n == 0)
+  if t.free and not far then local q = A.Try(t.free) or 0; c.n:SetText(q); U.Wear(c.n, q <= 3 and "bad" or "text") end
   local how = A.db.marks
   local m = how ~= "off" and t.mark and A.Try(t.mark) or nil
   c.badge:SetShown(m ~= nil and m ~= false); if m then c.badge.t:SetText(how == "number" and tostring(m) or ""); c.badge:SetScale(how == "number" and 1 or 0.6) end
@@ -200,8 +201,8 @@ function A.Vis()
   end
   shelf.show:SetAlpha(want); shelf.strip:SetShown(shelf:IsShown() and want == 0 and not (fight and d.fight == "away"))
 end
-function A.OnRefresh() if not A:Safe("apply", apply) then calm() end end
-function A.OnOff() grow = A:Stop(grow); A:Safe("apply", apply) end
+function A.OnRefresh() A.M.Away("menu", A.db.put.menu); A.M.Away("bags", A.db.put.bags); if not A:Safe("apply", apply) then calm() end end
+function A.OnOff() A.M.Away("menu", false); A.M.Away("bags", false); grow = A:Stop(grow); A:Safe("apply", apply) end
 function A.OnArrange() A.Vis() end
 A:On("PLAYER_REGEN_DISABLED", function() fight = true; if A.db.fight == "away" then shelf:Hide() end A.Vis() end)          -- (still allowed at this very moment)
 A:On("PLAYER_REGEN_ENABLED", function() fight = false; A.OnRefresh() end)
@@ -236,7 +237,7 @@ end
 local pages = {
   { name = "On the shelf", { "custom", 200, board } },
   { name = "How it stands", { "choice", "edge", "Edge of the screen", EDGES }, { "slider", "at", "Along the edge", -900, 900, 10 }, { "slider", "off", "Away from the edge", 0, 200, 2 }, { "slider", "size", "Size of the icons", 24, 80, 1 }, { "slider", "big", "They grow to", 100, 250, 5, function(v) return v .. "%" end }, { "slider", "gap", "Space between", 0, 30, 1 }, { "slider", "back", "Strength of the plank", 0, 1, 0.05, function(v) return ("%d%%"):format(v * 100 + 0.5) end, show = function() return A.db.style == "plank" end } },
-  { name = "When", { "slider", "few", "Count turns red when I have this many left", 0, 50, 1, function(v) return v == 0 and "never" or v end, hint = "For potions, food and whatever else you put on the shelf." }, { "toggle", "hide", "Hide until the mouse is near", hint = "A thin strip stays at the edge." }, { "choice", "fight", "During a fight", { { "stay", "It stays" }, { "away", "It goes away" } }, hint = "Adding and moving icons waits until the fight is over." }, { "choice", "marks", "Marks for mail and full bags", { { "number", "Number" }, { "dot", "Dot" }, { "off", "Off" } } }, { "toggle", "names", "Names under the mouse" }, { "toggle", "xp", "Experience line on the plank" } },
+  { name = "When", { "slider", "few", "Count turns red when I have this many left", 0, 50, 1, function(v) return v == 0 and "never" or v end, hint = "For potions, food and whatever else you put on the shelf." }, { "toggle", "hide", "Hide until the mouse is near", hint = "A thin strip stays at the edge." }, { "choice", "fight", "During a fight", { { "stay", "It stays" }, { "away", "It goes away" } }, hint = "Adding and moving icons waits until the fight is over." }, { "choice", "marks", "Marks for mail and full bags", { { "number", "Number" }, { "dot", "Dot" }, { "off", "Off" } } }, { "toggle", "names", "Names under the mouse" }, { "toggle", "xp", "Experience line on the plank" }, { "toggle", "put.menu", "Put the game's menu buttons away", hint = "All other menu buttons, on the first page, is an icon with the rest of them.", show = function() return not A.M.Ruled() end }, { "toggle", "put.bags", "Put the game's bag buttons away", show = function() return not A.M.Ruled() end } },
 }
 local function preview(box)
   local f, c = CreateFrame("Frame", nil, box), {}
@@ -266,7 +267,7 @@ end
 local editor = { grip = function(_, id) return id == "*" and { w = "size", h = "size" } or nil end, parts = { n = { "few" }, badge = { "marks" } }, kinds = { { "icon", "An icon" } }, make = function(h) local c = newCell(h); c:SetPoint("CENTER"); return c end, size = function() return A.db.size, A.db.size end,
   draw = function(c) c:SetSize(A.db.size, A.db.size); c.shade:Hide(); c.back:Hide(); c.line:Hide(); c.dot:Hide(); c.pic:SetTexture(136048); c.pic:Show(); c.n:SetText("12"); c.badge:Show(); c.badge.t:SetText("3"); c.badge:SetScale(1); A:Fit(c, "icon") end,
   rows = function() return { { "slider", "size", "Size", 24, 80, 1 }, { "slider", "gap", "Space between", 0, 30, 1 }, { "slider", "big", "How big under the mouse", 100, 220, 5 } } end }
-A:Setup({ editor = editor, name = "Shelf Life", slug = "shelflife", rev = 5, version = "0.3.2", rival = function() return A.CC("dockMode") and "Command Center's dock" or nil end, slash = { "shelf", "shelflife" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, open = { list = true }, check = check,
+A:Setup({ editor = editor, name = "Shelf Life", slug = "shelflife", rev = 6, version = "0.4.0", rival = function() return A.CC("dockMode") and "Command Center's dock" or nil end, slash = { "shelf", "shelflife" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, open = { list = true }, check = check,
   start = function()
     A.Try(import)
     A:Safe("build", function()

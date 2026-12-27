@@ -250,7 +250,7 @@ function Frame:SetPropagateKeyboardInput(v) if W.combat then error("blocked in a
 function Frame:EnableKeyboard(v) self._keyboard = v end
 function Frame:GetFrameLevel() return self._SetFrameLevel or (self._parent and self._parent.GetFrameLevel and self._parent:GetFrameLevel() + 1 or 0) end
 function Frame:GetFrameStrata() local f = self; while f do if f._SetFrameStrata then return f._SetFrameStrata end f = f._parent end return "MEDIUM" end
-function Frame:SetMovable() end function Frame:SetResizable() end function Frame:IsMovable() return true end function Frame:IsMouseEnabled() return self._EnableMouse == true end
+function Frame:SetMovable() end function Frame:SetResizable() end function Frame:IsMovable() return true end function Frame:IsMouseWheelEnabled() return self._EnableMouseWheel == true end function Frame:IsMouseEnabled() return self._EnableMouse == true end
 function Frame:SetAttribute(k, v) guard(self, "SetAttribute"); self._attr[k] = v; if self._scripts.OnAttributeChanged then W.call(self._scripts.OnAttributeChanged, self, k, v) end end
 function Frame:GetAttribute(k) return self._attr[k] end
 function Frame:GetChildren() return unpack(self._kids) end function Frame:GetNumChildren() return #self._kids end function Frame:GetRegions() return unpack(self._regions) end
@@ -464,10 +464,10 @@ C_Item = { GetItemInfo = function(k) local i = W.items[tonumber(k) or tonumber(r
   GetItemInfoInstant = function(k) local id = tonumber(k) or tonumber(rawtostring(k):match("item:(%d+)")); local i = W.items[id]; if i then return id, "Item", "Item", i.loc or "", i.icon or 134000, 0, 0 end end,
   GetItemIconByID = function(id) local i = W.items[id]; return i and (i.icon or 134000) end, GetItemNameByID = function(id) local i = W.items[id]; return i and i.name end, GetItemCount = function(id) local n = 0; for _, b in pairs(W.bags) do for _, s in pairs(b) do if s.itemID == id then n = n + s.stackCount end end end return n end,
   GetItemQualityByID = function(id) local i = W.items[id]; return i and i.q or 1 end, RequestLoadItemDataByID = function() end, GetItemSpell = function(id) local i = W.items[id]; if i and i.spell then return "Use", i.spell end end }
-C_Container = { GetContainerNumSlots = function(b) return b == 0 and 16 or (b >= 1 and b <= 4 and (W.bagSize or 0)) or 0 end, GetContainerNumFreeSlots = function(b) local n = C_Container.GetContainerNumSlots(b); for _ in pairs(W.bags[b] or {}) do n = n - 1 end return n, 0 end,
+C_Container = { ContainerIDToInventoryID = function(b) return 30 + b end, GetContainerNumSlots = function(b) return b == 0 and 16 or (b >= 1 and b <= 4 and (W.bagSize or 0)) or 0 end, GetContainerNumFreeSlots = function(b) local n = C_Container.GetContainerNumSlots(b); for _ in pairs(W.bags[b] or {}) do n = n - 1 end return n, 0 end,
   GetContainerItemInfo = function(b, s) return W.bags[b] and W.bags[b][s] end, GetContainerItemID = function(b, s) local i = W.bags[b] and W.bags[b][s]; return i and i.itemID end, GetContainerItemLink = function(b, s) local i = W.bags[b] and W.bags[b][s]; return i and "item:" .. i.itemID end,
   GetItemCooldown = function(id) local c = W.cds["i" .. id]; if c then return c[1], c[2], 1 end return 0, 0, 1 end, UseContainerItem = function() error("UseContainerItem is blocked for addons", 2) end }
-function GetInventoryItemID(_, s) return W.gear[s] and W.gear[s].id end function GetInventoryItemLink(_, s) return W.gear[s] and "item:" .. W.gear[s].id end function GetInventoryItemTexture(_, s) return W.gear[s] and 135000 end
+function GetInventoryItemID(_, s) return W.gear[s] and W.gear[s].id end function GetInventoryItemLink(_, s) return W.gear[s] and "item:" .. W.gear[s].id end function GetInventoryItemTexture(_, s) return W.gear[s] and 135000 end function GetInventoryItemTexture(_, s) return W.gear[s] and 133633 or nil end function PutItemInBackpack() end function PutItemInBag() end function PickupBagFromSlot() end
 function GetInventoryItemDurability(s) local g = W.gear[s]; if g then return g.cur, g.max end end function GetInventoryItemCooldown(_, s) local g = W.gear[s]; if g and g.cd then return g.cd[1], g.cd[2], 1 end return 0, 0, 1 end
 function GetInventoryItemQuality(_, s) return W.gear[s] and W.gear[s].q or nil end function GetInventoryItemCount(_, s) return W.gear[s] and W.gear[s].n or 1 end function GetInventorySlotInfo(n) return ({ AmmoSlot = 0 })[n] or 1, 0 end
 function UnitCastingInfo(u) local z = W.casts and W.casts[u]; if z and not z.channel then local h = z.hide and W.Hide or function(v) return v end; return h(z.name), h(z.name), 136000, h(z.s * 1000), h((z.s + z.d) * 1000), false, "id", h(z.no or false), 1 end local c = W.cast; if u == "player" and c and not c.channel then return c.name, c.name, 136000, c.s * 1000, (c.s + c.d) * 1000, false, "id", false, c.id end end
@@ -600,3 +600,24 @@ do local function cover(c, names) for _, n in ipairs(names) do local real = c[n]
   for _, c in ipairs({ Texture, Frame, StatusBar, Button }) do cover(c, { "GetPoint", "GetRect", "GetSize", "GetCenter" }) end
 end
 function UnitHealthMissing(u) return W.Hide(28) end function UnitPowerMissing(u) return W.Hide(45) end
+
+-- the game's menu buttons and bags, for tests that need them
+function W.Micro()
+  if rawget(_G, "MicroMenu") then return end
+  CreateFrame("Frame", "MicroMenuContainer", UIParent); CreateFrame("Frame", "MicroMenu", MicroMenuContainer); MicroMenuContainer:SetSize(300, 40); MicroMenuContainer:SetPoint("BOTTOMRIGHT", -10, 10)
+  W.opened = {}
+  for _, n in ipairs({ "Character", "Profession", "Spellbook", "Talent", "Legacy", "QuestLog", "Guild", "LFD", "Collections", "Store", "MainMenu" }) do
+    local b = CreateFrame("Button", n .. "MicroButton", MicroMenu); b.PushedBackground = CreateFrame("Frame", nil, b); b.PushedBackground:Hide(); b.FlashBorder = CreateFrame("Frame", nil, b); b.FlashBorder:Hide()
+    b:SetScript("OnClick", function() if n == "MainMenu" and not b:IsMouseOver() then return end W.opened[#W.opened + 1] = n; b.PushedBackground:SetShown(not b.PushedBackground:IsShown()) end)
+  end
+  local h = CreateFrame("Button", "HelpMicroButton", MicroMenu); h:Hide()
+  CreateFrame("Frame", "BagsBar", UIParent); BagsBar:SetSize(200, 45); BagsBar:SetPoint("BOTTOMRIGHT", -10, 60)
+  for _, n in ipairs({ "MainMenuBarBackpackButton", "CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot", "KeyRingButton" }) do local b = CreateFrame("Button", n, BagsBar); b:SetScript("OnClick", function() W.opened[#W.opened + 1] = n end) end
+end
+-- press one of our protected buttons the way the game does
+function W.Press(b, btn)
+  btn = btn or "LeftButton"; local s = btn == "RightButton" and "2" or "1"
+  local pre, post = b:GetScript("PreClick"), b:GetScript("PostClick"); if pre then pre(b, btn) end
+  local t = b:GetAttribute("type" .. s) or b:GetAttribute("type"); if t == "click" then local d = b:GetAttribute("clickbutton" .. s) or b:GetAttribute("clickbutton"); d:GetScript("OnClick")(d, btn) end
+  if post then post(b, btn) end for _, fn in ipairs(b._hooks and b._hooks.PostClick or {}) do fn(b, btn) end
+end

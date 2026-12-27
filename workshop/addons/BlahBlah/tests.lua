@@ -41,3 +41,11 @@ ChatFrame2:Hide(); A:Set("log", true); W.Wait(0.1); assert(T2:GetAlpha() == 1 an
 A:Set("log", false); W.Wait(0.1); assert(T2:GetAlpha() == 0); ChatFrame2.isDocked = nil; A.OnRefresh(); W.Wait(0.1); assert(T2:GetAlpha() == 1 and T2:IsMouseEnabled())
 A:Set("on", false); W.Wait(0.1); assert(T1:GetAlpha() == 1 and T1:IsMouseEnabled() and E:GetAlpha() == 0.35 and E._own == false)
 assert(A.L.NoTime("00:47 hi") == "hi" and A.L.NoTime("[18:05:11] hi") == "hi" and A.L.NoTime("[Borin]: 12:30 ok") == "[Borin]: 12:30 ok")
+
+--# the wheel reaches our lines: the game's see-through window above them gives it up, and takes it back when we go
+local c = ChatFrame1; c:EnableMouseWheel(true); c.ScrollBar = CreateFrame("Frame", nil, c); c.ScrollBar:EnableMouse(true); c.ScrollBar:EnableMouseWheel(true); local k = CreateFrame("Button", nil, c.ScrollBar); k:EnableMouse(true); c.ScrollToBottomButton = CreateFrame("Button", nil, c); c.ScrollToBottomButton:EnableMouse(true)
+W.k = k; ChatTypeInfo = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1, id = 1 } end })
+--START
+local c, k = ChatFrame1, W.k; for i = 1, 40 do W.gameChat("[Borin] says: " .. i, "SAY") end W.Wait(0.2)
+assert(not c:IsMouseWheelEnabled() and not c.ScrollBar:IsMouseEnabled() and not c.ScrollBar:IsMouseWheelEnabled() and not k:IsMouseEnabled() and not c.ScrollToBottomButton:IsMouseEnabled()); local m = A.view().lines; assert(m:IsMouseWheelEnabled()); m:GetScript("OnMouseWheel")(m, 1); assert(m:GetScrollOffset() == 3); A.OnRefresh()
+A:Set("on", false); W.Wait(0.2); assert(c:IsMouseWheelEnabled() and c.ScrollBar:IsMouseEnabled() and k:IsMouseEnabled() and c.ScrollToBottomButton:IsMouseEnabled())

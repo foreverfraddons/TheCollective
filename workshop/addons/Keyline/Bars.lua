@@ -140,7 +140,7 @@ function B.PutAway()
   attic = CreateFrame("Frame"); attic:Hide()
   local list = A.Copy(GAME)
   if A.db.hideXP and not A.hub.collective then list[#list + 1] = "StatusTrackingBarManager" end
-  if A.db.hideMenu then list[#list + 1] = "MicroMenuContainer"; list[#list + 1] = "BagsBar" end
+  local c = A.hub.addons.thecollective; if A.db.hideMenu and not (c and (c.db == nil or c.db.on)) then list[#list + 1] = "MicroMenuContainer"; list[#list + 1] = "BagsBar" end
   for _, n in ipairs(list) do local f = rawget(_G, n); if type(f) == "table" and f.SetParent then f:SetParent(attic) end end
   B.away = true
 end

@@ -32,3 +32,12 @@ LibStub = function() return { RegisterCallback = function() end, DataObjectItera
 --START
 A.db.bars[1].when = "calm"; A.PutBlock("f:Recount", "left", 1); W.Wait(0.2); assert(A.bars[1].cells[1].text:GetText() == "12.5k"); A.bars[1].cells[1]:Click(); assert(W.fed)
 W.Fight(true); assert(not A.bars[1]:IsShown()); W.Fight(false); assert(A.bars[1]:IsShown())
+--# the word Menu opens a sheet with all the game's buttons; a fight shuts it; the game's own can go
+W.Micro()
+--START
+A.PutBlock("menu", "right", 1); W.Wait(0.3); local c; for _, x in ipairs(A.bars[1].cells) do if x:IsShown() and x.block.id == "menu" then c = x end end assert(c)
+c:GetScript("OnClick")(c, "LeftButton"); local s = A.M.view(); assert(s:IsVisible()); local n = 0; for _, b in ipairs(s.b) do if b:IsShown() then n = n + 1 end end assert(n == 11, n)
+assert(not (A.bars[1].IsProtected and A.bars[1]:IsProtected()), "the bar stays free in a fight"); local _, to = s:GetPoint(1); assert(to == UIParent, "never hung on the bar")
+W.Press(s.b[4]); assert(W.opened[1] == "Talent" and not s:IsShown()); c:GetScript("OnClick")(c, "LeftButton"); assert(s:IsVisible()); c:GetScript("OnClick")(c, "LeftButton"); assert(not s:IsShown(), "again shuts it"); c:GetScript("OnClick")(c, "LeftButton"); s.catch:GetScript("OnClick")(s.catch); assert(not s:IsShown())
+c:GetScript("OnClick")(c, "LeftButton"); W.Fight(true); assert(not s:IsShown()); c:GetScript("OnClick")(c, "LeftButton"); assert(not s:IsShown()); W.Fight(false)
+A:Set("put.menu", true); A:Set("put.bags", true); W.Wait(0.3); assert(not MicroMenuContainer:IsVisible() and not BagsBar:IsVisible()); A:Set("on", false); W.Wait(0.3); assert(MicroMenuContainer:IsVisible() and BagsBar:IsVisible())

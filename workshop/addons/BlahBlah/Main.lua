@@ -158,6 +158,15 @@ local function typing(n, on)
 end
 -- links in the see-through window under ours must not catch a click meant for our lines
 local function links(f, on) if type(f) == "table" and f.SetHyperlinksEnabled then f:SetHyperlinksEnabled(not on and not f.isUninteractable) end end
+-- the see-through window lies above ours: it must not take the wheel, nor its scroll bar and corner a click. (off = how each of them was)
+local off = {}
+local function still(f, on, depth)
+  if type(f) ~= "table" or not f.EnableMouse or f.IsForbidden and f:IsForbidden() then return end
+  if on then if not off[f] then off[f] = { f:IsMouseEnabled() and true or false, f.IsMouseWheelEnabled and f:IsMouseWheelEnabled() and true or false } end f:EnableMouse(false); if f.EnableMouseWheel then f:EnableMouseWheel(false) end
+  elseif off[f] then local was = off[f]; off[f] = nil; f:EnableMouse(was[1]); if f.EnableMouseWheel then f:EnableMouseWheel(was[2]) end end
+  if depth and depth > 0 and f.GetChildren then for _, k in ipairs({ f:GetChildren() }) do still(k, on, depth - 1) end end
+end
+local function hands(f, on) if type(f) ~= "table" then return end still(f, on); still(f.ScrollBar, on, 3); still(f.ScrollToBottomButton, on); still(f.ResizeButton, on) end
 -- the combat log: only hidden while it is one of the tabs. Pulled out to a window of its own, it stays.
 local function keepLog() local f = rawget(_G, "ChatFrame2"); return A.db.log or type(f) == "table" and not f.isDocked end
 local function quiet(want)
@@ -165,6 +174,7 @@ local function quiet(want)
     local on = want and not (i == 2 and keepLog())
     local n = "ChatFrame" .. i
     fade(n, on); fade(n .. "Tab", on); fade(n .. "ButtonFrame", on); typing(n .. "EditBox", on)
+    hands(rawget(_G, n), on)
     if on or watched[n .. "Tab"] then deaf(n .. "Tab", on); local f = rawget(_G, n); links(f, on); local b = rawget(_G, n .. "ButtonFrame"); local m = type(b) == "table" and b.minimizeButton; if type(m) == "table" and m.EnableMouse then m:EnableMouse(not on) end end
   end
   if want or watched.ChatFrame1Tab then deaf("ChatFrameMenuButton", want); deaf("ChatFrameChannelButton", want) end
@@ -235,5 +245,5 @@ local function preview(parent)
       f.l[i]:SetFont(STANDARD_TEXT_FONT, math.min(d.font, 15), d.style == "air" and "OUTLINE" or ""); f.l[i]:SetText(s); f.l[i]:ClearAllPoints(); f.l[i]:SetPoint("TOPLEFT", list and 118 or 12, (d.tabsUp and not list and -30 or -10) - (i - 1) * (math.min(d.font, 15) + 5 + math.min(d.gap, 5))); f.l[i]:SetPoint("RIGHT", -10, 0); f.l[i]:SetAlpha(d.style == "air" and 0.4 + i * 0.12 or 1) end
   end
 end
-A:Setup({ name = "Blah Blah", slug = "blahblah", rev = 6, version = "0.2.3", rivals = { "EllesmereUIChat", "Chattynator", "Prat-3.0", "Glass", "PavChat", "BazChat", "ElvUI" }, slash = { "blah", "blahblah" }, words = "copy, find", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 160, open = { tabs = true }, check = check, quiet = { PLAYER_LOGOUT = true },
+A:Setup({ name = "Blah Blah", slug = "blahblah", rev = 7, version = "0.2.4", rivals = { "EllesmereUIChat", "Chattynator", "Prat-3.0", "Glass", "PavChat", "BazChat", "ElvUI" }, slash = { "blah", "blahblah" }, words = "copy, find", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 160, open = { tabs = true }, check = check, quiet = { PLAYER_LOGOUT = true },
   command = function(w, rest) if not A:Live() then return end if w == "copy" then A.Copy_("") return true elseif w == "find" then A.Copy_(rest) return true end end })

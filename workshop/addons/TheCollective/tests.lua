@@ -288,3 +288,48 @@ local k = h.addons.keyline; local f = k.SizeOf; k.SizeOf = nil; assert(S.Edit(tr
 --# the game's experience bar has one switch, here, and it works at once
 local f = rawget(_G, "StatusTrackingBarManager"); if not f then f = CreateFrame("Frame", "StatusTrackingBarManager", UIParent) end
 A.S.GameXP(); A:Set("hideXP", false); W.Wait(0.2); assert(f:IsVisible(), "seen"); A:Set("hideXP", true); W.Wait(0.2); assert(not f:IsVisible(), "gone"); A:Set("on", false); W.Wait(0.2); assert(f:IsVisible(), "off: the game's own again"); A:Set("on", true)
+--# menu buttons and bags: one choice for all of them, each choice does what it says and gives back what was there
+--LOAD FreshPaint
+--LOAD Keyline
+--LOAD ShelfLife
+--LOAD Tidbits
+W.Micro()
+--START
+W.Wait(3); local N, h = A.S.N, A.hub.addons; local m, b = MicroMenuContainer, BagsBar; assert(m:IsVisible() and b:IsVisible(), "nothing changed by itself")
+local function seen(a, c, why) W.Wait(0.4); assert(m:IsVisible() == a, why .. " buttons"); assert(b:IsVisible() == c, why .. " bags") end
+A.S.Open("buttons"); W.Wait(0.2)
+assert(N.Choose("menu", "row")); seen(false, true, "row"); assert(h.freshpaint.R.view():IsVisible()); assert(N.Choose("bags", "row")); seen(false, false, "row")
+N.Choose("menu", "bar"); seen(false, false, "bar"); assert(not h.freshpaint.R.view():IsShown() and h.tidbits.db.put.menu); local on; for _, x in ipairs(h.tidbits.db.bars) do for _, g in ipairs({ "left", "mid", "right" }) do for _, id in ipairs(x[g]) do if id == "menu" then on = true end end end end assert(on)
+N.Choose("menu", "dock"); seen(false, false, "dock"); on = nil; for _, e in ipairs(h.shelflife.db.list) do if e.id == "rest" then on = true end end assert(on and not h.tidbits.db.put.menu)
+h.shelflife:Set("on", false); W.Wait(0.5); assert(N.Now("menu") == "game"); seen(true, false, "dock is off"); assert(not N.Choose("bags", "dock")); h.shelflife:Set("on", true); seen(false, false, "dock is back")
+N.Choose("menu", "gone"); N.Choose("bags", "game"); seen(false, true, "gone"); N.Choose("bags", "gone"); seen(false, false, "gone")
+W.cursor = { 500, 500 }; N.Choose("menu", "edge"); N.Choose("bags", "edge"); W.Wait(1.2); assert(m:IsVisible() and m:GetAlpha() == 0 and b:GetAlpha() == 0); W.Fight(true); W.cursor = { 500, 0 }; W.Wait(0.3); assert(m:GetAlpha() == 1 and b:GetAlpha() == 1); W.cursor = { 500, 500 }; W.Wait(1.2); assert(m:GetAlpha() == 0); W.Fight(false)
+A:Set("on", false); W.Wait(0.4); assert(m:IsVisible() and m:GetAlpha() == 1 and b:GetAlpha() == 1); A:Set("on", true); N.Choose("menu", "game"); N.Choose("bags", "game"); seen(true, true, "game"); assert(m:GetAlpha() == 1 and b:GetAlpha() == 1)
+--# the round button: everything fans out on the screen, wherever it stands, in a fight too; clicks reach the real buttons
+W.Micro()
+--START
+W.Wait(3); local N = A.S.N; N.Choose("menu", "round"); N.Choose("bags", "round"); W.Wait(0.4); local hold, btn, ring, fan, air = N.view(); assert(hold:IsVisible() and not ring:IsShown() and not MicroMenuContainer:IsVisible() and not BagsBar:IsVisible()); assert(#fan.now == 17, #fan.now)
+local sw, sh = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
+for _, at in ipairs({ { 0, 0 }, { sw - 22, -sh + 22 }, { -sw + 22, sh - 22 }, { 0, -sh + 22 }, { sw - 22, 0 } }) do
+  A:MoveTo("round", at[1], at[2]); W.Wait(0.3); assert(#fan.now == 17); local cx, cy = A.Spot(hold)
+  for i, x in ipairs(fan.now) do local s = x.spot; assert(math.abs(cx + s[1]) <= sw - 17 and math.abs(cy + s[2]) <= sh - 17, "on the screen " .. i); assert(math.sqrt(s[1] ^ 2 + s[2] ^ 2) > 22 + 17, "not over the button"); for j = 1, i - 1 do local q = fan.now[j].spot; local d = math.sqrt((s[1] - q[1]) ^ 2 + (s[2] - q[2]) ^ 2); assert(d >= 34 * 1.05, i .. " and " .. j .. ": " .. d) end end
+end
+ring:Show(); N.Fan(); W.Wait(0.5); assert(air:IsShown() and fan.char.v:GetAlpha() == 1); W.Press(fan.char); assert(W.opened[1] == "Character"); W.Press(fan[0]); assert(W.opened[2] == "MainMenuBarBackpackButton"); ring:Hide(); W.Wait(0.5); assert(not air:IsShown())
+GameMenuFrame = rawget(_G, "GameMenuFrame") or CreateFrame("Frame", "GameMenuFrame", UIParent); local g = GameMenuFrame; g:Hide(); W.Press(btn); assert(g:IsShown(), "the game menu"); W.Press(btn); assert(not g:IsShown()); W.Press(fan.menu); assert(g:IsShown()); g:Hide(); W.Press(btn, "RightButton"); assert(W.opened[3] == "MainMenuBarBackpackButton" and not g:IsShown()); assert(btn:GetAttribute("_onenter"):find("RegisterAutoHide"))
+W.Fight(true); A:Set("buttons.size", 60); W.Event("BAG_UPDATE_DELAYED"); btn._hooks.OnEnter[1](btn); W.Wait(0.3); assert(hold:GetWidth() == 44); W.Fight(false); W.Wait(0.3); assert(hold:GetWidth() == 60)
+A:Set("buttons.anim", false); ring:Show(); assert(fan.char.v:GetAlpha() == 1); ring:Hide(); N.Choose("menu", "game"); W.Wait(0.3); assert(hold:IsShown() and #fan.now == 6 and MicroMenuContainer:IsVisible()); N.Choose("bags", "game"); W.Wait(0.3); assert(not hold:IsShown() and BagsBar:IsVisible())
+--# what the action bars hid before comes along
+--LOAD Keyline
+W.Micro()
+--START
+W.Wait(3); local k = A.hub.addons.keyline; assert(MicroMenuContainer:GetParent() == UIParent); k.db.hideMenu = true; k.db.on = false; A.db.buttons.took = false; A.S.N.Start(); W.Wait(0.5); assert(A.db.buttons.menu == "game", "action bars are off"); k.db.on = true; A.db.buttons.took = false; A.S.N.Start(); W.Wait(0.5); assert(A.hub.attic:GetParent() == UIParent); assert(A.db.buttons.menu == "gone" and A.db.buttons.bags == "gone" and not MicroMenuContainer:IsVisible())
+
+--# an addon's own choice comes along; a layout without the word on the bar gets it back; switched off = their own switches again
+--LOAD FreshPaint
+--LOAD Tidbits
+W.Micro()
+--START
+W.Wait(3); local N, h = A.S.N, A.hub.addons; A.db.buttons.took = false; A.db.buttons.menu = "game"; h.freshpaint.db.row.menu = true; N.Start(); W.Wait(0.5); assert(A.db.buttons.menu == "row" and h.freshpaint.db.row.menu)
+N.Choose("menu", "bar"); W.Wait(0.4); local t = h.tidbits; local function word() for _, b in ipairs(t.db.bars) do for _, g in ipairs({ "left", "mid", "right" }) do for i, id in ipairs(b[g]) do if id == "menu" then return b[g], i end end end end end
+local g, i = word(); assert(g); table.remove(g, i); t:Changed("bars"); W.Wait(0.4); assert(not word()); A:Fire("SCREEN"); W.Wait(0.6); assert(word(), "back")
+assert(t.M.Ruled()); A:Set("on", false); W.Wait(0.3); assert(not t.M.Ruled() and not h.freshpaint.M.Ruled())

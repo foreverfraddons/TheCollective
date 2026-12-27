@@ -24,7 +24,7 @@ m:Hide(); m:ClearAllPoints(); m:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -11
 W.cursor = { 0, 0 }; g:GetScript("OnDragStart")(g); W.cursor = { 9000, 9000 }; W.Wait(0.1); g:GetScript("OnDragStop")(g); local x2, y2, _, h2 = A.Spot(m); assert(x2 - 170 <= UIParent:GetWidth() / 2 - 79 and y2 + h2 / 2 <= UIParent:GetHeight() / 2 + 1, "in reach")
 V.All(); local x3 = A.Spot(m); assert(math.abs(x3 - x0 - 24) < 1, "home " .. x3 .. " " .. x0); A:Set("move", false); W.Wait(0.1); assert(not g:IsShown())
 -- the list: no name twice, every group known, all in the settings
-local ids, groups, n = {}, {}, 0; for _, q in ipairs(A.B.GROUPS) do groups[q] = true end for _, w in ipairs(A.B.WINDOWS) do assert(not ids[w[1]], w[1]); ids[w[1]] = true; assert(groups[w[4]], w[4]); n = n + 1 end; local t = 0; for _, o in ipairs(A.cfg.pages[1]) do if o[1] == "toggle" then t = t + 1 end end assert(t == n and n > 50, t .. " " .. n)
+local ids, groups, n = {}, {}, 0; for _, q in ipairs(A.B.GROUPS) do groups[q] = true end for _, w in ipairs(A.B.WINDOWS) do assert(not ids[w[1]], w[1]); ids[w[1]] = true; assert(groups[w[4]], w[4]); n = n + 1 end; local t = 0; for _, o in ipairs((function() for _, p in ipairs(A.cfg.pages) do if p.name == "Windows" then return p end end end)()) do if o[1] == "toggle" then t = t + 1 end end assert(t == n and n > 50, t .. " " .. n)
 --# windows the game places itself are left alone; a big map is not dragged to the small one's place; switched off = back home
 W.window("StaticPopup1"); W.window("WorldMapFrame"); W.window("GossipFrame")
 --START
@@ -70,3 +70,17 @@ OpenMailFrame:Show(); W.Wait(0.7); assert(OpenStationeryBackgroundLeft:GetAlpha(
 local g = GameMenuFrame; if type(g) == "table" and A.B then A:Set("on", true); A:Set("w.menu", true); W.Wait(0.2); g:Show(); W.Wait(0.3)
   local n, lit = 0, 0; for _, b in ipairs({ g:GetChildren() }) do if b:GetObjectType() == "Button" and b:IsShown() and b.GetText and b:GetText() then n = n + 1; for _, r in ipairs({ b:GetRegions() }) do if r:GetDrawLayer() == "HIGHLIGHT" and r:IsShown() then lit = lit + 1 break end end end end
   if n > 0 then assert(lit == n, lit .. " of " .. n) end g:Hide() end
+--# the slim row: the game's buttons in our look, clicks reach the real ones, the game's row goes away and comes back
+W.Micro()
+--START
+local g = MicroMenuContainer; assert(g:IsVisible() and BagsBar:IsVisible(), "nothing changed by itself"); assert(not A.R.view(), "nothing made")
+A:Set("row.menu", true); W.Wait(0.3); local m, b = A.R.view(); assert(m:IsVisible() and not b:IsShown()); assert(not g:IsVisible() and BagsBar:IsVisible())
+local n = 0; for _, x in ipairs(m.b) do if x:IsShown() then n = n + 1; assert(x.tipName and (x.gameMenu or x:GetAttribute("clickbutton") == _G[x.x.global])) end end assert(n == 11, n)
+W.Press(m.b[1]); assert(W.opened[1] == "Character"); W.Wait(0.2); A.M.Repaint(); W.Wait(0.2); assert(A.M.Open(m.b[1].x))
+W.Fight(true); W.Press(m.b[3]); assert(W.opened[2] == "Spellbook"); for _, f in ipairs(m.b[1]._hooks.OnEnter) do f(m.b[1]) end assert(m.b[1].light[1]:IsShown()); W.Event("BAG_UPDATE_DELAYED"); W.Wait(0.2); A:Set("row.size", 40); A:Set("row.bags", true); W.Wait(0.3); assert(not b:IsShown() and m.b[1]:GetWidth() == 30); W.Fight(false); W.Wait(0.3); assert(b:IsVisible() and m.b[1]:GetWidth() == 40 and not BagsBar:IsVisible())
+W.Press(b.by[0]); assert(W.opened[3] == "MainMenuBarBackpackButton"); W.Press(b.by[2]); assert(W.opened[4] == "CharacterBag1Slot"); assert(b.by.key:IsShown()); A:Set("row.small", false); A:Set("row.keyring", false); W.Wait(0.2); assert(not b.by[2]:IsShown() and not b.by.key:IsShown() and b:GetWidth() == 40)
+for _, l in ipairs({ "one", "two", "up" }) do A:Set("row.lines", l); W.Wait(0.2); local w, h = m:GetSize(); local c, r = l == "one" and 11 or l == "two" and 6 or 1, l == "one" and 1 or l == "two" and 2 or 11; assert(math.abs(w - (c * 44 - 4)) < 1 and math.abs(h - (r * 44 - 4)) < 1, l) end
+A:Set("row.back", true); A.db.row.no.shop = true; A:Changed("row.no"); W.Wait(0.2); n = 0; for _, x in ipairs(m.b) do if x:IsShown() then n = n + 1; assert(x.x.id ~= "shop") end end assert(n == 10 and m.ground:IsShown())
+W.cursor = { 5, 5 }; A:Set("row.rest", 0.2); W.Wait(0.4); assert(math.abs(m:GetAlpha() - 0.2) < 0.01); W.Fight(true); W.Wait(0.3); W.Fight(false); A:Set("row.rest", 1); W.Wait(0.3); assert(m:GetAlpha() == 1)
+assert(A.pieces.menu and A.pieces.bags); A:Arrange(true); W.Wait(0.2); A:PiecePanel(A.pieces.menu); A:Arrange(false)
+A:Set("on", false); W.Wait(0.3); assert(g:IsVisible() and BagsBar:IsVisible() and not m:IsShown(), "the game's own again"); A:Set("on", true); W.Wait(0.3); assert(not g:IsVisible()); A:Set("row.menu", false); A:Set("row.bags", false); W.Wait(0.3); assert(g:IsVisible() and BagsBar:IsVisible() and g:GetParent() == UIParent)
