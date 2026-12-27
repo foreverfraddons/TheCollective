@@ -3,7 +3,7 @@ local _, A = ...
 local U, K, B = A.UI, A.K, A.B
 local P = A.Plain
 local function bar(on, n, per, size, gap, when) return { on = on, n = n, per = per, size = size, gap = gap, when = when or "always", rest = 0, keyboard = false, fade = false, fadeT = 0.3, fight = 100, calm = 100, mount = false, tall = false, from = "tl", gapR = -1 } end
-local defaults = { shape = "key", keys = "line", glow = "pulse", wash = true, grey = false, numbers = true, words = true, range = true, ranks = true, empty = false, lock = true, down = true, tips = "calm", keysFor = "all",
+local defaults = { shape = "key", keys = "line", glow = "pulse", wash = true, grey = false, numbers = true, words = true, range = true, ranks = true, empty = false, hold = true, lock = true, down = true, tips = "calm", keysFor = "all",
   far = "d8483c", lit = "ffd75e", xp = true, xpW = 590, xpH = 10, hideXP = true, hideMenu = false, pages = { alt = 0, ctrl = 0, shift = 0, stance = true }, now = 1,
   bars = { bar(true, 12, 12, 46, 4), bar(true, 12, 12, 46, 4), bar(true, 12, 12, 46, 4), bar(true, 12, 1, 36, 4, "mouse"), bar(false, 12, 12, 40, 4), bar(false, 12, 12, 40, 4), bar(false, 12, 12, 40, 4), bar(false, 12, 12, 40, 4), bar(false, 12, 12, 40, 4), bar(false, 12, 12, 40, 4), bar(true, 10, 10, 32, 4), bar(true, 10, 10, 32, 4) } }
 local function look(id, name, about, xpW, t, pos)
@@ -45,7 +45,23 @@ local function apply()
 end
 function A.OnRefresh() if not A:Safe("apply", apply) then paintAll() end end
 function A.OnOn() A:Safe("away", function() K.Import(); B.PutAway() end) end
-function A.OnOff() K.Binding(false); K.RangeAll(); A:Safe("apply", apply); if B.away then A:Print("off. The game's own bars come back after /reload.") end end
+function A.OnOff() B.Hold(false); K.Binding(false); K.RangeAll(); A:Safe("apply", apply); if B.away then A:Print("off. The game's own bars come back after /reload.") end end
+-- what you hold on the mouse. The game says so itself (SHOWGRID); looking at the mouse as well catches what it does not tell
+local FITS = { spell = true, macro = true, flyout = true, mount = true, companion = true, battlepet = true, equipmentset = true, petaction = false }
+local told = false
+local function held()
+  local kind, id = GetCursorInfo()
+  kind = P(kind)
+  if not kind then return false end
+  if kind == "item" then return told or P(id) ~= nil and (C_Item.GetItemSpell(id) ~= nil or C_Item.IsEquippableItem(id) == true) end
+  return FITS[kind] == true
+end
+local function look() B.Hold(held()) end
+A:On("ACTIONBAR_SHOWGRID", function() told = true; look(); C_Timer.After(0, look) end)
+A:On("ACTIONBAR_HIDEGRID", function() told = false; look(); C_Timer.After(0, look) end)
+A:On("CURSOR_CHANGED", function() if GetCursorInfo() == nil then told = false end look() end)
+A:On("PLAYER_REGEN_DISABLED", function() B.fighting = true; B.Hold(false) end)          -- (nothing can be put down in a fight; this comes just before the lock)
+A:On("PLAYER_REGEN_ENABLED", function() B.fighting = nil; C_Timer.After(0, look) end)
 function A.OnArrange(on) K.show = on or nil; A.OnRefresh() end
 
 local function slotEvent(slot) slot = P(slot, 0); if slot == 0 then paintAll() else for b in pairs(K.bySlot[slot] or {}) do K.Paint(b) end end end
@@ -107,6 +123,7 @@ local function panel(i)
     { "slider", q .. "rest", "What stays of it then", 0, 100, 5, pct, show = fades }, { "slider", q .. "fadeT", "How slowly it fades", 0, 2, 0.1, function(v) return ("%.1f s"):format(v) end, show = fades }, { "toggle", q .. "mount", "Gone while you ride" } }
   if i <= 4 then table.insert(list, 10, { "toggle", q .. "keyboard", "Like the keyboard" }) end
   if i <= 10 then
+    list[#list + 1] = { "head", "Copy or remove this bar" }
     list[#list + 1] = { "button", function() local me = A.Copy(c()); for n = 1, 10 do if n ~= i then local on, m = A.db.bars[n].on, A.db.bars[n].n; for k, v in pairs(me) do A.db.bars[n][k] = v end A.db.bars[n].on, A.db.bars[n].n, A.db.bars[n].keyboard = on, m, false end end A:Changed("bars") end, "All bars like this one", hint = "Size, space, rows, fading. Not how many buttons." }
     list[#list + 1] = { "button", function() A:Set(q .. "on", false); C_Timer.After(0.15, function() if A.arranging then A:Arrange(false, true); A:Arrange(true, true) end end) end, "Take this bar away", hint = "Its spells stay on it. Add an action bar brings it back." }
   end
@@ -119,7 +136,7 @@ local NAMES = A.Copy(B.NAMES); NAMES[11], NAMES[12] = "Stances", "Pet"
 local function path(k) return "bars." .. A.db.now .. "." .. k end
 local function opt(kind, key, label, ...)
   local r = { ... }
-  return { "custom", 40, function(row)
+  return { line = { kind, { function() return A:Get(path(key)) end, function(v) A:Set(path(key), v) end }, label, r[1], r[2], r[3], r[4], show = r[5] }, "custom", 40, function(row)
     local t = U.Text(row, 13); t:SetPoint("LEFT", 14, 0); t:SetText(label)
     local function get() return A:Get(path(key)) end
     local function set(v) A:Set(path(key), v) end
@@ -135,14 +152,14 @@ local function pick(row)
 end
 local PAGES = { { 0, "Nothing" }, { 2, "Bar 9" }, { 3, "Bar 4" }, { 4, "Bar 5" }, { 5, "Bar 3" }, { 6, "Bar 2" } }
 local pages = {
-  { name = "Bars", { "custom", 42, pick }, opt("toggle", "on", "Use this bar"), opt("slider", "n", "Buttons", 1, 12, 1), opt("slider", "per", "Buttons in a row", 1, 12, 1), opt("slider", "size", "Size", 20, 90, 1), opt("slider", "gap", "Space between", 0, 20, 1),
+  { name = "Bars", covered = true, { line = { "choice", { function() return A.db.now end, function(v) A.db.now = v; A:Changed("now") end }, "Which bar", function() local o = {}; for i, n in ipairs(NAMES) do o[i] = { i, n } end return o end }, "custom", 42, pick }, opt("toggle", "on", "Use this bar"), opt("slider", "n", "Buttons", 1, 12, 1), opt("slider", "per", "Buttons in a row", 1, 12, 1), opt("slider", "size", "Size", 20, 90, 1), opt("slider", "gap", "Space between", 0, 20, 1),
     opt("slider", "gapR", "Space between rows", -1, 30, 1, function(v) return v < 0 and "the same" or tostring(v) end), opt("toggle", "tall", "Upright: fills downwards first"), opt("choice", "from", "Starts at", FROM),
     opt("choice", "when", "Shows", WHEN), opt("slider", "fight", "Strength in fights", 0, 100, 5, pct), opt("slider", "calm", "Strength outside fights", 0, 100, 5, pct), opt("toggle", "fade", "Fade away while the mouse isn't on it"), opt("slider", "rest", "What stays of it then", 0, 100, 5, pct, function() local c = A.db.bars[A.db.now]; return c.fade or c.when == "mouse" end), opt("slider", "fadeT", "How slowly it fades", 0, 2, 0.1, function(v) return ("%.1f s"):format(v) end, function() local c = A.db.bars[A.db.now]; return c.fade or c.when == "mouse" end), opt("toggle", "mount", "Gone while you ride"), { "button", function() A.AddBar() end, "Another action bar", "Add", show = function() return lastFree() ~= nil end }, opt("toggle", "keyboard", "Lay it out like the keyboard", nil, nil, nil, nil, function() return A.db.now <= 4 end) },
   { name = "Buttons", { "choice", "shape", "Shape", { { "key", "Key" }, { "square", "Square" }, { "rounded", "Rounded" }, { "circle", "Circle" }, { "six", "Six sides" }, { "cut", "Cut corners" } } },
     { "choice", "keys", "The key", { { "line", "On a line under the icon" }, { "corner", "In the corner" }, { "none", "Hidden" } } }, { "choice", "glow", "A spell that lights up", { { "pulse", "Pulses" }, { "steady", "Glows" }, { "line", "Only its key line" } } },
     { "toggle", "range", "Red when it is too far" }, { "toggle", "wash", "Colour the whole icon as well", hint = "Red when too far, blue without the mana, rage or energy." }, { "toggle", "numbers", "Seconds on cooldowns" }, { "toggle", "grey", "Grey while it comes back" },
     { "toggle", "ranks", "Star on spells you know in a higher rank", hint = "Handy after a visit to the trainer. Leave it off if you use low ranks on purpose." }, { "button", function() K.UpgradeRanks(); A:Changed("ranks") end, "Put the newest ranks on my bars", "Do it" },
-    { "toggle", "words", "Names of macros" }, { "toggle", "empty", "Show empty buttons" }, { "colour", "far", "Colour for too far", adv = true }, { "colour", "lit", "Colour for lit up", adv = true } },
+    { "toggle", "words", "Names of macros" }, { "toggle", "empty", "Show empty buttons" }, { "toggle", "hold", "Light up every place while I hold something", hint = "A spell, an item or a macro on the mouse. Faded and hidden bars show as well." }, { "colour", "far", "Colour for too far", adv = true }, { "colour", "lit", "Colour for lit up", adv = true } },
   { name = "Keys", { "text", "Press Set my keys, point at any button and press the key you want for it. A key that was in use moves over, and you can undo it. Keyline starts with the keys you already have." }, { "button", function() K.Quick() end, "Set my keys", "Start" },
     { "choice", "keysFor", "The keys are for", { { "all", "All my characters" }, { "me", "This character" } } }, { "toggle", "down", "Cast when the key goes down" }, { "toggle", "lock", "Hold Shift to move a spell" },
     { "head", "Bar 1 turns to another page" }, { "toggle", "pages.stance", "By stance, form and stealth" }, { "choice", "pages.shift", "While you hold Shift", PAGES }, { "choice", "pages.ctrl", "While you hold Ctrl", PAGES }, { "choice", "pages.alt", "While you hold Alt", PAGES } },
@@ -175,10 +192,10 @@ local function preview(box)
     end
   end
 end
-local editor = { kinds = { { "button", "Button" } }, make = function(h) local f = CreateFrame("Frame", nil, h); f:SetPoint("CENTER"); K.Dress(f); return f end, size = function() return 46, 62 end,
+local editor = { parts = { key = { "keys", "range", "far" }, line = { "keys", "glow", "lit", "range", "far" }, n = { "numbers" }, word = { "words" }, up = { "ranks" }, halo = { "glow", "lit" } }, kinds = { { "button", "Button" } }, make = function(h) local f = CreateFrame("Frame", nil, h); f:SetPoint("CENTER"); K.Dress(f); return f end, size = function() return 46, 62 end,
   draw = function(x) K.Size(x, 46, 46); x:SetSize(46, x.tall); x.icon:SetTexture(136048); x.icon:Show(); K.ShowKey(x, "SHIFT-1"); x.lit = true; K.Lit(x, true); x.up:Show(); x.n:SetText("12"); x.word:SetText("Macro") end,
   rows = function() return { { "choice", "shape", "Shape", { { "key", "Key" }, { "square", "Square" }, { "rounded", "Rounded" }, { "circle", "Circle" }, { "six", "Six sides" }, { "cut", "Cut corners" } } }, { "choice", "keys", "Keys", { { "line", "On a line" }, { "corner", "In the corner" }, { "none", "Not shown" } } }, { "slider", "bars.1.size", "Size of bar 1", 20, 90, 1 }, { "toggle", "ranks", "Star for a higher rank" } } end }
-A:Setup({ editor = editor, name = "Keyline", slug = "keyline", rev = 4, version = "0.3.0", rivals = { "EllesmereUIActionBars", "Bartender4", "Dominos", "ElvUI" }, slash = { "keyline", "kl" }, words = "keys", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, check = check,
+A:Setup({ editor = editor, name = "Keyline", slug = "keyline", rev = 5, version = "0.4.0", rivals = { "EllesmereUIActionBars", "Bartender4", "Dominos", "ElvUI" }, slash = { "keyline", "kl" }, words = "keys", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, check = check,
   command = function(word) if word == "keys" then if K.binding then K.Binding(false) else K.Quick() end; return true end end,
   start = function()
     A:Safe("build", function()

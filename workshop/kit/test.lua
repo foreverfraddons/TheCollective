@@ -61,4 +61,8 @@ if A.cfg.editor then
   end
   A.E.Put(A.cfg.editor.kinds[1][1], P.obj().parts[1].id, "x", 5); local name = A:KeepLayout("mine"); assert(name); A.db.ed = {}; A:UseLook("mine"); assert(next(A.db.ed), "your layout keeps it")
 end
+if A.cfg.editor then          -- every part and the whole thing: the side fills, each setting there can be read, one step back brings a setting back
+  A.window:Show(); local P = A.E.P
+  for _, k in ipairs(A.cfg.editor.kinds) do P.kind = k[1]; P.part = A.E.ALL; P:Read(); W.Wait(0.05); assert(#A.E.RowsFor(k[1], A.E.ALL) > 0, k[1] .. ": nothing for the whole"); for _, q in ipairs(P.obj().parts) do P.part = q.id; P:Draw(); assert(P.S.t:GetText() == q.label, q.label); for _, path in ipairs((A.E.PartsOf(k[1]))[q.id] or {}) do local there; for _, o in ipairs(A.E.RowsFor(k[1], q.id)) do if o[2] == path then there = true end end assert(there, k[1] .. "/" .. q.id .. ": no setting " .. path) end end end
+end
 for _, r in ipairs({ 0, 3, 12 }) do A:Set("round", r); W.Wait(0.2) end

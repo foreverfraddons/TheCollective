@@ -71,7 +71,9 @@ local fight = false
 function A.Idle()
   local f = frames.player
   if not f then return end
-  if A.db.idle and not A.arranging and not fight and not InCombatLockdown() and not UnitExists("target") then local c = C_CurveUtil.CreateCurve(); c:SetType(Enum.LuaCurveType.Step); c:AddPoint(0, 1); c:AddPoint(0.999, A.db.idleTo); f.b:SetAlpha(UnitHealthPercent("player", false, c)) else f.b:SetAlpha(1) end
+  local rest = 1
+  if A.db.idle and not A.arranging and not fight and not InCombatLockdown() and not UnitExists("target") then local c = C_CurveUtil.CreateCurve(); c:SetType(Enum.LuaCurveType.Step); c:AddPoint(0, 1); c:AddPoint(0.999, A.db.idleTo); local a = UnitHealthPercent("player", false, c); f.b:SetAlpha(a); rest = P(a, 1) else f.b:SetAlpha(1) end
+  if f.b.restA ~= rest then f.b.restA = rest; F.Model(f.b) end          -- (the 3D figure does not fade by itself)
 end
 local function up(key) local f = frames[key]; if f and f:IsShown() and A:Live() then return f.b end end
 local function some(fn, ...) for _, k in ipairs({ ... }) do local b = up(k); if b then fn(b) end end end
@@ -101,17 +103,20 @@ A.view = function() return frames, examples, tot end
 local function key(k) return "s." .. A.db.now .. "." .. k end
 local function opt(kind, k, label, ...)
   local r = { ... }
-  return { "custom", 40, function(row) local t = U.Text(row, 13); t:SetPoint("LEFT", 14, 0); t:SetText(label); local function get() return A:Get(key(k)) end local function set(v) A:Set(key(k), v) end
+  return { line = function(kind2) return { kind, "s." .. kind2 .. "." .. k, label, unpack(r) } end, "custom", 40, function(row) local t = U.Text(row, 13); t:SetPoint("LEFT", 14, 0); t:SetText(label); local function get() return A:Get(key(k)) end local function set(v) A:Set(key(k), v) end
     local c = kind == "toggle" and U.Check(row, get, set) or kind == "choice" and U.Choice(row, 210, r[1], get, set) or U.Slider(row, 250, r[1], r[2], r[3], get, set, r[4]); c:SetPoint("RIGHT", -14, 0); return c end }
 end
 local function pick(row) local r = { b = {} }; for i, s in ipairs(LIST) do local b = U.Button(row, s[2], 98, function() A.db.now = s[1]; A:Changed("now") end); b:SetPoint("LEFT", 14 + (i - 1) * 103, 0); r.b[i] = b end function r:Read() for i, b in ipairs(r.b) do b:Mark(LIST[i][1] == A.db.now) end end return r end
 local function pc(v) return v == 0 and "off" or v .. "%" end
+local function frameKind(k) return A.R.NAMES[k] == nil end
+local function barKind(k) return not frameKind(k) end
+local function never() return false end
 local pages = {
-  { name = "Each frame", { "text", function() return "Choose a frame, or click one in the picture above." end }, { "custom", 42, pick }, opt("toggle", "on", "Show this frame"), opt("slider", "w", "Width", 60, 500, 2), opt("slider", "h", "Height", 16, 160, 1), opt("slider", "pw", "Power line", 0, 30, 1, function(v) return v == 0 and "none" or v end), opt("slider", "font", "Letters", 8, 26, 1),
+  { name = "Each frame", covered = true, of = frameKind, { of = never, "text", function() return "Choose a frame, or click one in the picture above." end }, { "custom", 42, pick }, opt("toggle", "on", "Show this frame"), opt("slider", "w", "Width", 60, 500, 2), opt("slider", "h", "Height", 16, 160, 1), opt("slider", "pw", "Power line", 0, 30, 1, function(v) return v == 0 and "none" or v end), opt("slider", "font", "Letters", 8, 26, 1),
     opt("choice", "pic", "Picture", { { "3d", "Moving" }, { "flat", "Still" }, { "class", "Class" }, { "none", "None" } }), opt("toggle", "cast", "Cast bar"), opt("slider", "castH", "Height of the cast bar", 10, 34, 1), opt("slider", "aura", "Buffs and debuffs", 0, 40, 1, function(v) return v == 0 and "none" or v end), opt("slider", "auraMax", "How many at most", 2, 16, 1), opt("toggle", "mine", "Only debuffs of my own") },
-  { name = "Bars and words", { "choice", "style", "Arrangement", { { "side", "Side by side" }, { "face", "Face to face" }, { "quiet", "Quiet" } } }, { "toggle", "numbers", "Numbers as well as percent" }, { "toggle", "heals", "Healing on its way, and shields" }, { "toggle", "dark", "Dark bars, names in colour" }, { "toggle", "mirror", "Target's bars run the other way" }, { "toggle", "turn", "Pictures turn towards each other" }, { "toggle", "points", "Combo points on the target" } },
+  { name = "Bars and words", of = frameKind, { "choice", "style", "Arrangement", { { "side", "Side by side" }, { "face", "Face to face" }, { "quiet", "Quiet" } } }, { "toggle", "numbers", "Numbers as well as percent" }, { "toggle", "heals", "Healing on its way, and shields" }, { "toggle", "dark", "Dark bars, names in colour" }, { "toggle", "mirror", "Target's bars run the other way" }, { "toggle", "turn", "Pictures turn towards each other" }, { "toggle", "points", "Combo points on the target" } },
   { name = "Warnings", { "toggle", "eye", "The eye: open while they look at me", hint = "On your target, focus and bosses." }, { "slider", "low", "Red edge on me and mine below", 0, 80, 5, pc }, { "slider", "last", "Red edge on the enemy below", 0, 50, 5, pc, hint = "Almost dead: time for your finishing spells." }, { "toggle", "beat", "The edge beats slowly" }, { "toggle", "threat", "Gold edge while something attacks me" } },
-  { name = "Behaviour", { "toggle", "idle", "My frame steps back while nothing happens" }, { "slider", "idleTo", "What stays of it", 0, 0.9, 0.05, function(v) return ("%d%%"):format(v * 100 + 0.5) end, show = function() return A.db.idle end }, { "toggle", "tip", "Tooltip when pointed at" }, { "toggle", "hide", "Put the game's own frames away", hint = "Counts after /reload." } },
+  { name = "Behaviour", of = frameKind, { "toggle", "idle", "My frame steps back while nothing happens" }, { "slider", "idleTo", "What stays of it", 0, 0.9, 0.05, function(v) return ("%d%%"):format(v * 100 + 0.5) end, show = function() return A.db.idle end }, { "toggle", "tip", "Tooltip when pointed at" }, { "toggle", "hide", "Put the game's own frames away", hint = "Counts after /reload." } },
 }
 local function preview(box)
   local b = {}
@@ -129,7 +134,24 @@ end
 local function check(db) Y.Check(db); for k, d in pairs(defaults.s) do local c = db.s[k]; for n, v in pairs(d) do if type(c[n]) ~= type(v) then c[n] = v end end c.w, c.h, c.pw, c.font, c.aura, c.auraMax, c.castH = A.Clamp(c.w, 60, 500), A.Clamp(c.h, 16, 160), A.Clamp(c.pw, 0, 30), A.Clamp(c.font, 8, 26), A.Clamp(c.aura, 0, 40), A.Clamp(c.auraMax, 2, 16), A.Clamp(c.castH, 10, 34); if not ({ ["3d"] = 1, flat = 1, class = 1, none = 1 })[c.pic] then c.pic = d.pic end end if not defaults.s[db.now] then db.now = "player" end end
 local function whole(k) local q = "s." .. k .. "."; return { { "toggle", q .. "on", "Show this frame" }, { "slider", q .. "w", "Width", 60, 500, 2 }, { "slider", q .. "h", "Height", 16, 160, 1 }, { "slider", q .. "pw", "Power bar", 0, 30, 1 }, { "slider", q .. "font", "Letters", 8, 26, 1 }, { "choice", q .. "pic", "Picture", { { "3d", "Moving" }, { "flat", "Still" }, { "class", "Class" }, { "none", "None" } } }, { "toggle", q .. "cast", "Cast bar" }, { "slider", q .. "castH", "Height of the cast bar", 10, 34, 1 }, { "slider", q .. "aura", "Buffs and debuffs", 0, 40, 1 } } end
 local kinds = {}; for _, l in ipairs({ LIST, Y.kinds }) do for _, k in ipairs(l) do kinds[#kinds + 1] = k end end
-table.insert(pages, 2, Y.page); for _, o in ipairs(Y.warnings) do for _, p in ipairs(pages) do if p.name == "Warnings" then table.insert(p, o) end end end
-local function bar(k) return A.R.NAMES[k] ~= nil end
-local editor = { kinds = kinds, make = function(h, k) return bar(k) and Y.make(h, k) or F.New(h, k) end, size = function(k) if bar(k) then return Y.size(k) end return A.db.s[k].w, A.db.s[k].h end, rows = function(k) return bar(k) and Y.rows(k) or whole(k) end, draw = function(b, k) if bar(k) then return Y.draw(b, k) end F.Shape(b, A.db.s[k], A.db.style, mirrored(k)); F.Example(b) end }
-A:Setup({ editor = editor, name = "Eye Contact", slug = "eyecontact", rev = 3, version = "0.3.0", rivals = { "EllesmereUIUnitFrames", "ForeverUnitFrames", "FabUnitFrames", "ShadowedUnitFrames", "MidnightSimpleUnitFrames", "ElvUI" }, rival = function() return A.CC("unitFrames.on") and "Command Center" end, slash = { "eye", "eyecontact", "empty" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 200, check = check, start = function() Y.Start(); A:Safe("build", build) end })
+table.insert(pages, 2, Y.page); for _, o in ipairs(Y.warnings) do for _, p in ipairs(pages) do if p.name == "Warnings" then for _, q in ipairs(p) do q.of = q.of or frameKind end o.of = barKind; table.insert(p, o) end end end
+local bar = barKind
+-- what belongs to one part of a frame
+local PICS = { { "3d", "Moving" }, { "flat", "Still" }, { "class", "Class" }, { "none", "None" } }
+local function part(k, id)
+  if bar(k) then return Y.part(k, id) end
+  local q = "s." .. k .. "."
+  local letters = { "slider", q .. "font", "Letters of this frame", 8, 26, 1 }
+  local cast = { { "toggle", q .. "cast", "Cast bar" }, { "slider", q .. "castH", "Height of the cast bar", 10, 34, 1 } }
+  return ({
+    pic = { { "choice", q .. "pic", "Kind", PICS }, { "toggle", "turn", "Pictures turn towards each other", show = function() return A.db.s[k].pic == "3d" end }, { "text", "Switched off, its place stays free. With the kind None the bars take that place." }, { "text", "The arrangement Quiet has no pictures.", show = function() return A.db.style == "quiet" end }, { "slider", q .. "h", "Height of the frame (and the picture)", 16, 160, 1 } },
+    hp = { { "slider", q .. "w", "Width of the frame", 60, 500, 2 }, { "slider", q .. "h", "Height of the frame", 16, 160, 1 }, { "toggle", "dark", "Dark bars, names in colour" }, { "toggle", "heals", "Healing on its way, and shields" }, { "toggle", "mirror", "Target's bars run the other way" } },
+    pp = { { "slider", q .. "pw", "Thickness", 0, 30, 1, function(v) return v == 0 and "none" or v end }, { "toggle", "numbers", "Numbers as well as percent" } },
+    name = { letters, { "toggle", "dark", "Dark bars, names in colour" } }, pct = { letters }, num = { letters, { "toggle", "numbers", "Numbers as well as percent" } }, pow = { { "toggle", "numbers", "Numbers as well as percent" }, { "slider", q .. "pw", "Thickness of the bar", 0, 30, 1 }, { "text", "There is room for this from a thickness of 11." } }, word = { letters }, lvl = { letters },
+    eye = { { "toggle", "eye", "Open while they look at me" }, { "text", "On your target, focus and bosses." } }, cast = cast, ci = cast, ct = cast, ctime = cast,
+    auras = { { "slider", q .. "aura", "Size", 0, 40, 1, function(v) return v == 0 and "none" or v end }, { "slider", q .. "auraMax", "How many at most", 2, 16, 1 }, { "toggle", q .. "mine", "Only debuffs of my own" } }, pts = { { "toggle", "points", "Combo points on the target" } },
+    low = { (k == "target" or k == "boss") and { "slider", "last", "On the enemy below", 0, 50, 5, pc } or { "slider", "low", "On me and mine below", 0, 80, 5, pc }, { "toggle", "beat", "The edge beats slowly" } }, hit = { { "toggle", "threat", "Gold edge while something attacks me" } },
+  })[id]
+end
+local editor = { part = part, kinds = kinds, make = function(h, k) return bar(k) and Y.make(h, k) or F.New(h, k) end, size = function(k) if bar(k) then return Y.size(k) end return A.db.s[k].w, A.db.s[k].h end, rows = function(k) return bar(k) and Y.rows(k) or whole(k) end, draw = function(b, k) if bar(k) then return Y.draw(b, k) end F.Shape(b, A.db.s[k], A.db.style, mirrored(k)); F.Example(b) end }
+A:Setup({ editor = editor, name = "Eye Contact", slug = "eyecontact", rev = 4, version = "0.4.0", rivals = { "EllesmereUIUnitFrames", "ForeverUnitFrames", "FabUnitFrames", "ShadowedUnitFrames", "MidnightSimpleUnitFrames", "ElvUI" }, rival = function() return A.CC("unitFrames.on") and "Command Center" end, slash = { "eye", "eyecontact", "empty" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 200, check = check, start = function() Y.Start(); A:Safe("build", build) end })

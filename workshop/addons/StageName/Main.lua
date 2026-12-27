@@ -127,7 +127,7 @@ local function preview(box)
   end
 end
 SLASH_STAGECURTAIN1 = "/curtain"; SlashCmdList.STAGECURTAIN = function() if A:Live() then A.Curtain() end end
-A:Setup({ name = "Stage Name", slug = "stagename", rev = 3, version = "0.2.0", slash = { "stage", "stagename" }, words = "live, curtain", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 122,
+A:Setup({ name = "Stage Name", slug = "stagename", rev = 4, version = "0.2.1", slash = { "stage", "stagename" }, words = "live, curtain", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 122,
   command = function(w) if w == "live" then A.GoLive(not A.db.live) return true elseif w == "curtain" then A.Curtain() return true end end,
   start = function()
     local g = A.sv.global; g.alts = g.alts or {}; local n = P((UnitName("player"))); if N.Good(n) then g.alts[n] = true end; for a in pairs(g.alts) do if not N.Good(a) then g.alts[a] = nil end end

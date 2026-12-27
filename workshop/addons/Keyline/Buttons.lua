@@ -24,6 +24,7 @@ function K.Dress(b)
   b.line = U.Round(b.top, "bg", 0.92); b.keyText = U.Text(b.top, 11, "text", true); b.keyText:SetJustifyH("CENTER")
   b.n = U.WorldText(b.top, 12, "text", true); b.word = U.WorldText(b.top, 9, "text"); b.word:SetWordWrap(false)
   b.up = U.Pic(b.top, "star", 12, "gold", "OVERLAY"); b.up:SetPoint("TOPRIGHT", b.icon, 3, 3); b.up:Hide()
+  b.free = b.top:CreateTexture(nil, "ARTWORK"); b.free:SetAllPoints(b.icon); b.free:SetBlendMode("ADD"); b.free:Hide(); b.freeEdge = b.top:CreateTexture(nil, "OVERLAY"); b.freeEdge:SetAllPoints(b.icon); b.freeEdge:Hide()
   A:Part(b, "key", "Key", b.keyText, { text = true }); A:Part(b, "line", "Key line", b.line, { noSize = true }); A:Part(b, "n", "How many you carry", b.n, { text = true }); A:Part(b, "word", "Macro name", b.word, { text = true }); A:Part(b, "up", "Higher rank star", b.up); A:Part(b, "halo", "Glow", b.halo)
   local g = b.halo:CreateAnimationGroup(); g:SetLooping("BOUNCE"); local a = g:CreateAnimation("Alpha"); a:SetFromAlpha(1); a:SetToAlpha(0.35); a:SetDuration(0.5); b.pulse = g
   b:HookScript("OnEnter", function() K.Tip(b) end); b:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -40,6 +41,7 @@ function K.Size(b, w, h)
   b.back:SetTexture(file); b.back:SetAllPoints(b.icon)
   if four then U.Shape(b.edge, "e") else U.Shape(b.edge); b.edge:SetTextureSliceMargins(0, 0, 0, 0); b.edge.roundIs = nil; b.edge:SetTexture(A.MEDIA .. SHAPE[d.shape] .. "_edge") end
   b.edge:SetAllPoints(b.icon); U.Wear(b.edge, "line", 1, "tint")
+  b.free:SetTexture(file); if four then U.Shape(b.freeEdge, "f") else U.Shape(b.freeEdge); b.freeEdge:SetTextureSliceMargins(0, 0, 0, 0); b.freeEdge.roundIs = nil; b.freeEdge:SetTexture(A.MEDIA .. SHAPE[d.shape] .. "_edge") end
   if b.mask then b.mask:SetTexture(file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
   b.cd:SetSwipeTexture(file)
   b.halo:ClearAllPoints(); b.halo:SetPoint("TOPLEFT", b.icon, -w * 0.24, h * 0.24); b.halo:SetPoint("BOTTOMRIGHT", b.icon, w * 0.24, -h * 0.24)
@@ -125,6 +127,12 @@ function K.RangeAll()
   for slot in pairs(K.bySlot) do all[slot] = true end
   for slot in pairs(all) do K.Range(slot) end
 end
+-- a place for what you hold on the mouse
+function K.Free(b)
+  local on = K.holding and b.slot ~= nil or false
+  b.free:SetShown(on); b.freeEdge:SetShown(on)
+  if on then U.Wear(b.free, "gold", 0.3, "tint"); U.Wear(b.freeEdge, "gold", 1, "tint") end
+end
 function K.Paint(b)
   local slot = b.slot
   local pic = slot and AB.GetActionTexture(slot)
@@ -138,7 +146,8 @@ function K.Paint(b)
   b.far = nil
   K.Range(slot)
   b.up:SetShown(A.db.ranks and b.kind == "spell" and K.Newer(b.id) ~= nil)
-  b:SetAlpha((pic ~= nil or A.db.empty or K.show) and 1 or 0)
+  b:SetAlpha((pic ~= nil or A.db.empty or K.show or K.holding) and 1 or 0)
+  K.Free(b)
   if pic then K.Usable(b); K.Cool(b); K.State(b); lit(b, b.kind == "spell" and K.litSpells[b.id] or false) else b.cd:Clear(); b.on = nil; lit(b, false) end
 end
 K.litSpells = {}

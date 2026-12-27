@@ -81,7 +81,7 @@ S.Here = here
 local function missing() local o = {}; for _, g in ipairs(S.GROUPS) do for _, x in ipairs(g[2]) do if type(x) == "table" and not loaded(x) then o[#o + 1] = x[1] elseif type(x) == "string" and not hub.addons[x] then o[#o + 1] = S.NAMES[x] or x end end end return o end
 local function homePage()
   local rows = { { "text", function() local on, rest = 0, 0; S.Each(function(a) if a.held then rest = rest + 1 elseif a:Live() then on = on + 1 end end); return ("%d of our addons are on%s. Click one for its settings, the switch turns it off completely."):format(on, rest > 0 and (", %d rest because another addon does their job"):format(rest) or "") end },
-    { "custom", 44, function(row) local x = 14; for _, b in ipairs({ { "Move things", function() S.Edit(true) end }, { "Change the layout", function() S.Open("layouts") end }, { "Colours", function() S.Open("look") end }, { "Start again with the questions", function() S.Setup(true) end } }) do local q = U.Button(row, b[1], 10, b[2], 28); q:SetWidth((q.text:GetStringWidth() or 60) + 26); q:SetPoint("LEFT", x, 0); x = x + q:GetWidth() + 8 end end } }
+    { "custom", 44, function(row) local x = 14; for _, b in ipairs({ { "Layout Editor", function() S.Edit(true) end }, { "Change the layout", function() S.Open("layouts") end }, { "Colours", function() S.Open("look") end }, { "Start again with the questions", function() S.Setup(true) end } }) do local q = U.Button(row, b[1], 10, b[2], 28); q:SetWidth((q.text:GetStringWidth() or 60) + 26); q:SetPoint("LEFT", x, 0); x = x + q:GetWidth() + 8 end end } }
   for _, g in ipairs(S.GROUPS) do rows[#rows + 1] = { "head", g[1], show = function() return #here(g) > 0 end }; rows[#rows + 1] = { "custom", 60, function(row) return grid(row, function() return here(g) end, 250, 58, tile) end, show = function() return #here(g) > 0 end } end
   rows[#rows + 1] = { "text", function() return "Not installed: " .. table.concat(missing(), ", ") .. "." end, show = function() return #missing() > 0 end }
   return rows
@@ -124,7 +124,7 @@ local function layoutPage()
   local function own() local o = {}; for n in pairs(A.sv.global.layouts) do o[#o + 1] = { id = n, name = n, own = true, about = "Kept by you" } end table.sort(o, function(a, b) return a.name < b.name end); return o end
   return { { "text", "A layout places and dresses every addon at once. It changes looks and places only, nothing else you set. Before each change a copy is kept, so you can go back." }, { "custom", 420, function(row) return picker(row, own) end },
     { "head", "Keep your own" }, { "edit", function(v) A:Print(S.KeepLayout(v) and "kept as " .. v .. "." or "that name can't be used.") end, "Keep the screen as it is now", "A name, then Enter" },
-    { "head", "Move things" }, { "button", function() S.Edit(true) end, "Drag every piece of every addon", "Move", hint = "They snap to the middle, the edges and each other, and one can follow another." },
+    { "head", "Layout Editor" }, { "button", function() S.Edit(true) end, "Move and size every piece of every addon", "Open", hint = "On a grid if you like. Pieces also snap to each other, and one can follow another." },
     { "head", "Go back" }, { "custom", 40, function(row) local r = { l = {} }; function r:Read() local c = S.Copies(); for i = 1, 6 do local x = r.l[i]; if not x then x = CreateFrame("Frame", nil, row); x:SetHeight(32); x:SetPoint("TOPLEFT", 0, -(i - 1) * 34); x:SetPoint("RIGHT"); x.t = U.Text(x, 13); x.t:SetPoint("LEFT", 14, 0); x.b = U.Button(x, "Go back", 100, function() S.Back(i); A:Changed("copies") end); x.b:SetPoint("RIGHT", -14, 0); r.l[i] = x end x:SetShown(c[i] ~= nil); if c[i] then x.t:SetText(date("%d %b %H:%M", c[i].t) .. "  |cffa6a6a6" .. tostring(c[i].why) .. "|r") end end if not r.none then r.none = U.Text(row, 13, "soft"); r.none:SetPoint("TOPLEFT", 14, -10); r.none:SetText("Nothing changed yet.") end r.none:SetShown(#c == 0); r.h = math.max(1, math.min(6, #c)) * 34 + 6 end function r:Height() r:Read(); return r.h end return r end } }
 end
 local function lookPage()
@@ -183,39 +183,40 @@ S.PAGES = { home = { "Home", homePage }, layouts = { "Layouts", layoutPage }, lo
 local TOP = { "home", "layouts", "look", "moments", "profiles", "map", "flight", "window" }
 
 -- ---------------------------------------------------------------- the window
-local filter = ""
-local function drawNav()
+local filter, clicked = "", nil
+local drawNav
+function drawNav()
   local list = {}
   local function hit(n, extra) return filter == "" or (n .. " " .. (extra or "")):lower():find(filter, 1, true) end
   -- a search also looks inside: page names and the words of every setting
   local function inside(a) if filter == "" then return false end for _, p in ipairs(a.cfg.pages or {}) do if p.name:lower():find(filter, 1, true) then return p.name end for _, o in ipairs(p) do for i = 2, 3 do if type(o[i]) == "string" and not o[i]:find("^[%w_%.]+$") and o[i]:lower():find(filter, 1, true) then return p.name end end end end return false end
   for _, k in ipairs(TOP) do if hit(S.PAGES[k][1]) then list[#list + 1] = { k, S.PAGES[k][1] } end end
   for _, g in ipairs(S.GROUPS) do local first = true
-    for _, x in ipairs(here(g)) do local a = type(x) == "string" and hub.addons[x]; local n = a and a.cfg.name or x[1]; local deep = a and inside(a)
-      if hit(n, a and S.ABOUT[x] or x[2]) or deep then if first then list[#list + 1] = { nil, g[1] }; first = false end list[#list + 1] = { a and x or "other:" .. n, n, a, not a and x, deep } end end end
+    for _, x in ipairs(here(g)) do local a = type(x) == "string" and hub.addons[x]; local n = a and a.cfg.name or x[1]; local deep = a and inside(a); local role = S.ROLES[a and x or x[1]]
+      if hit(n, (a and S.ABOUT[x] or x[2]) .. " " .. (role and role[1] .. " " .. role[2] or "")) or deep then if first then list[#list + 1] = { nil, g[1] }; first = false end list[#list + 1] = { a and x or "other:" .. n, role and role[1] or n, a, not a and x, deep, n .. ": " .. (role and role[2] or x[2] or "") } end end end
   local y = 0
   for i, e in ipairs(list) do
     local b = nav[i]
-    if not b then b = CreateFrame("Button", nil, win.nav.child); b.bg = U.Round(b, "chosen", 1); b.bg:SetAllPoints(); b.t = U.Text(b, 13); b.t:SetPoint("LEFT", 12, 0); b.d = U.Pic(b, "dot", 7, "soft"); b.d:SetPoint("RIGHT", -10, 0); b:SetScript("OnEnter", function() if b.go then b.bg:SetAlpha(0.5) end end); b:SetScript("OnLeave", function() b.bg:SetAlpha(b.id == now and 1 or 0) end); nav[i] = b end
+    if not b then b = CreateFrame("Button", nil, win.nav.child); b.bg = U.Round(b, "chosen", 1); b.bg:SetAllPoints(); b.t = U.Text(b, 13); b.t:SetPoint("TOPLEFT", 12, -5); b.s = U.Text(b, 11, "soft"); b.s:SetPoint("TOPLEFT", 12, -24); b.s:SetWidth(180); b.s:SetWordWrap(true); b.d = U.Pic(b, "dot", 7, "soft"); b.d:SetPoint("TOPRIGHT", -10, -9); b:SetScript("OnEnter", function() if b.go then b.bg:SetAlpha(0.5) end end); b:SetScript("OnLeave", function() b.bg:SetAlpha(b.id == now and 1 or 0) end); nav[i] = b end
     b.id, b.go = e[1], e[1] ~= nil
     b.t:SetText(e[2]); U.Wear(b.t, not e[1] and "soft" or e[1] == now and "accent" or "text"); b.t:SetFont(e[1] and U.FONT or U.BOLD, e[1] and 13 or 11, ""); b.bg:SetAlpha(e[1] == now and e[1] ~= nil and 1 or 0)
     b.d:SetShown(e[3] ~= nil and e[3] ~= false); if e[3] then U.Wear(b.d, (state(e[3]))) end
-    b:SetScript("OnClick", function() if e[4] then S.OpenOther(e[4]) elseif e[1] then S.Open(e[1], e[5] or nil) end end); b:EnableMouse(e[1] ~= nil)
+    b:SetScript("OnClick", function() clicked = e[1]; if e[4] then drawNav(); S.OpenOther(e[4]) elseif e[1] then S.Open(e[1], e[5] or nil) end end); b:EnableMouse(e[1] ~= nil)
     if not e[1] then y = y + 8 end
-    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 6, -y); b:SetPoint("RIGHT", -4, 0); b:SetHeight(e[1] and 25 or 20); y = y + (e[1] and 26 or 21); b:Show()
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 6, -y); b:SetPoint("RIGHT", -4, 0); local more = e[6] and e[1] == clicked; b.s:SetShown(more or false); b.s:SetText(more and e[6] or "")
+    local h = e[1] and 25 or 20; if more then h = 30 + math.max(12, b.s:GetStringHeight() or 12) end b:SetHeight(h); y = y + h + 1; b:Show()
   end
   for i = #list + 1, #nav do nav[i]:Hide() end
   win.nav.child:SetHeight(y + 8); win.nav.Draw()
 end
 function S.Read() if not (win and win:IsShown()) then return end drawNav(); local f = frames[now]; if f and f.collectivePage and f.collectivePage.Read then f.collectivePage:Read() end end
-local function place() local side = A.db.window == "side"; win:ClearAllPoints(); if side then win:SetPoint("RIGHT", -10, 0) else win:SetPoint("CENTER") end win:SetScale(A.db.windowSize) end
+local function place() win:ClearAllPoints(); win:SetPoint("CENTER"); win:SetScale(A.db.windowSize) end
 local function build()
   win = U.Panel(UIParent, "bg", "line"); S.window = win; win:SetSize(1040, 660); win:SetFrameStrata("HIGH"); win:SetToplevel(true); win:EnableMouse(true); win:SetMovable(true); win:SetClampedToScreen(true); _G.TheCollectiveWindow = win; table.insert(UISpecialFrames, "TheCollectiveWindow")
   local head = CreateFrame("Frame", nil, win); head:SetPoint("TOPLEFT", 1, -1); head:SetPoint("TOPRIGHT", -1, -1); head:SetHeight(42); head.bg = U.Round(head, "head"); head.bg:SetAllPoints(); head:EnableMouse(true); head:RegisterForDrag("LeftButton"); head:SetScript("OnDragStart", function() win:StartMoving() end); head:SetScript("OnDragStop", function() win:StopMovingOrSizing() end)
   local p = head:CreateTexture(nil, "ARTWORK"); p:SetTexture(A.MEDIA .. "icon"); p:SetSize(26, 26); p:SetPoint("LEFT", 12, 0); local t = U.Text(head, 18, "accent", true); t:SetPoint("LEFT", p, "RIGHT", 9, 0); t:SetText("The Collective"); win.sub = U.Text(head, 13, "soft"); win.sub:SetPoint("LEFT", 236, -1)
   local x = U.Button(head, "", 26, function() win:Hide() end); x:SetPoint("RIGHT", -8, 0); U.Pic(x, "cross", 12, "button"):SetPoint("CENTER")
-  local sd = U.Button(head, "To the side", 96, function() A:Set("window", A.db.window == "side" and "middle" or "side"); place(); win.sd.text:SetText(A.db.window == "side" and "To the middle" or "To the side") end); sd:SetPoint("RIGHT", x, "LEFT", -6, 0); win.sd = sd; sd.text:SetText(A.db.window == "side" and "To the middle" or "To the side")
-  local mv = U.Button(head, "Move things", 100, function() S.Edit(true) end); mv:SetPoint("RIGHT", sd, "LEFT", -6, 0)
+  local mv = U.Button(head, "Layout Editor", 112, function() S.Edit(true) end); mv:SetPoint("RIGHT", x, "LEFT", -6, 0)
   local e = U.Edit(win, 204, "Search every setting"); e:SetPoint("TOPLEFT", 10, -52); e.typed = function(v) filter = strtrim(v or ""):lower(); drawNav() end; win.find = e
   win.nav = U.Scroll(win); win.nav:SetPoint("TOPLEFT", 4, -88); win.nav:SetPoint("BOTTOMLEFT", 4, 10); win.nav:SetWidth(222); win.nav.child:SetWidth(210)
   local l = U.Flat(win, "line", 1, "BORDER"); l:SetPoint("TOPLEFT", 228, -43); l:SetPoint("BOTTOMLEFT", 228, 1); l:SetWidth(1)
@@ -227,7 +228,7 @@ function S.Open(id, page)
   if not win then build() end
   win:Show()
   if S.PAGES[id] == nil and not hub.addons[id] and not id:find("^other:") then id = "home" end
-  U.CloseMenu(); now = id
+  U.CloseMenu(); now = id; clicked = id
   local f = frames[id]
   if not f then
     f = CreateFrame("Frame", nil, body); f:SetAllPoints(); frames[id] = f

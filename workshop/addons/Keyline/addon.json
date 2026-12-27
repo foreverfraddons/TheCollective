@@ -1,1 +1,1 @@
-{"name": "Keyline", "version": "0.3.0", "notes": "Action bars with the key on a line of its own under each button. The line tells you: too far, no mana, lit up, switched on.", "files": ["Buttons.lua", "Bars.lua", "Keys.lua", "Main.lua"]}
+{"name": "Keyline", "version": "0.4.0", "notes": "Action bars with the key on a line of its own under each button. The line tells you: too far, no mana, lit up, switched on.", "files": ["Buttons.lua", "Bars.lua", "Keys.lua", "Main.lua"]}

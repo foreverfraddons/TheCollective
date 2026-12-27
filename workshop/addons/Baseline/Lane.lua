@@ -1,5 +1,5 @@
 -- The casting line. What to press next stands loaded at its start, moves while you cast it, and is shot down the line when the cast is done.
--- What to press next comes from the game's own assistant; we never work it out from hidden numbers, and never cast anything.
+-- What to press next comes from your own list (Helper.lua); it is never worked out from hidden numbers, and nothing is ever cast for you.
 local _, A = ...
 local U = A.UI
 local P = A.Plain
@@ -17,19 +17,36 @@ end
 local function fit(f, s) f:SetSize(s, s); f.pic:SetSize(s, s); f.halo:ClearAllPoints(); f.halo:SetPoint("TOPLEFT", -s * 0.5, s * 0.5); f.halo:SetPoint("BOTTOMRIGHT", s * 0.5, -s * 0.5); f.tail:ClearAllPoints(); f.tail:SetPoint("RIGHT", f, "LEFT", 1, 0); f.tail:SetSize(s * 2.2, s * 0.5) end
 function L.New(parent)
   local f = CreateFrame("Frame", nil, parent); f:EnableMouse(false)
-  f.line = U.Flat(f, "accent", 0.9, "ARTWORK"); f.line:SetPoint("LEFT"); f.line:SetPoint("RIGHT"); f.line:SetHeight(3)
+  f.track = CreateFrame("Frame", nil, f); f.track:EnableMouse(false); f.track:SetPoint("LEFT"); f.track:SetPoint("RIGHT"); f.track:SetHeight(3); f.track:SetFrameLevel(f:GetFrameLevel() + 1)
+  f.line = f.track:CreateTexture(nil, "ARTWORK"); f.line:SetAllPoints(); f.shine = {}
+  for i = 1, 5 do local t = f.track:CreateTexture(nil, "BACKGROUND"); t:SetBlendMode("ADD"); t:Hide(); f.shine[i] = t end
   f.slot = newIcon(f, 34); f.slot:SetPoint("CENTER", f, "LEFT", 0, 0); f.slot:SetFrameLevel(f:GetFrameLevel() + 4)
   f.bar = U.Bar(f.slot, "gold", 0.8); f.bar:SetPoint("TOPLEFT", f.slot, "BOTTOMLEFT", 0, -3); f.bar:SetPoint("TOPRIGHT", f.slot, "BOTTOMRIGHT", 0, -3); f.bar:SetHeight(4); f.bar:Hide()
   f.word = U.WorldText(f.slot, 11, "soft", true); f.word:SetPoint("BOTTOM", f.slot, "TOP", 0, 4)
   f.pool = {}
+  A:Part(f, "line", "The line", f.track, { noMove = true, noSize = true }); A:Part(f, "slot", "The loaded icon", f.slot, { noMove = true, noSize = true })
   A:Part(f, "word", "The word Next", f.word, { text = true }); A:Part(f, "bar", "Time bar", f.bar, { noSize = true })
   return f
+end
+-- corners as round as you like, for something h high
+local function round(t, r, h)
+  r = math.min(A.Clamp(math.floor(r + 0.5), 0, 12), math.max(0, math.floor(h / 2) - 1))
+  t:SetTexture(r > 0 and U.M .. "r" .. r or "Interface\\Buttons\\WHITE8X8"); local g = r > 0 and math.min(r + 3, 15) or 0; if t.SetTextureSliceMargins then t:SetTextureSliceMargins(g, g, g, g) end
+end
+-- the look of the line, for the casting line and for the line that says what is missing. key: a colour that says something (green: all is ready)
+function L.Line(t, key, alpha)
+  local d = A.db.lane
+  t:SetHeight(d.lineH); round(t, d.lineR, d.lineH); U.Wear(t, key or d.lineOwn and d.lineColour or "accent", alpha, "tint")
 end
 -- dir: 1 = towards the right
 local function dir() return A.db.lane.left and -1 or 1 end
 local function shape(f)
   local d = A.db.lane
-  f:SetSize(A.db.w, d.size); fit(f.slot, d.size); f.slot:ClearAllPoints(); f.slot:SetPoint("CENTER", f, d.left and "RIGHT" or "LEFT", 0, 0)
+  f:SetSize(A.db.w, d.size); L.Line(f.line, nil, 0.9); f.track:SetHeight(d.lineH)
+  for i, t in ipairs(f.shine) do          -- (the glow: five soft edges round each other)
+    local o = d.glowSize * i / 5; t:SetShown(d.glow > 0); t:ClearAllPoints(); t:SetPoint("TOPLEFT", -o, o); t:SetPoint("BOTTOMRIGHT", o, -o); round(t, d.lineR + o, d.lineH + 2 * o); U.Wear(t, d.glowColour, d.glow / 100 * 0.3, "tint")
+  end
+  fit(f.slot, d.size); f.slot:ClearAllPoints(); f.slot:SetPoint("CENTER", f, d.left and "RIGHT" or "LEFT", 0, 0)
   f.slot.tail:Hide()
   A:Fit(f, "lane")
 end
@@ -77,13 +94,7 @@ function L.Step(f, dt)
   return any
 end
 -- ---------------------------------------------------------------- the real one
--- the game's assistant: the spell it would press, or nil and why
-function L.Next()
-  local C = rawget(_G, "C_AssistedCombat"); if not C or not C.GetNextCastSpell then return nil, "This game version has no assistant." end
-  local ok, yes, why = pcall(C.IsAvailable); if ok and P(yes) == false then why = P(why); return nil, type(why) == "string" and why ~= "" and why or "The game's assistant isn't available for your character yet." end
-  local ok2, id = pcall(C.GetNextCastSpell, false); id = ok2 and P(id) or nil
-  return type(id) == "number" and id > 0 and id or nil
-end
+function L.Next() return A.H.Next() end          -- (Helper.lua)
 local function wants() local w = A.db.lane.when; return A.arranging or w == "always" or state ~= nil or UnitAffectingCombat("player") or w == "target" and P(UnitCanAttack("player", "target"), false) and not P(UnitIsDead("target"), false) end
 local function busy() for _, b in ipairs(lane.pool) do if b.busy then return true end end return false end
 local function guide()
@@ -119,6 +130,7 @@ local function done(id, guid, bar)
   local ends = state and not state.channel and (state.bar == nil or bar == state.bar)
   if not ends and not mine(id) then return end
   own = guid
+  A.H.Cast(id)
   if state and state.channel and (bar and bar == state.bar or not bar) then return end          -- (a channel is shot off when it ends)
   local pic = ends and state.pic or tex(id, 134400)
   if ends then state = nil; L.Load(lane, nil) end lane:Show(); L.Shoot(lane, pic); run(); guide()

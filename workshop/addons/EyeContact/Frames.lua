@@ -28,6 +28,7 @@ function F.New(parent, key)
   b.wall = CreateFrame("StatusBar", nil, b.clip); b.wall:SetStatusBarTexture(U.M .. "bar"); b.wall:SetStatusBarColor(0.85, 0.92, 1, 0.5); b.wall:SetMinMaxValues(0, 1); b.wall:SetValue(0); U.Clip(b.wall:GetStatusBarTexture(), b.hp)
   b.pic = CreateFrame("Frame", nil, b); b.pic.bg = U.Flat(b.pic, "foot", 0.9); b.pic.bg:SetAllPoints(); U.Clip(b.pic.bg, b.pic); b.pic.line = U.Edge(b.pic, "foot", 1)
   b.model = CreateFrame("PlayerModel", nil, b.pic); b.model:SetAllPoints(); b.model:EnableMouse(false)
+  b.model:SetScript("OnModelLoaded", function() F.Model(b) end)
   b.flat = b.pic:CreateTexture(nil, "ARTWORK"); b.flat:SetAllPoints(); U.Clip(b.flat, b.pic)
   b.top = CreateFrame("Frame", nil, b); b.top:SetAllPoints(); b.top:SetFrameLevel(b.hp:GetFrameLevel() + 8)
   b.name = U.NameText(b.top, 13); b.name:SetWordWrap(false)
@@ -41,12 +42,22 @@ function F.New(parent, key)
   b.hit = CreateFrame("Frame", nil, b.top); b.hit:SetAllPoints(b.hp); U.Edge(b.hit, "gold", 1); b.hit:Hide()
   -- the eye: open while they look at you
   b.eye = CreateFrame("Frame", nil, b.top); b.eye:SetSize(18, 18); b.eye.t = b.eye:CreateTexture(nil, "OVERLAY"); b.eye.t:SetAllPoints(); b.eye.t:SetTexture(A.MEDIA .. "icon"); b.eye:SetAlpha(0)
-  b.pts = {}
-  for i = 1, 5 do local p = CreateFrame("StatusBar", nil, b.top); p:SetStatusBarTexture(U.M .. "bar"); p:SetStatusBarColor(U.Hex("f0c060")); p:SetMinMaxValues(i - 1, i); p:SetValue(0); p.back = U.Flat(p, "foot", 0.8); p.back:SetAllPoints(); U.Edge(p, "foot", 1); U.Clip(p.back, p); U.Clip(p:GetStatusBarTexture(), p); p:Hide(); b.pts[i] = p end
+  b.auraBox = CreateFrame("Frame", nil, b); b.auraBox:SetSize(10, 10)
+  b.pts = {}; b.ptBox = CreateFrame("Frame", nil, b.top); b.ptBox:SetSize(10, 6)
+  for i = 1, 5 do local p = CreateFrame("StatusBar", nil, b.ptBox); p:SetStatusBarTexture(U.M .. "bar"); p:SetStatusBarColor(U.Hex("f0c060")); p:SetMinMaxValues(i - 1, i); p:SetValue(0); p.back = U.Flat(p, "foot", 0.8); p.back:SetAllPoints(); U.Edge(p, "foot", 1); U.Clip(p.back, p); U.Clip(p:GetStatusBarTexture(), p); p:Hide(); b.pts[i] = p end
   local c = U.Bar(b, "gold", 0.85); b.cast = c; c.line = U.Edge(c, "foot", 1); c:Hide()
   c.i = U.Icon(c, 16); c.top = CreateFrame("Frame", nil, c); c.top:SetAllPoints(); c.t = U.WorldText(c.top, 11, "text"); c.t:SetWordWrap(false); c.time = U.WorldText(c.top, 11, "text", true); c.no = U.Pic(c.top, "cross", 11, "text", "OVERLAY"); c.no:Hide()
-  for _, q in ipairs({ { "pic", "Picture", b.pic }, { "hp", "Health bar", b.hp, { noSize = true } }, { "pp", "Power bar", b.pp, { noSize = true } }, { "name", "Name", b.name, { text = true } }, { "pct", "Percent", b.pct, { text = true } }, { "num", "Health in numbers", b.num, { text = true } }, { "pow", "Power in numbers", b.pow, { text = true } }, { "word", "Elite, rare, dead...", b.word, { text = true } }, { "lvl", "Level", b.lvl, { text = true } },
-    { "mark", "Raid mark", b.mark }, { "lead", "Leader star", b.lead }, { "eye", "The eye", b.eye }, { "cast", "Cast bar", b.cast }, { "ci", "Spell icon", b.cast.i }, { "ct", "Spell name", b.cast.t, { text = true } }, { "ctime", "Cast time", b.cast.time, { text = true } } }) do A:Part(b, q[1], q[2], q[3], q[4]) end
+  local boss = key:find("^boss")
+  -- a part that is a setting: the switch at the side is that setting
+  local function own(name, off, on) return { path = function(k) return "s." .. k .. "." .. name end, get = function(k) return A.db.s[k][name] ~= off end, set = function(k, v) A:Set("s." .. k .. "." .. name, v and on or off) end } end
+  local function flag(path) return { hides = path ~= "points", path = function() return path end, get = function() return A.db[path] end, set = function(_, v) A:Set(path, v) end } end
+  local picOn = own("pic", "none", "3d"); picOn.hides = true          -- (switched off its place stays free; the choice None gives the place to the bars)
+  local edge = (key == "target" or boss) and "last" or "low"
+  for _, q in ipairs({ { "pic", "Picture", b.pic, { on = picOn, after = function(a) b.picA = a; F.Model(b) end } }, { "hp", "Health bar", b.hp, { noSize = true } }, { "pp", "Power bar", b.pp, { noSize = true, on = { path = function(k) return "s." .. k .. ".pw" end, get = function(k) return A.db.s[k].pw > 0 end, set = function(k, v) A:Set("s." .. k .. ".pw", v and 10 or 0) end } } }, { "name", "Name", b.name, { text = true } }, { "pct", "Percent", b.pct, { text = true } }, { "num", "Health in numbers", b.num, { text = true, on = { path = function(k) return "s." .. k .. ".num" end, get = function(k) return A.db.numbers and A.db.s[k].num end, set = function(k, v) if v then A:Set("numbers", true) end A:Set("s." .. k .. ".num", v) end } } }, { "pow", "Power in numbers", b.pow, { text = true } }, { "word", "Elite, rare, dead...", b.word, { text = true } }, { "lvl", "Level", b.lvl, { text = true } },
+    { "mark", "Raid mark", b.mark }, { "lead", "Leader star", b.lead }, { "eye", "The eye", b.eye, (key == "target" or key == "focus" or boss) and { on = flag("eye") } or false }, { "cast", "Cast bar", b.cast, { on = own("cast", false, true) } }, { "ci", "Spell icon", b.cast.i }, { "ct", "Spell name", b.cast.t, { text = true } }, { "ctime", "Cast time", b.cast.time, { text = true } },
+    { "auras", "Buffs and debuffs", b.auraBox, { on = own("aura", 0, 20) } }, { "pts", "Combo points", b.ptBox, key == "target" and { on = flag("points") } or false },
+    { "low", edge == "last" and "Edge when almost dead" or "Edge when health is low", b.low, key ~= "targettarget" and { noMove = true, noSize = true, peek = true, on = { hides = true, path = function() return edge end, get = function() return A.db[edge] > 0 end, set = function(_, v) A:Set(edge, v and (edge == "last" and 20 or 35) or 0) end } } or false },
+    { "hit", "Edge when attacked", b.hit, (key == "player" or key == "pet") and { noMove = true, noSize = true, peek = true, on = flag("threat") } or false } }) do if q[4] ~= false then A:Part(b, q[1], q[2], q[3], q[4]) end end
   return b
 end
 -- c: settings of this frame; style: side / face / quiet; right: mirrored (they stand on the right)
@@ -60,7 +71,7 @@ function F.Shape(b, c, style, right, k)
   if face then near, far = far, near end                                            -- (face to face: on the inside)
   local s = right and -1 or 1; if face then s = -s end
   local pw = c.pw * k
-  for _, r in ipairs({ b.pic, b.hp, b.pp, b.name, b.pct, b.num, b.pow, b.word, b.lvl, b.mark, b.lead, b.eye, b.cast, b.cast.i, b.cast.t, b.cast.time, b.cast.no, b.heal, b.wall }) do r:ClearAllPoints() end
+  for _, r in ipairs({ b.pic, b.hp, b.pp, b.name, b.pct, b.num, b.pow, b.word, b.lvl, b.mark, b.lead, b.eye, b.cast, b.cast.i, b.cast.t, b.cast.time, b.cast.no, b.heal, b.wall, b.auraBox, b.ptBox }) do r:ClearAllPoints() end
   b.pic:SetShown(big); b.pic:SetSize(h, h)
   local off = big and (h + 3) or 0
   if big then b.pic:SetPoint("TOP" .. near, b) end
@@ -94,7 +105,11 @@ function F.Shape(b, c, style, right, k)
   b.cast:SetHeight(ch); b.cast:SetPoint("TOPLEFT", under, "BOTTOMLEFT", ch + 3, -4); b.cast:SetPoint("TOPRIGHT", under, "BOTTOMRIGHT", 0, -4); b.cast.i:SetSize(ch, ch); b.cast.i:SetPoint("RIGHT", b.cast, "LEFT", -3, 0)
   b.cast.time:SetPoint("RIGHT", -5, 0); b.cast.t:SetPoint("LEFT", 6, 0); b.cast.t:SetPoint("RIGHT", b.cast.time, "LEFT", -5, 0); b.cast.no:SetPoint("CENTER", b.cast.i); b.cast.t:SetFont(U.FONT, math.max(8, math.min(fs, ch - 4)), "OUTLINE"); b.cast.time:SetFont(U.BOLD, math.max(8, math.min(fs, ch - 4)), "OUTLINE")
   local dot = math.max(8, 12 * k)
-  for i, p in ipairs(b.pts) do p:ClearAllPoints(); p:SetSize(dot * 1.6, math.max(4, dot * 0.55)); p:SetPoint("BOTTOM" .. (big and near or "LEFT"), b.hp, "TOP" .. (big and near or "LEFT"), (big and s or 1) * (i - 1) * (dot * 1.6 + 3), face and nameH or 3) end
+  local pn, pd = big and near or "LEFT", big and s or 1
+  b.ptBox:SetSize(5 * dot * 1.6 + 12, math.max(4, dot * 0.55)); b.ptBox:SetPoint("BOTTOM" .. pn, b.hp, "TOP" .. pn, 0, face and nameH or 3)
+  for i, p in ipairs(b.pts) do p:ClearAllPoints(); p:SetSize(dot * 1.6, math.max(4, dot * 0.55)); p:SetPoint("BOTTOM" .. pn, b.ptBox, "BOTTOM" .. pn, pd * (i - 1) * (dot * 1.6 + 3), 0) end
+  local au, side = c.aura * k, right and "RIGHT" or "LEFT"
+  b.auraBox:SetSize(math.max(1, c.auraMax * (au + 2)), math.max(1, au + (au > 0 and 4 + math.max(10 * k, au - 4 * k) or 0))); b.auraBox:SetPoint("BOTTOM" .. side, b, "TOP" .. side, 0, (style == "side" and 6 or 26) * k); b.auraBox:SetShown(c.aura > 0)
   if A.db.beat then b.low.g:Play() else b.low.g:Stop() end
   A:Fit(b, b.key:find("^boss") and "boss" or b.key, k)
 end
@@ -142,10 +157,20 @@ function F.Power(b)
   b.pp:SetMinMaxValues(0, UnitPowerMax(u, t)); b.pp:SetValue(v); b.pp:SetStatusBarColor(U.Hex(PCOL[t] or PCOL[0]))
   if A.db.numbers and AbbreviateNumbers and b.c.pw >= 11 then b.pow:SetText(AbbreviateNumbers(v)) else b.pow:SetText("") end
 end
+-- a 3D figure does not fade with the frame it stands in: it is told itself, and put away when nothing of it is left
+local function dressModel(b) b.model:SetPortraitZoom(1); if A.db.turn then b.model:SetFacing(b.right and -0.35 or 0.35) end end
+function F.Model(b)
+  local a = (b.picA or 1) * (b.restA or 1)
+  local on = b.how == "3d" and a > 0.01
+  if on and not b.model:IsShown() then b.model:Show(); if b.who then b.model:SetUnit(b.who); dressModel(b) end end
+  if not on then b.model:Hide() end
+  if b.model.SetModelAlpha then b.model:SetModelAlpha(a) end
+end
+local function figure(b, how, who) b.how, b.who = how, who; if how == "3d" then b.model:SetUnit(who); dressModel(b) end F.Model(b) end
 function F.Picture(b)
   local how = b.pic:IsShown() and b.c.pic or "none"
-  b.model:SetShown(how == "3d"); b.flat:SetShown(how == "flat" or how == "class")
-  if how == "3d" then b.model:SetUnit(b.unit); b.model:SetPortraitZoom(1); if A.db.turn then b.model:SetFacing(b.right and -0.35 or 0.35) end
+  b.flat:SetShown(how == "flat" or how == "class"); figure(b, how, b.unit)
+  if how == "3d" then return
   elseif how == "class" and P(UnitIsPlayer(b.unit), false) then local _, c = UnitClass(b.unit); c = P(c); if c then b.flat:SetAtlas("classicon-" .. c:lower()) else SetPortraitTexture(b.flat, b.unit) end
   elseif how ~= "none" then b.flat:SetTexCoord(0.1, 0.9, 0.1, 0.9); SetPortraitTexture(b.flat, b.unit) end
 end
@@ -232,10 +257,9 @@ function F.Auras(b)
     X.Shown(b.bufs, false); X.Shown(b.debs, false); b.bufs, b.debs = nil, nil
     if c.aura > 0 then
       local side = b.right and "RIGHT" or "LEFT"
-      b.debs = X.Row(b, { size = c.aura, max = c.auraMax, filter = c.mine and "HARMFUL|PLAYER" or "HARMFUL", point = "BOTTOM" .. side, tint = true }); b.bufs = X.Row(b, { size = math.max(10, c.aura - 4), max = c.auraMax, filter = "HELPFUL", point = "BOTTOM" .. side })
-      local up = b.style == "side" and 6 or 26
-      if b.debs then b.debs:SetPoint("BOTTOM" .. side, b, "TOP" .. side, 0, up) end
-      if b.bufs then b.bufs:SetPoint("BOTTOM" .. side, b, "TOP" .. side, 0, up + c.aura + 4) end
+      b.debs = X.Row(b.auraBox, { size = c.aura, max = c.auraMax, filter = c.mine and "HARMFUL|PLAYER" or "HARMFUL", point = "BOTTOM" .. side, tint = true }); b.bufs = X.Row(b.auraBox, { size = math.max(10, c.aura - 4), max = c.auraMax, filter = "HELPFUL", point = "BOTTOM" .. side })
+      if b.debs then b.debs:SetPoint("BOTTOM" .. side, b.auraBox) end
+      if b.bufs then b.bufs:SetPoint("BOTTOM" .. side, b.auraBox, 0, c.aura + 4) end
     end
     if c.aura == 0 or b.debs or b.bufs or X.ok == false then b.auraSig = want end
   end
@@ -247,6 +271,22 @@ function F.All(b)
 end
 -- ---------------------------------------------------------------- examples, for settings and for moving
 local EX = { player = { "Fatedfr", "SHAMAN", 0.72, 0.55, 42 }, target = { "Ashmaw Matriarch", nil, 0.46, 0.8, 44, "Elite" }, targettarget = { "Borin", "WARRIOR", 0.88, 0.4, 43 }, focus = { "Hexer Volm", nil, 0.9, 0.7, 43 }, pet = { "Bramble", nil, 0.64, 0.8, 41, green = true }, boss = { "Old Grimjaw", nil, 0.31, 1, 45, "Boss" } }
+-- what only comes in play: buffs, points, and the warning edges (those while they are chosen)
+local BUFF, HARM = { 135987, 136076, 135932, 136078 }, { 136207, 136118, 132154, 136197 }
+function F.Stage(b)
+  local c, side, d = b.c, b.right and "RIGHT" or "LEFT", b.right and -1 or 1
+  b.exA = b.exA or {}
+  local n = 0
+  if c.aura > 0 then for row, pics in ipairs({ HARM, BUFF }) do
+    local z = row == 1 and c.aura or math.max(10, c.aura - 4)
+    for i = 1, math.min(row == 1 and 4 or 3, c.auraMax) do n = n + 1; local t = b.exA[n] or U.Icon(b.auraBox, z); b.exA[n] = t; t:SetSize(z, z); t:SetTexture(pics[i]); t:ClearAllPoints(); t:SetPoint("BOTTOM" .. side, d * (i - 1) * (z + 2), row == 1 and 0 or c.aura + 4); t:Show() end
+  end end
+  for i = n + 1, #b.exA do b.exA[i]:Hide() end
+  local pts = b.key == "target" and A.db.points
+  for _, p in ipairs(b.pts) do p:SetShown(pts and true or false); p:SetValue(3) end
+  local on = A.E.P and A.E.P.part
+  b.low:SetAlpha(on == "low" and 1 or 0); b.hit:SetShown(on == "hit")
+end
 function F.Example(b)
   local e = EX[b.key:find("^boss") and "boss" or b.key]
   local hex = e[2] and U.ClassHex(e[2]) or e.green and "4fb85a" or "c8483c"
@@ -256,9 +296,9 @@ function F.Example(b)
   b.name:SetTextColor(names and r or 1, names and g or 1, names and bl or 1); b.name:SetText(e[1]); b.hp:SetMinMaxValues(0, 1); b.hp:SetValue(e[3]); b.pp:SetValue(e[4]); b.pp:SetStatusBarColor(U.Hex(b.key == "targettarget" and PCOL[1] or PCOL[0]))
   b.pct:SetText(("%d%%"):format(e[3] * 100)); b.num:SetText(A.db.numbers and ("%d"):format(e[3] * 2400) or ""); b.pow:SetText(A.db.numbers and ("%d"):format(e[4] * 3000) or ""); b.lvl:SetText(e[5]); b.word:SetText(e[6] or ""); b.word:SetTextColor(U.Hex("f0c060"))
   local line = e[6] and "gold" or "foot"; b.hpLine:Key(line); b.pic.line:Key(line)
-  if b.pic:IsShown() then b.model:SetShown(b.c.pic == "3d"); b.flat:SetShown(b.c.pic ~= "3d"); if b.c.pic == "3d" then b.model:SetUnit("player"); b.model:SetPortraitZoom(1); if A.db.turn then b.model:SetFacing(b.right and -0.35 or 0.35) end elseif e[2] and b.c.pic == "class" then b.flat:SetAtlas("classicon-" .. e[2]:lower()) else SetPortraitTexture(b.flat, "player") end end
+  if b.pic:IsShown() then b.flat:SetShown(b.c.pic ~= "3d"); figure(b, b.c.pic, "player"); if b.c.pic == "3d" then elseif e[2] and b.c.pic == "class" then b.flat:SetAtlas("classicon-" .. e[2]:lower()) else SetPortraitTexture(b.flat, "player") end end
   b.eye:SetAlpha(A.db.eye and b.key == "target" and 1 or 0); b.heal:SetMinMaxValues(0, 1); b.heal:SetValue(A.db.heals and b.key == "player" and 0.12 or 0); b.wall:SetValue(0); U.Clip(b.wall:GetStatusBarTexture(), b.hp)
   b.low:SetAlpha(b.key:find("^boss") and A.db.last >= 31 and 1 or 0)
   local c = b.cast; c:SetShown(b.c.cast and b.key ~= "pet" and b.key ~= "targettarget"); c:SetMinMaxValues(0, 1); c:SetValue(0.6); c:Tint(b.key == "focus" and "8a8a8a" or "gold"); c.no:SetShown(b.key == "focus"); c.t:SetText(b.key == "player" and "Healing Wave" or b.key == "focus" and "Dark Rite" or "Cinder Breath"); c.time:SetText("1.2"); c.i:SetTexture(136048)
-  if b.edStage then b.lead:Show(); b.mark:SetTexCoord(0, 0.25, 0, 0.25); b.mark:Show(); b.eye:SetAlpha(1) end          -- (in the editor every part can be seen)
+  if b.edStage then b.lead:Show(); b.mark:SetTexCoord(0, 0.25, 0, 0.25); b.mark:Show(); b.eye:SetAlpha(A.db.eye and 1 or 0); F.Stage(b) end          -- (in the editor every part can be seen)
 end

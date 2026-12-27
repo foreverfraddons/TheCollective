@@ -233,3 +233,51 @@ LibStub = function() return { GetDataObjectByName = function(_, n) return n == "
 local M, B = A.Map, W.B; W.Wait(8); A:Set("map.style", "framed"); W.Wait(0.2); M.Open(true, true); local v = select(5, M.view()); local i = v.items[1].label:find("Spring") and 1 or 2
 assert(v.tiles[i].pic:GetTexture() == "Interface\\AddOns\\SpringCleaner\\icon", tostring(v.tiles[i].pic:GetTexture())); v.tiles[i]:Click("RightButton"); assert(W.vis[1] == true, "seen by the game"); assert(B[1]:IsShown() and B[1]:GetAlpha() == 0); M.Collect(); assert(B[1]:IsShown(), "left alone while its menu may be open"); W.Wait(25); assert(not B[1]:IsShown() and B[1]:GetAlpha() == 1); local p, r, _, x = B[1]:GetPoint(1); assert(p == "CENTER" and x == 80, "where it was")
 local J = W.junk(0); J.all = { { key = "plug:ldb:Foo", label = "Foo", owner = "Foo", click = function() end } }; J.db.global.box.keys = { "plug:ldb:Foo" }; M.Collect(); local n = 0; for _, it in ipairs(select(5, M.view()).items) do if it.label:find("Foo") then n = n + 1 end end assert(n == 1, "once " .. n)
+--# the list says what each addon does, with its own name and use under the one you click
+--LOAD AnySecond
+--LOAD BadIdea
+--LOAD Baseline
+--LOAD BlahBlah
+--LOAD BuddySystem
+--LOAD CatToy
+--LOAD Convene
+--LOAD EverybodyIn
+--LOAD EyeContact
+--LOAD FreshPaint
+--LOAD GoodHabits
+--LOAD HappyDance
+--LOAD Keyline
+--LOAD ShelfLife
+--LOAD StageName
+--LOAD Tidbits
+--START
+local S, h = A.S, A.hub
+for _, g in ipairs(S.GROUPS) do for _, x in ipairs(g[2]) do assert(S.ROLES[type(x) == "string" and x or x[1]], "no role: " .. tostring(type(x) == "string" and x or x[1])) end end
+S.Open("badidea"); W.Wait(0.2); local win = S.window; local found; for _, b in ipairs({ win.nav.child:GetChildren() }) do if b.id == "badidea" then found = b end end; assert(found and found.t:GetText() == "Threat meter" and found.s:IsShown() and found.s:GetText():find("Bad Idea") and found:GetHeight() > 35)
+--# the Layout Editor: grid, snapping, sizes, undo, reset, closed categories
+--LOAD AnySecond
+--LOAD BadIdea
+--LOAD Baseline
+--LOAD BlahBlah
+--LOAD BuddySystem
+--LOAD CatToy
+--LOAD Convene
+--LOAD EverybodyIn
+--LOAD EyeContact
+--LOAD FreshPaint
+--LOAD GoodHabits
+--LOAD HappyDance
+--LOAD Keyline
+--LOAD ShelfLife
+--LOAD StageName
+--LOAD Tidbits
+--START
+local S, h = A.S, A.hub; assert(S.Edit(true)); W.Wait(5); assert(TheCollectiveLayoutEditor:IsShown() and TheCollectiveLayoutEditor:GetAlpha() == 1 and h.gridSnap == nil)
+A.sv.global.layoutGrid.snap = true; S.Edit(false); S.Edit(true); W.Wait(5); assert(h.gridSnap == 32); local e = h.addons.eyecontact; local p = e.pieces.player; local x = e:Snap(p, 5, 5); local _, _, w = e.Spot(p.frame); assert(x == 0 or math.abs((x - w / 2) % 32) < 0.01 or math.abs((x + w / 2) % 32) < 0.01 or math.abs(x % 32) < 0.01, x)
+local v, d = e:SizeOf(p); e:SizeTo(p, v + 40); W.Wait(1); assert(e:SizeOf(p) == v + 40); e:MoveTo("player", 11, 12); W.Wait(1); assert(S.ResetPlaces()); W.Wait(0.2); assert(e:SizeOf(p) == d and (e.db.pos.player or {})[1] ~= 11)
+TheCollectiveLayoutEditor.undo:Click(); W.Wait(0.2); assert(e:SizeOf(p) == v + 40 and e.db.pos.player[1] == 11, "undone")
+TheCollectiveLayoutEditor:Hide(); assert(not S.editing and h.gridSnap == nil, "Escape leaves"); W.Wait(1); A.sv.global.layoutGrid.snap = false
+W.Wait(1); S.UseLayout("healer"); W.Wait(0.5); assert(S.Edit(true)); W.Wait(1); local was = A.Copy(e.db.pos); local w0 = e:SizeOf(p); e:MoveTo("power", 5, 5); e:MoveTo("player", 6, 6); W.Wait(1); S.ResetPlaces(); W.Wait(0.2)
+for _, k in ipairs({ "power", "health", "player", "target" }) do assert(e.db.pos[k][1] == was[k][1] and e.db.pos[k][2] == was[k][2], "healer: " .. k) end S.UseLayout("face"); W.Wait(0.3); w0 = e:SizeOf(p); e:SizeTo(p, w0 - 60); W.Wait(0.3); S.ResetPlaces(); W.Wait(0.2); assert(e:SizeOf(p) == w0, "face to face keeps its width")
+e:MoveTo("player", 100, 50); S.KeepLayout("mine"); e:MoveTo("player", 1, 1); S.ResetPlaces(); assert(e.db.pos.player[1] == 100 and e.db.pos.player[2] == 50, "your own layout"); S.Edit(false)
+local k = h.addons.keyline; local f = k.SizeOf; k.SizeOf = nil; assert(S.Edit(true)); S.ResetPlaces(); S.Edit(false); k.SizeOf = f

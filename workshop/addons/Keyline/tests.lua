@@ -49,3 +49,9 @@ local i = A.AddBar(); W.Wait(0.4); assert(i and B.Set(i).used and A.hub.picked =
 A.hub.startArrange = nil; K.Quick(); W.Wait(0.2); W.Fight(true); W.Wait(0.2); assert(not K.binding and W.blocked == 0); W.Fight(false); W.Wait(0.3); assert(f:GetFrameStrata() == "LOW")
 --# a look and your own layouts know the new options too
 A:Set("bars.1.tall", true); A:Set("bars.1.fade", true); W.Wait(0.2); assert(A:KeepLayout("mine")); A:UseLook("base"); W.Wait(0.2); assert(A.db.bars[1].tall == false and A.db.bars[1].fade == false); A:UseLook("mine"); assert(A.db.bars[1].tall and A.db.bars[1].fade)
+--# holding a spell: every place lights up, empty and faded and hidden bars too; gone when it is dropped or a fight starts
+local K, B = A.K, A.B; A.db.bars[2].on = true; A.db.bars[2].when = "fight"; A.db.bars[1].fade = true; A.db.bars[1].rest = 0; A:Changed("bars"); W.Wait(0.5)
+local e = B.bars[1].b[3]; W.slots[e.slot] = nil; K.Paint(e); assert(e, "an empty one"); assert(e:GetAlpha() == 0, "alpha"); assert(B.bars[1]:GetAlpha() < 0.1, "bar " .. B.bars[1]:GetAlpha() .. tostring(B.bars[1].used))
+W.held = { "spell", 1, "spell", 403 }; W.Event("CURSOR_CHANGED"); W.Wait(1); assert(K.holding and e:GetAlpha() == 1 and e.free:IsShown() and e.freeEdge:IsShown()); assert(B.bars[1]:GetAlpha() == 1, B.bars[1]:GetAlpha())
+W.held = nil; W.Event("CURSOR_CHANGED"); W.Wait(3); assert(not K.holding and e:GetAlpha() == 0 and not e.free:IsShown() and B.bars[1]:GetAlpha() < 0.1)
+W.held = { "money", 5 }; W.Event("CURSOR_CHANGED"); assert(not K.holding, "money can not"); W.held = { "macro", 1 }; W.Event("ACTIONBAR_SHOWGRID"); assert(K.holding, "grid"); W.Fight(true); assert(not K.holding, "fight"); assert(W.blocked == 0, "blocked"); W.Event("CURSOR_CHANGED"); assert(not K.holding); W.Fight(false); W.Wait(0.1); assert(K.holding, "again"); A:Set("on", false); W.Wait(0.2); assert(not K.holding, "off"); W.held = nil

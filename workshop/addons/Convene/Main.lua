@@ -188,9 +188,9 @@ local pages = {
     { "toggle", "words", "Other words count too", hint = "Only when that is all they wrote." }, edit("wordList", "Those words, with commas"), { "toggle", "tellPlace", "Whisper people their place in line" } },
   { name = "Being summoned", { "toggle", "card", "A small card on every character", hint = "Shows when a warlock with Convene is summoning: ask with one click, see your place in line." } },
 }
-local editor = { kinds = { { "person", "A person" } }, make = function(h) local b = person(h, 1, false); b:SetPoint("CENTER"); return b end, size = function() return 300, A.db.h end,
+local editor = { parts = { sign = { "first" }, name = { "h" }, word = { "words", "silence" } }, kinds = { { "person", "A person" } }, make = function(h) local b = person(h, 1, false); b:SetPoint("CENTER"); return b end, size = function() return 300, A.db.h end,
   draw = function(b) b:SetSize(300, A.db.h); fill(b, A.Fake()[1], false); b.name:SetPoint("RIGHT", -150, 0); A:Fit(b, "person") end,
   rows = function() return { { "choice", "style", "Look", { { "list", "The list" }, { "strip", "The strip" }, { "board", "Raid board" }, { "circle", "The circle" } } }, { "slider", "w", "Width", 240, 900, 10 }, { "slider", "h", "Height of a row", 18, 40, 1 } } end }
-A:Setup({ editor = editor, name = "Convene", slug = "convene", rev = 2, version = "0.2.0", slash = { "convene", "summon" }, words = "list", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 236,
+A:Setup({ editor = editor, name = "Convene", slug = "convene", rev = 3, version = "0.3.0", slash = { "convene", "summon" }, words = "list", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 236,
   command = function(w) if w == "list" then A.Open(); return true end end,
   start = function() pcall(C_ChatInfo.RegisterAddonMessagePrefix, L.PREFIX); pcall(C_ChatInfo.RegisterAddonMessagePrefix, L.OLD); hook(rawget(_G, "C_SummonInfo"), "ConfirmSummon", "A"); hook(rawget(_G, "C_SummonInfo"), "CancelSummon", "D") end })

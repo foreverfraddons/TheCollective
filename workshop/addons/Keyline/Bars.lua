@@ -81,7 +81,7 @@ local function place(f, c, list, count)
 end
 -- fading: the bar stays where it is, only see-through (that is not a protected change)
 local fight, moving, job = false, {}, nil
-local function goal(f) local c = f.c; if A.arranging or K.binding then return 1 end local a = (fight and c.fight or c.calm) / 100; if f.near then return math.max(a, 0.9) end if c.when == "mouse" or c.fade then a = a * c.rest / 100 end return a end
+local function goal(f) local c = f.c; if A.arranging or K.binding or K.holding and f.i then return 1 end local a = (fight and c.fight or c.calm) / 100; if f.near then return math.max(a, 0.9) end if c.when == "mouse" or c.fade then a = a * c.rest / 100 end return a end
 local function step(dt)
   for f in pairs(moving) do
     local a, to = f.now or 1, goal(f); local t = f.near and 0.12 or math.max(f.c.fadeT, 0.01)
@@ -177,6 +177,21 @@ function B.Build()
   f.text = U.WorldText(f.bar, 11, "text"); f.text:SetPoint("CENTER")
 end
 function B.Set(i) return i <= 10 and B.bars[i] or i == 11 and B.stance or B.pet end
+-- You hold a spell, an item or a macro: every place on every bar you use lights up, also the empty ones, on faded bars and on bars that hide now.
+local function rule(i, c) return (A.arranging or K.binding or K.holding and i <= 10) and "show" or visible(c, i == 12 and "[nopet]hide;" or "[petbattle]hide;") end
+function B.Hold(on)
+  on = on and A:Live() and A.db.hold and not InCombatLockdown() and not B.fighting or nil
+  if on == K.holding or not B.built then return end
+  K.holding = on
+  for i = 1, 10 do
+    local f, c = B.bars[i], A.db.bars[i]
+    if f.used then
+      if visible(c, "[petbattle]hide;") ~= "[petbattle]hide;show" then A:Safe("hold" .. i, function() if f.used then RegisterStateDriver(f, "visibility", rule(i, A.db.bars[i])) end end) end
+      if f.c then fade(f, f.c) end
+      for _, b in ipairs(f.b) do if b:IsShown() then K.Paint(b) end end
+    end
+  end
+end
 -- everything at once; only ever called between fights
 function B.Apply(live)
   local d = A.db
@@ -187,7 +202,7 @@ function B.Apply(live)
     if i == 11 then n = live and stances() or 0 end
     place(f, c, f.b, n)
     if live and c.on and n > 0 then
-      RegisterStateDriver(f, "visibility", (A.arranging or K.binding) and "show" or visible(c, i == 12 and "[nopet]hide;" or "[petbattle]hide;"))
+      RegisterStateDriver(f, "visibility", rule(i, c))
     else UnregisterStateDriver(f, "visibility"); f:Hide() end
     if i == 1 then if live then RegisterStateDriver(f, "page", B.PageRule()) else UnregisterStateDriver(f, "page") end end
     f.used = live and c.on and n > 0

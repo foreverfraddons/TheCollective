@@ -6,7 +6,7 @@ local home, list, raid, busy, checking = nil, nil, nil, false, false
 local MOST = 16
 local WHERES = { { "world", "World" }, { "dungeon", "Dungeon" }, { "raid", "Raid" } }
 local KINDS = { { "own", "Your own buffs" }, { "weapon", "Oils, stones, poisons" }, { "food", "Food" }, { "elixir", "Elixirs" }, { "flask", "Flasks" } }
-local defaults = { style = "line", marks = true, names = false, size = 40, w = 320, soon = 5, low = 5, group = true, pet = true, quiet = true, raidList = true, green = 2, lane = { on = true, help = true, word = true, bar = true, calm = false, left = false, when = "target", size = 34, time = 0.9 }, own = {}, spells = {}, items = {}, skip = {},
+local defaults = { style = "line", marks = true, names = false, size = 40, w = 320, soon = 5, low = 5, group = true, pet = true, quiet = true, raidList = true, green = 2, lane = { on = true, help = true, word = true, bar = true, calm = false, left = false, when = "target", size = 34, time = 0.9, lineH = 3, lineR = 0, lineOwn = false, lineColour = "e0a87f", glow = 0, glowSize = 10, glowColour = "f0c060" }, own = {}, spells = {}, items = {}, skip = {}, order = {},
   where = { own = { world = true, dungeon = true, raid = true }, weapon = { world = true, dungeon = true, raid = true }, food = { world = true, dungeon = true, raid = true }, elixir = { world = false, dungeon = true, raid = true }, flask = { world = false, dungeon = false, raid = true } } }
 local function look(id, name, about, style, marks, names, size) return { id = id, name = name, about = about, values = { style = style, marks = marks, names = names, size = size } } end
 local looks = {
@@ -14,6 +14,7 @@ local looks = {
   look("one", "One button", "Only the next thing to do. Keep clicking the same spot until all is set.", "one", false, true, 52), look("list", "The list", "Rows with words at the side.", "list", false, true, 26),
 }
 local function check(db)
+  A.H.Check(db)
   local o = {}
   for _, t in ipairs(db.items) do if type(t) == "table" and type(t.id) == "number" and (t.kind == "food" or t.kind == "elixir" or t.kind == "flask" or t.kind == "weapon") then o[#o + 1] = { id = t.id, kind = t.kind, hand = t.hand == 17 and 17 or t.kind == "weapon" and 16 or nil } end end
   db.items = o
@@ -66,7 +67,7 @@ local function draw(f, all, make, set)
   local style = d.style
   if style == "one" then for i = #standing, 2, -1 do standing[i] = nil end end
   f.line:SetShown(style == "line"); f.word:SetShown(style ~= "list" or #standing == 0)
-  U.Wear(f.line, #standing == 0 and "good" or "accent", 0.9)
+  A.L.Line(f.line, #standing == 0 and "good" or nil, 0.9)
   f.word:SetText(#standing == 0 and "All set" or ""); U.Wear(f.word, "good")
   local marks = 0
   if style == "line" and d.marks and #standing > 0 then
@@ -92,7 +93,7 @@ local function draw(f, all, make, set)
 end
 local function newHome(parent)
   local f = CreateFrame("Frame", nil, parent)
-  f.line = U.Flat(f, "accent", 0.9, "ARTWORK"); f.line:SetPoint("BOTTOM", 0, 0); f.line:SetHeight(3); f.word = U.WorldText(f, 14, "good", true); f.word:SetPoint("BOTTOM", f.line, "TOP", 0, 6); f.marks = {}
+  f.line = f:CreateTexture(nil, "ARTWORK"); f.line:SetPoint("BOTTOM", 0, 0); A.L.Line(f.line, nil, 0.9); f.word = U.WorldText(f, 14, "good", true); f.word:SetPoint("BOTTOM", f.line, "TOP", 0, 6); f.marks = {}
   return f
 end
 
@@ -118,7 +119,7 @@ local function paint()
     -- the game hides buffs here right now: a grey line, never "missing"
     local dark = A:Live() and not calmTime() and not C.May()
     for _, b in ipairs(cells) do b:Hide() end
-    home.done = nil; home:SetShown(dark or false); if dark then home:SetSize(A.db.w, 20); home.line:SetWidth(A.db.w); home.line:Show(); U.Wear(home.line, "soft", 0.5); home.word:Show(); home.word:SetText("Can't check here"); U.Wear(home.word, "soft"); for _, m in ipairs(home.marks) do m:Hide() end end
+    home.done = nil; home:SetShown(dark or false); if dark then home:SetSize(A.db.w, 20); home.line:SetWidth(A.db.w); home.line:Show(); A.L.Line(home.line, "soft", 0.5); home.word:Show(); home.word:SetText("Can't check here"); U.Wear(home.word, "soft"); for _, m in ipairs(home.marks) do m:Hide() end end
     return
   end
   local n, missing = draw(home, all, function(i) return cells[i] end, function(b, e) b.e = e; act(b, e); b:Show() end)
@@ -235,13 +236,19 @@ local function ownRow(row)
   function r:Height() r:Read(); return r.h end
   return r
 end
+local function says() local id, why = A.H.Next(); return id and "Press now: " .. tostring(C_Spell.GetSpellName(id)) .. "." or why end
 local pages = {
   { name = "What to check", { "head", "Your own" }, { "custom", 40, ownRow }, { "edit", function(v) local i = C_Spell.GetSpellInfo(tonumber(v) or v); if i then table.insert(A.db.spells, i.spellID); A:Changed("spells") else A:Print("you don't know a spell with that name.") end end, "Another spell of yours", "Name, then Enter" },
     { "button", function() wipe(A.db.spells); A:Changed("spells") end, "Forget the spells you added", "Forget", show = function() return #A.db.spells > 0 end }, { "head", "From your bags, and how long they last" }, { "custom", 46, items }, { "slider", "low", "Red when you carry this few", 0, 40, 1 }, { "head", "Where it checks" }, { "custom", 180, whereTable } },
-  { name = "Casting line", { "toggle", "lane.on", "Show what you cast on the line", hint = "The icon moves while you cast, then it is shot down the line." }, { "toggle", "lane.help", "Rotation helper", hint = "Loads what to press next at the start of the line. The game's own assistant chooses it." },
-    { "text", function() local id, why = A.L.Next(); if id then return "The assistant says now: " .. tostring(C_Spell.GetSpellName(id)) .. "." end return why or "The assistant has nothing to say right now. It needs an enemy as your target." end, show = function() return A.db.lane.help end },
+  { name = "Casting line", { "toggle", "lane.on", "Show what you cast on the line", hint = "The icon moves while you cast, then it is shot down the line." }, { "toggle", "lane.help", "Rotation helper", hint = "Loads what to press next at the start of the line, from your list on the page Rotation." },
+    { "text", function() return "Rotation helper: " .. says() end, show = function() return A.db.lane.help end },
     { "choice", "lane.when", "Show it", { { "target", "With an enemy targeted, and in fights" }, { "fight", "In fights and while casting" }, { "always", "Always" } } }, { "slider", "lane.size", "Size of the icons", 18, 64, 1 }, { "slider", "lane.time", "Time down the line", 0.4, 2.5, 0.1, function(v) return ("%.1f s"):format(v) end }, { "slider", "w", "Length of the line", 120, 700, 10 },
+    { "head", "The line" }, { "slider", "lane.lineH", "Thickness", 1, 24, 1 }, { "slider", "lane.lineR", "Roundness", 0, 11, 1, function(v) return v == 0 and "Square" or tostring(v) end, show = function() return A.db.lane.lineH >= 4 end }, { "toggle", "lane.lineOwn", "A colour of its own" }, { "colour", "lane.lineColour", "Colour", show = function() return A.db.lane.lineOwn end },
+    { "slider", "lane.glow", "Glow", 0, 100, 5, function(v) return v == 0 and "none" or v .. "%" end }, { "slider", "lane.glowSize", "Size of the glow", 2, 24, 1, show = function() return A.db.lane.glow > 0 end }, { "colour", "lane.glowColour", "Colour of the glow", show = function() return A.db.lane.glow > 0 end }, { "head", "While you cast" },
     { "toggle", "lane.left", "Shoot to the left" }, { "toggle", "lane.bar", "Thin bar with the cast's time" }, { "toggle", "lane.word", "The word Next" }, { "toggle", "lane.calm", "Calm", hint = "No shaking, growing or glowing tails." } },
+  { name = "Rotation", { "toggle", "lane.help", "Rotation helper", hint = "Shows the next spell at the start of the casting line." }, { "text", function() return says() .. " It takes the first spell from the top that is ready, that you can pay for, that reaches, and that isn't running already." end }, { "head", "Your spells, the most important first" }, { "custom", 40, function(row) return A.H.Rows(row) end },
+    { "edit", function(v) if not A.H.Add(v) then A:Print("that isn't a spell in your spellbook.") end end, "Add a spell", "Name, then Enter" }, { "button", function() A.H.Reset() end, "Start again with the list for my class", "Start again" },
+    { "text", "Blizzard has its own assistant switched off on Forever, so Baseline goes by this list. It can't see whether a curse or poison was resisted: it counts from your cast, so a shield that is used up early comes back in the list after the fight. The lists to start from are plain ones, so put them in the order you like." } },
   { name = "When and how", { "choice", "style", "Shows as", { { "line", "The line" }, { "one", "One button" }, { "list", "A list" } } }, { "toggle", "marks", "Marks for what is up", show = function() return A.db.style == "line" end }, { "toggle", "names", "Names" }, { "slider", "size", "Size", 20, 72, 1 }, { "slider", "w", "Length of the line", 120, 700, 10, show = function() return A.db.style == "line" end },
     { "slider", "soon", "Runs out soon", 1, 15, 1, function(v) return v .. " min" end }, { "toggle", "group", "What others in the group lack" }, { "toggle", "pet", "When your pet is gone" }, { "toggle", "quiet", "Quiet in towns, inns and on a mount", hint = "A ready check still shows it." }, { "toggle", "raidList", "Raid list at a ready check" }, { "slider", "green", "The green line stays", 1, 10, 1, function(v) return v .. " s" end, adv = true } },
 }
@@ -257,12 +264,12 @@ local function preview(box)
     if phase == 0 then L.Load(demo, A.db.lane.help and "next" or nil, pics[n], n); if t > 0.8 then phase, t = 1, 0; L.Load(demo, "cast", pics[n], "c" .. n) end
     elseif phase == 1 then demo.bar:SetValue(math.min(1, t / 1.4)); if t > 1.4 then phase, t = 0, 0; L.Shoot(demo, pics[n]); n = n % 3 + 1 end end
   end)
-  return function() demo:SetShown(A.db.lane.on); demo:SetSize(A.db.w, A.db.lane.size); demo.slot:ClearAllPoints(); demo.slot:SetPoint("CENTER", demo, A.db.lane.left and "RIGHT" or "LEFT", 0, 0); demo:SetScale(math.min(1, 420 / A.db.w)); local n = draw(f, A.Fake(), function(i) c[i] = c[i] or newCell(f, false, i); return c[i] end, function(b) b:Show() end); for i = n + 1, #c do c[i]:Hide() end f:SetScale(math.min(1, 76 / math.max(f:GetHeight(), 1))) end
+  return function() demo:SetShown(A.db.lane.on); L.Shape(demo); demo:SetScale(math.min(1, 420 / A.db.w)); local n = draw(f, A.Fake(), function(i) c[i] = c[i] or newCell(f, false, i); return c[i] end, function(b) b:Show() end); for i = n + 1, #c do c[i]:Hide() end f:SetScale(math.min(1, 76 / math.max(f:GetHeight(), 1))) end
 end
-local editor = { kinds = { { "cell", "Buff icon" }, { "lane", "Casting line" } }, make = function(h, k) local f = k == "cell" and newCell(h, false, 0) or A.L.New(h); f:SetPoint("CENTER"); return f end, size = function(k) return k == "cell" and 40 or A.db.w + A.db.lane.size, k == "cell" and 74 or 80 end,
+local editor = { parts = function(k) return k == "cell" and { n = { "group" }, name = { "names" }, t = { "soon" } } or { word = { "lane.word", "lane.help" }, bar = { "lane.bar" }, line = { "w", "lane.lineH", "lane.lineR", "lane.lineOwn", "lane.lineColour", "lane.glow", "lane.glowSize", "lane.glowColour" }, slot = { "lane.size", "lane.help", "lane.time", "lane.left", "lane.calm" } } end, kinds = { { "cell", "Buff icon" }, { "lane", "Casting line" } }, make = function(h, k) local f = k == "cell" and newCell(h, false, 0) or A.L.New(h); f:SetPoint("CENTER"); return f end, size = function(k) return k == "cell" and 40 or A.db.w + A.db.lane.size, k == "cell" and 74 or 80 end,
   draw = function(f, k) if k == "cell" then dressCell(f, { name = "Food", icon = 134062, state = "soon", left = 184, n = 3, have = 5 }, 40, 40, true) else A.L.Shape(f); f.how = nil; A.L.Load(f, "cast", 136048, "ed"); f.word:SetText("Next"); f.bar:Show(); f.bar:SetValue(0.6) end end,
   rows = function(k) return k == "cell" and { { "slider", "size", "Size", 20, 72, 1 }, { "toggle", "names", "Names" } } or { { "toggle", "lane.on", "Show it" }, { "slider", "lane.size", "Size of the icons", 18, 64, 1 }, { "slider", "w", "Length of the line", 120, 700, 10 }, { "toggle", "lane.bar", "Thin bar with the time" }, { "toggle", "lane.word", "The word Next" }, { "toggle", "lane.left", "Shoot to the left" } } end }
-A:Setup({ editor = editor, name = "Baseline", slug = "baseline", rev = 3, version = "0.3.0", rivals = { "EllesmereUIAuraBuffReminders" }, slash = { "baseline" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 170, open = { own = true, spells = true, items = true, skip = true }, check = check,
+A:Setup({ editor = editor, name = "Baseline", slug = "baseline", rev = 4, version = "0.4.0", rivals = { "EllesmereUIAuraBuffReminders" }, slash = { "baseline" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 170, open = { own = true, spells = true, items = true, skip = true, order = true }, check = check,
   start = function()
     A:Safe("build", function()
       list = CreateFrame("Frame", "BaselineHolder", UIParent, "SecureHandlerStateTemplate"); list:SetAllPoints(UIParent); list:EnableMouse(false); list:SetFrameStrata("MEDIUM")

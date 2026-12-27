@@ -330,9 +330,9 @@ end
 -- ---------------------------------------------------------------- for the settings and the editor
 Y.warnings = { { "head", "Your own bars change colour" }, { "slider", "res.limits.health", "Health under", 0, 90, 5, function(v) return v .. "%" end }, { "slider", "res.limits.mana", "Mana under", 0, 90, 5, function(v) return v .. "%" end }, { "slider", "res.limits.ammo", "Ammo at", 0, 1000, 20 }, { "slider", "res.limits.shards", "Soul shards at", 0, 20, 1 }, { "slider", "res.limits.totem", "Totem's last seconds", 0, 30, 1, function(v) return v .. " s" end },
   { "colour", "res.low", "Colour for low" }, { "slider", "res.limits.rage", "Rage from", 5, 100, 5 }, { "slider", "res.limits.energy", "Energy from", 5, 100, 5 }, { "colour", "res.ready", "Colour for enough, and for five points" } }
-Y.page = { name = "Your bars", noPreview = true, { "custom", 184, function(row) local box = U.Panel(row, "foot", "line"); box:SetPoint("TOPLEFT", 12, -4); box:SetPoint("BOTTOMRIGHT", -12, 4); box:SetClipsChildren(true); box:SetHeight(176); return { Read = preview(box) } end },
+Y.page = { name = "Your bars", noPreview = true, inEditor = true, covered = true, of = function(k) return R.NAMES[k] ~= nil end, { "custom", 184, function(row) local box = U.Panel(row, "foot", "line"); box:SetPoint("TOPLEFT", 12, -4); box:SetPoint("BOTTOMRIGHT", -12, 4); box:SetClipsChildren(true); box:SetHeight(176); return { Read = preview(box) } end },
   { "text", function() local r = Y.Rests(); return r == "Running on Empty" and "|cfff0c060These bars rest: the old addon Running on Empty is still switched on.|r Everything it did is in here now, so you can switch it off in the addon list." or "|cfff0c060These bars rest: " .. tostring(r) .. " does this job now.|r" end, show = function() return Y.Rests() ~= nil end },
-  { "toggle", "res.on", "Bars close to your character" }, { "custom", 44, function(row) local r = { b = {} }; for n, l in ipairs(looks) do local b = U.Button(row, l.name, 110, function() Y.Look(l.id) end); b:SetPoint("LEFT", 14 + (n - 1) * 116, 0); U.Hint(b, l.name, l.about); r.b[n] = b end function r:Read() for n, b in ipairs(r.b) do b:Mark(A.db.res.look == looks[n].id) end end return r end } }
+  { "toggle", "res.on", "Bars close to your character" }, { line = { "choice", { function() return A.db.res.look end, function(v) Y.Look(v) end }, "Arrangement", { { "stack", "Stack" }, { "arcs", "Arcs" }, { "rail", "Rail" } } }, "custom", 44, function(row) local r = { b = {} }; for n, l in ipairs(looks) do local b = U.Button(row, l.name, 110, function() Y.Look(l.id) end); b:SetPoint("LEFT", 14 + (n - 1) * 116, 0); U.Hint(b, l.name, l.about); r.b[n] = b end function r:Read() for n, b in ipairs(r.b) do b:Mark(A.db.res.look == looks[n].id) end end return r end } }
 for _, key in ipairs(R.LIST) do table.insert(Y.page, { "toggle", "res.parts." .. key .. ".show", R.NAMES[key], hint = (key == "health" or key == "power" or key == "cast") and "Your own frame shows this too." or nil, show = function() return R.Suits(key, class) end }) end
 for _, o in ipairs({ { "head", "When and how" }, { "choice", "res.when", "Shows", { { "fight", "Only in a fight" }, { "always", "Always" } }, hint = "The cast bar always shows while you cast." },
   { "slider", "res.rest", "How much of it stays between fights", 0, 100, 5, function(v) return v .. "%" end, show = function() return A.db.res.when == "fight" end },
@@ -347,9 +347,18 @@ for _, k in ipairs(R.LIST) do if R.Suits(k, (select(2, UnitClass("player")))) th
 Y.make = function(h, k) local f = R.New(h, k); f:SetPoint("CENTER"); return f end
 Y.size = function(k) return A.db.res.parts[k].w, A.db.res.parts[k].h + 20 end
 Y.draw = function(f, k) f.edStage = true; R.Dress(f, 1); if f.bar then f.bar:SetMinMaxValues(0, 1) end A.Sample({ [k] = f }) end
+-- the settings of one bar that are not its size or place
+local EXTRA = { health = { "res.limits.health", "res.low" }, power = { "res.limits.mana", "res.limits.rage", "res.limits.energy", "res.low", "res.ready", "res.cost", "res.marks" }, points = { "res.pointColour", "res.ready", "res.limits.ammo", "res.limits.shards", "res.low" }, cast = { "res.lag" }, swing = { "res.queued" }, totems = { "res.limits.totem", "res.low" } }
+Y.part = function(k)          -- (whichever part of a bar you click: everything of that bar)
+  local o, by = Y.rows(k), {}
+  for _, l in ipairs({ Y.warnings, Y.page }) do for _, x in ipairs(l) do if type(x[2]) == "string" then by[x[2]] = x end end end
+  for _, p in ipairs(EXTRA[k] or {}) do if by[p] then o[#o + 1] = by[p] end end
+  if k ~= "cast" then for _, p in ipairs({ "res.when", "res.rest" }) do o[#o + 1] = by[p] end end
+  return o
+end
 Y.rows = function(k) local q = "res.parts." .. k .. "."; local o = { { "toggle", q .. "show", "Show it" }, { "slider", q .. "w", "Width", 30, 500, 2 }, { "slider", q .. "h", "Height", 2, 320, 1 }, { "slider", q .. "font", "Letters", 8, 24, 1 } }
   if k == "health" or k == "power" or k == "mana" then o[#o + 1] = { "choice", q .. "text", "Number", TEXTS } end if k ~= "points" and k ~= "cast" and k ~= "totems" then o[#o + 1] = { "choice", q .. "shape", "Shape", SHAPES } end return o end
-Y.defaults = defaults
+Y.defaults, Y.looks = defaults, looks
 -- one of the arrangements: place, size and shape of every bar. pos: other places than its own (CollectiveUI's layouts)
 function Y.Look(id, pos)
   local l; for _, x in ipairs(looks) do if x.id == id then l = x end end

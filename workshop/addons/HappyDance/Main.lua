@@ -185,7 +185,7 @@ local pages = { first,
       return r
     end } },
 }
-A:Setup({ name = "Happy Dance", slug = "happydance", rev = 2, version = "0.2.0", slash = { "happydance", "hooray" }, words = "now (a party for no reason)", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 190,
+A:Setup({ name = "Happy Dance", slug = "happydance", rev = 3, version = "0.2.1", slash = { "happydance", "hooray" }, words = "now (a party for no reason)", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 190,
   command = function(word)
     if word == "now" then
       if not A:Live() then A:Print("switch it on first: /happydance on") elseif InCombatLockdown() then A:Print("not during a fight.") else A.Moment("level", "Party now", nil, 134414, "party") end

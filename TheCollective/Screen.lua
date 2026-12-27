@@ -143,63 +143,172 @@ function S.Choose(name)
   return S.Profile(name)
 end
 
--- ---------------------------------------------------------------- moving everything
-local bar, side, grid, undo, was
-local function spots() local o = {}; for id, m in pairs(hub.movers) do if m.addon.db then o[id] = { A.Copy(m.addon.db.pos[m.key]), A.Copy(m.addon.db.ties[m.key]) } end end return o end
-local function put(o) for id, x in pairs(o) do local m = hub.movers[id]; if m then m.addon.db.pos[m.key], m.addon.db.ties[m.key] = A.Copy(x[1]), A.Copy(x[2]) end end S.Each(function(a) a:PlaceAll() end); A:PlaceAll(); A:FitBoxes() end
-local watched = {}
+-- ---------------------------------------------------------------- the Layout Editor: every piece of every addon as a box, on a grid
+-- (made like EverArrow's: the logo flies in, a small panel holds the grid and Done, a box is dragged, pulled at its corner, or clicked for its settings)
+local bar, side, grid, undo, was, intro
+local LOGO = A.MEDIA .. "logo"
+local function conf() local g = A.sv.global; if type(g.layoutGrid) ~= "table" then g.layoutGrid = { on = true, snap = false, size = 32 } end local c = g.layoutGrid; c.size = A.Clamp(tonumber(c.size) or 32, 8, 64); return c end
+local function sizeOf(m) if m.addon.SizeOf then local v, d = m.addon:SizeOf(m); return v, d end end          -- (an addon can be one version behind)
+local function spots() local o = {}; for id, m in pairs(hub.movers) do if m.addon.db then o[id] = { A.Copy(m.addon.db.pos[m.key]), A.Copy(m.addon.db.ties[m.key]), sizeOf(m) } end end return o end
+local function put(o) for id, x in pairs(o) do local m = hub.movers[id]; if m then m.addon.db.pos[m.key], m.addon.db.ties[m.key] = A.Copy(x[1]), A.Copy(x[2]); if x[3] and sizeOf(m) ~= x[3] then m.addon:Set(m.o.size, x[3]) end end end S.Each(function(a) a:PlaceAll() end); A:PlaceAll(); A:FitBoxes(); C_Timer.After(0.05, function() A:FitBoxes(); if side then side:Read() end end) end
+local watched, noted = {}, nil
 local function watch(a)          -- (one step back = one drag, not each pixel of it)
   if watched[a] then return end
   watched[a] = true
-  a:Listen("MOVED", function() if not S.editing or S.quiet then return end local t = GetTime(); if not was.t or t - was.t > 0.6 then undo[#undo + 1] = was.o; if #undo > 40 then table.remove(undo, 1) end end was.o, was.t = spots(), t; if side then side:Read() end end)
+  a:Listen("MOVED", function() noted() end)
+end
+function noted() if not S.editing or S.quiet then return end local t = GetTime(); if not was.t or t - was.t > 0.6 then undo[#undo + 1] = was.o; if #undo > 40 then table.remove(undo, 1) end end was.o, was.t = spots(), t; if side then side:Read() end end
+-- a size changed at the side is a step of its own
+local function resized() if not S.editing or S.quiet then return end local now = spots(); for id, x in pairs(now) do local y = was.o[id]; if y and y[3] ~= x[3] then noted() return end end end
+local function drawGrid()
+  local c = conf()
+  hub.gridSnap = S.editing and c.snap and c.size or nil
+  if not grid then grid = CreateFrame("Frame", nil, UIParent); grid:SetAllPoints(); grid:SetFrameStrata("BACKGROUND"); grid.l = {} end
+  local n, w, h = 0, UIParent:GetWidth() or 1600, UIParent:GetHeight() or 900
+  grid:SetShown(S.editing and c.on or false)
+  if not (S.editing and c.on) then return end
+  local function line(up, at)
+    n = n + 1
+    local t = grid.l[n]; if not t then t = grid:CreateTexture(nil, "BACKGROUND"); grid.l[n] = t end
+    t:ClearAllPoints(); t:SetColorTexture(1, 1, 1, at == 0 and 0.32 or 0.1)
+    if up then t:SetSize(1, h); t:SetPoint("TOP", at, 0) else t:SetSize(w, 1); t:SetPoint("LEFT", 0, at) end
+    t:Show()
+  end
+  for at = 0, w / 2, c.size do line(true, at); if at > 0 then line(true, -at) end end          -- (from the middle outwards)
+  for at = 0, h / 2, c.size do line(false, at); if at > 0 then line(false, -at) end end
+  for i = n + 1, #grid.l do grid.l[i]:Hide() end
+end
+-- every piece back to where this layout has it, at the size it came with
+function S.ResetPlaces()
+  if InCombatLockdown() then return false end
+  undo = undo or {}; undo[#undo + 1] = spots(); S.quiet = true
+  local l, own = S.Layout(A.db.layout), A.sv.global.layouts[A.db.layout]
+  -- where this layout wants a piece, what it is tied to, and its size
+  local function home(m)
+    local a, slug, key, path = m.addon, m.addon.cfg.slug, m.key, m.o.size
+    local _, came = sizeOf(m)
+    if own then
+      local o = type(own[slug]) == "table" and own[slug]; if not o then return nil, nil, came end
+      return type(o.pos) == "table" and o.pos[key], type(o.ties) == "table" and o.ties[key], path and type(o.v) == "table" and type(o.v[path]) == "number" and o.v[path] or came
+    end
+    local set, look = l and l.set[slug], nil
+    if slug == "eyecontact" and a.Y and a.R and a.R.NAMES[key] then          -- (your own bars have looks of their own)
+      set = l and l.set.runningonempty; for _, x in ipairs(a.Y.looks or {}) do if set and x.id == set[1] then look = x end end
+    elseif set then look = a:Look(set[1]) end
+    local v = look and look.values or {}
+    return set and set[2] and set[2][key] or type(v.pos) == "table" and v.pos[key] or nil, nil, path and (set and set.v and set.v[path] or v[path]) or came
+  end
+  for _, m in pairs(hub.movers) do
+    if m.addon.db then
+      local at, tie, d = home(m); local v = sizeOf(m); if v and d and d ~= v then m.addon:Set(m.o.size, d) end
+      m.addon.db.ties[m.key] = tie and A.Copy(tie) or nil; m.addon.db.pos[m.key] = at and { at[1], at[2] } or nil
+    end
+  end
+  S.Each(function(a) a:PlaceAll() end); A:PlaceAll(); S.quiet = nil
+  if was then was.o, was.t = spots(), nil end
+  C_Timer.After(0.05, function() A:FitBoxes(); if side then side:Read() end end)
+  return true
 end
 local function buildEdit()
-  bar = U.Panel(UIParent, "bg", "accent"); bar:SetFrameStrata("TOOLTIP"); bar:SetSize(760, 44); bar:SetPoint("TOP", 0, -56); bar:EnableMouse(true)
-  bar.t = U.Text(bar, 13); bar.t:SetPoint("LEFT", 14, 0); bar.t:SetText("Drag anything. Click a box for more.")
-  local done = U.Button(bar, "Done", 74, function() S.Edit(false) end); done:SetPoint("RIGHT", -9, 0)
-  local un = U.Button(bar, "One step back", 110, function() local o = table.remove(undo); if o then S.quiet = true; put(o); S.quiet = nil; was.o, was.t = spots(), nil; side:Read() end end); un:SetPoint("RIGHT", done, "LEFT", -6, 0)
-  local gr = U.Button(bar, "Grid", 60, function() grid:SetShown(not grid:IsShown()); bar.gr:Mark(grid:IsShown()) end); gr:SetPoint("RIGHT", un, "LEFT", -6, 0); bar.gr = gr
-  local e = U.Choice(bar, 130, { { "party", "Party" }, { "r10", "Raid of 10" }, { "r20", "Raid of 20" }, { "r40", "Raid of 40" } }, function() local x = hub.addons.everybodyin; return x and x.db.now or "party" end, function(v) local x = hub.addons.everybodyin; if x then x.db.now = v; x:Changed("now"); C_Timer.After(0.1, function() if S.editing then x:Arrange(false, true); x:Arrange(true, true) end end) end end); e:SetPoint("RIGHT", gr, "LEFT", -6, 0); bar.size = e
-  grid = CreateFrame("Frame", nil, UIParent); grid:SetAllPoints(); grid:SetFrameStrata("BACKGROUND"); grid:Hide()
-  local w, h = UIParent:GetWidth(), UIParent:GetHeight()
-  for i = -math.floor(w / 128), math.floor(w / 128) do local l = U.Flat(grid, i == 0 and "accent" or "line", i == 0 and 0.8 or 0.5, "BACKGROUND"); l:SetWidth(1); l:SetPoint("TOP", i * 64, 0); l:SetPoint("BOTTOM", i * 64, 0) end
-  for i = -math.floor(h / 128), math.floor(h / 128) do local l = U.Flat(grid, i == 0 and "accent" or "line", i == 0 and 0.8 or 0.5, "BACKGROUND"); l:SetHeight(1); l:SetPoint("LEFT", 0, i * 64); l:SetPoint("RIGHT", 0, i * 64) end
-  -- about the box you clicked
-  side = U.Panel(UIParent, "bg", "accent"); side:SetFrameStrata("TOOLTIP"); side:SetSize(280, 214); side:SetPoint("RIGHT", -20, 0); side:EnableMouse(true); side:SetMovable(true); side:SetClampedToScreen(true); side:RegisterForDrag("LeftButton"); side:SetScript("OnDragStart", side.StartMoving); side:SetScript("OnDragStop", side.StopMovingOrSizing)
-  side.t = U.Text(side, 14, "accent", true); side.t:SetPoint("TOPLEFT", 12, -12); side.t:SetPoint("RIGHT", -12, 0); side.t:SetWordWrap(false)
+  bar = U.Panel(UIParent, "bg", "gold"); _G.TheCollectiveLayoutEditor = bar; bar:SetFrameStrata("TOOLTIP"); bar:SetSize(400, 262); bar:SetPoint("TOP", 0, -90); bar:EnableMouse(true); bar:SetMovable(true); bar:SetClampedToScreen(true)
+  bar:RegisterForDrag("LeftButton"); bar:SetScript("OnDragStart", bar.StartMoving); bar:SetScript("OnDragStop", bar.StopMovingOrSizing)
+  bar.logo = bar:CreateTexture(nil, "ARTWORK"); bar.logo:SetTexture(LOGO); bar.logo:SetSize(256, 64); bar.logo:SetPoint("TOP", 0, -10)
+  bar.t = U.Text(bar, 12); bar.t:SetPoint("TOP", bar.logo, "BOTTOM", 0, -4); bar.t:SetWidth(368); bar.t:SetWordWrap(true); bar.t:SetJustifyH("CENTER"); bar.t:SetText("Click a box for its settings, drag it, pull its corner to size it.")
+  local function check(text, x, get, set) local c = U.Check(bar, get, function(v) set(v); drawGrid() end); c:SetPoint("TOPLEFT", x, -120); local t = U.Text(bar, 12); t:SetPoint("LEFT", c, "RIGHT", 8, 0); t:SetText(text); return c end
+  bar.show = check("Show grid", 16, function() return conf().on end, function(v) conf().on = v end)
+  bar.snap = check("Snap to grid", 206, function() return conf().snap end, function(v) conf().snap = v end)
+  local gl = U.Text(bar, 12); gl:SetPoint("TOPLEFT", 16, -155); gl:SetText("Grid size")
+  bar.size = U.Slider(bar, 288, 8, 64, 4, function() return conf().size end, function(v) conf().size = v; drawGrid() end, function(v) return v .. " px" end); bar.size:SetPoint("TOPLEFT", 96, -151)
+  local rl = U.Text(bar, 12); rl:SetPoint("TOPLEFT", 16, -188); rl:SetText("Group frames"); bar.rl = rl
+  bar.group = U.Choice(bar, 130, { { "party", "Party" }, { "r10", "Raid of 10" }, { "r20", "Raid of 20" }, { "r40", "Raid of 40" } }, function() local x = hub.addons.everybodyin; return x and x.db.now or "party" end, function(v) local x = hub.addons.everybodyin; if x then x.db.now = v; x:Changed("now"); C_Timer.After(0.1, function() if S.editing then x:Arrange(false, true); x:Arrange(true, true) end end) end end); bar.group:SetPoint("TOPLEFT", 118, -182)
+  local un = U.Button(bar, "One step back", 122, function() local o = table.remove(undo); if o then S.quiet = true; put(o); S.quiet = nil; was.o, was.t = spots(), nil; side:Read() end end); un:SetPoint("TOPRIGHT", -14, -182); bar.undo = un
+  local re = U.Button(bar, "Reset positions and sizes", 196, S.ResetPlaces, 28); re:SetPoint("BOTTOMLEFT", 14, 14); U.Hint(re, "Reset positions and sizes", "Everything back to where your layout has it. One step back undoes it.")
+  local done = U.Button(bar, "Done", 166, function() S.Edit(false) end, 28); done:SetPoint("BOTTOMRIGHT", -14, 14)
+  table.insert(UISpecialFrames, "TheCollectiveLayoutEditor")
+  bar:Hide(); bar:SetScript("OnHide", function() U.CloseMenu(); if S.editing then S.Edit(false) end end)          -- (Escape is leaving too)
+  -- about the box you clicked: its name, and closed categories
+  side = U.Panel(UIParent, "bg", "gold"); side:SetFrameStrata("TOOLTIP"); side:SetSize(280, 200); side:EnableMouse(true); side:SetMovable(true); side:SetClampedToScreen(true); side:RegisterForDrag("LeftButton")
+  side:SetScript("OnDragStart", function() side.moved = true; side:StartMoving() end); side:SetScript("OnDragStop", side.StopMovingOrSizing)
+  side.t = U.Text(side, 14, "accent", true); side.t:SetPoint("TOPLEFT", 12, -13); side.t:SetPoint("RIGHT", -44, 0); side.t:SetWordWrap(false)
+  local x = U.Button(side, "", 22, function() A:PickBox(nil) end, 22); x:SetPoint("TOPRIGHT", -8, -8); U.Pic(x, "cross", 10, "button"):SetPoint("CENTER")
   local function p() return hub.picked end
-  local function num(label, x, i) local t = U.Text(side, 12, "soft"); t:SetPoint("TOPLEFT", x, -45); t:SetText(label); local b = U.Edit(side, 80, "0", function(v) v = tonumber(v); local q = p(); if v and q then local at = { q.nowx or 0, q.nowy or 0 }; at[i] = v; q.addon:MoveTo(q.key, at[1], at[2]); A:FitBoxes() end end); b:SetPoint("TOPLEFT", x + 18, -39); return b end
-  side.x, side.y = num("x", 12, 1), num("y", 143, 2)
-  local function b(text, x, y, w2, fn) local q = U.Button(side, text, w2, function() if p() then fn(p()); A:FitBoxes(); side:Read() end end); q:SetPoint("TOPLEFT", x, y); return q end
-  b("To the middle", 12, -76, 125, function(q) q.addon:MoveTo(q.key, 0, q.nowy or 0) end); b("Mirror", 143, -76, 125, function(q) q.addon:MoveTo(q.key, -(q.nowx or 0), q.nowy or 0) end)
-  side.tie = b("Tie to...", 12, -108, 125, function(q) if q.addon.db.ties[q.key] then q.addon:Tie(q.key) else hub.tying = q; side.h:SetText("Now click the piece it should follow.") end end)
-  b("Put back", 143, -108, 125, function(q) q.addon:ResetPlace(q.key) end)
-  side.set = b("Its settings", 12, -140, 256, function(q) local slug = q.addon.cfg.slug; S.Edit(false); if S.Open then S.Open(slug == A.cfg.slug and "map" or slug) end end)
-  side.s = U.Scroll(side); side.s:SetPoint("TOPLEFT", 12, -206); side.s:SetPoint("BOTTOMRIGHT", -8, 10); side.l = A.E.Lines(side.s, 256, function() C_Timer.After(0.05, function() A:FitBoxes(); if S.editing then side:Read() end end) end)
-  side.h = U.Text(side, 11, "soft"); side.h:SetPoint("TOPLEFT", 12, -172); side.h:SetPoint("RIGHT", -12, 0); side.h:SetWordWrap(true)
-  function side:Read() local q = p(); side:SetShown(S.editing and q ~= nil or false); if not q then side.of = nil return end
-    if side.of ~= q.id then side.of = q.id; local list, a = A.E.PanelOf(q); side.has = list ~= nil; side.s:SetShown(side.has); if list then side:SetHeight(500); side.l:Fill(q.id, list, a) end elseif side.has then side.l:Read() end
-    side:SetHeight(side.has and math.min(math.max(300, UIParent:GetHeight() - 220), side.l.h + 222) or 214)
-    side.t:SetText(q.label); if not side.x.box:HasFocus() then side.x.box:SetText(tostring(A.Round(q.nowx or 0))) end if not side.y.box:HasFocus() then side.y.box:SetText(tostring(A.Round(q.nowy or 0))) end side.tie.text:SetText(q.addon.db.ties[q.key] and "Untie" or "Tie to..."); side.h:SetText(q.o.size and "The wheel on the box changes its size. Arrow keys move one step." or "Arrow keys move one step, with Shift ten.") end
+  -- the place: one more category, above the ones the piece brings along
+  local ph = U.Button(side, "", 256, function() side.open = not side.open; side:Read() end, 26); ph:SetWidth(244); U.Wear(ph.text, "accent"); ph.text:SetFont(U.BOLD, 13, ""); ph:SetPoint("TOPLEFT", 12, -40); ph.text:ClearAllPoints(); ph.text:SetPoint("LEFT", 9, 0); ph.text:SetText("Place"); ph.sign = U.Text(ph, 15, "button", true); ph.sign:SetPoint("RIGHT", -10, 0); side.ph = ph
+  local pb = CreateFrame("Frame", nil, side); pb:SetPoint("TOPLEFT", 12, -70); pb:SetSize(256, 132); side.pb = pb
+  local function num(label, x2, i) local t = U.Text(pb, 12, "soft"); t:SetPoint("TOPLEFT", x2, -9); t:SetText(label); local b = U.Edit(pb, 80, "0", function(v) v = tonumber(v); local q = p(); if v and q then local at = { q.nowx or 0, q.nowy or 0 }; at[i] = v; q.addon:MoveTo(q.key, at[1], at[2]); A:FitBoxes() end end); b:SetPoint("TOPLEFT", x2 + 18, -3); return b end
+  side.x, side.y = num("x", 0, 1), num("y", 131, 2)
+  local function b(text, x2, y, fn) local q = U.Button(pb, text, 125, function() if p() then fn(p()); A:FitBoxes(); side:Read() end end); q:SetPoint("TOPLEFT", x2, y); return q end
+  b("To the middle", 0, -36, function(q) q.addon:MoveTo(q.key, 0, q.nowy or 0) end); b("Mirror", 131, -36, function(q) q.addon:MoveTo(q.key, -(q.nowx or 0), q.nowy or 0) end)
+  side.tie = b("Tie to...", 0, -67, function(q) if q.addon.db.ties[q.key] then q.addon:Tie(q.key) else hub.tying = q; side.h:SetText("Now click the piece it should follow.") end end)
+  b("Put back", 131, -67, function(q) q.addon:ResetPlace(q.key) end)
+  side.h = U.Text(pb, 11, "soft"); side.h:SetPoint("TOPLEFT", 0, -98); side.h:SetWidth(256); side.h:SetWordWrap(true)
+  side.s = U.Scroll(side); side.l = A.E.Lines(side.s, 256, function() C_Timer.After(0.05, function() A:FitBoxes(); if S.editing then resized(); side:Read() end end) end); side.l.fold = true
+  side.set = U.Button(side, "All settings of this addon", 256, function() local q = p(); if q then local slug = q.addon.cfg.slug; S.Edit(false); if S.Open then S.Open(slug == A.cfg.slug and "map" or slug) end end end, 26); side.set:SetPoint("BOTTOMLEFT", 12, 12)
+  -- as high as what is open, never higher than the screen
+  local function size() local y = side.open and 206 or 72; pb:SetShown(side.open or false); ph.sign:SetText(side.open and "-" or "+"); side.s:ClearAllPoints(); side.s:SetPoint("TOPLEFT", 12, -y); side.s:SetPoint("BOTTOMRIGHT", -8, 46); side:SetHeight(math.min(y + (side.has and side.l.h + 4 or 0) + 46, UIParent:GetHeight() - 120)) end
+  side.l.sized = function() if side.of then size() end end
+  -- beside its box, on the side with room
+  local function beside(q)
+    if side.moved or not q.box then return end
+    local x2, y2, w = A.Spot(q.box); if not x2 then return end
+    local half = UIParent:GetWidth() / 2; local at = x2 + w / 2 + 14 + 280 < half and x2 + w / 2 + 14 or x2 - w / 2 - 14 - 280
+    local top = UIParent:GetHeight() / 2; side:ClearAllPoints(); side:SetPoint("TOPLEFT", UIParent, "CENTER", A.Clamp(at, -half + 8, half - 288), A.Clamp(y2 + 120, -top + 420, top - 20))
+  end
+  function side:Read()
+    local q = p(); side:SetShown(S.editing and q ~= nil or false); if not q then side.of = nil return end
+    if side.of ~= q.id then
+      side.of = q.id; side.open = false; beside(q)          -- (another box: every category closed)
+      local list, a = A.E.PanelOf(q); side.has = list ~= nil and #list > 0; side.s:SetShown(side.has)
+      if side.has then if list[1][1] ~= "head" then list = A.Copy(list); table.insert(list, 1, { "head", "Settings" }) end side.l:Fill(q.id, list, a) end
+    elseif side.has then side.l:Read() end
+    size()
+    side.t:SetText(q.label); if not side.x.box:HasFocus() then side.x.box:SetText(tostring(A.Round(q.nowx or 0))) end if not side.y.box:HasFocus() then side.y.box:SetText(tostring(A.Round(q.nowy or 0))) end
+    side.tie.text:SetText(q.addon.db.ties[q.key] and "Untie" or "Tie to..."); if not hub.tying then side.h:SetText("Arrow keys move it one step, with Shift ten.") end
+  end
+end
+-- the logo: grows in the middle of the screen, then flies into the panel. Going out it rises and fades
+local function boxes(a) for _, m in pairs(hub.movers) do if m.box then m.box:SetAlpha(a) end end end
+local function fly(inn)
+  if not intro then intro = CreateFrame("Frame", nil, UIParent); intro:SetFrameStrata("TOOLTIP"); intro:SetFrameLevel(200); intro:EnableMouse(false); intro.t = intro:CreateTexture(nil, "ARTWORK"); intro.t:SetTexture(LOGO); intro.t:SetAllPoints() end
+  local t, lx, ly = 0, nil, nil
+  local function at() local x, y = bar.logo:GetCenter(); local s = bar:GetEffectiveScale() / UIParent:GetEffectiveScale(); return (x or 800) * s, (y or 600) * s end
+  local mx, my = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2 + 40
+  local function show(k, x, y, a) intro:SetSize(640 * k, 160 * k); intro:ClearAllPoints(); intro:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y); intro:SetAlpha(a) end
+  local function over() intro:SetScript("OnUpdate", nil); intro:Hide() end
+  if not inn then lx, ly = at(); show(0.4, lx, ly, 1) else bar:SetAlpha(0); bar.logo:SetAlpha(0); boxes(0); show(0.55, mx, my, 0) end
+  intro:Show()
+  intro:SetScript("OnUpdate", function(_, dt)
+    t = t + math.min(dt, 0.05)
+    if not inn then local k = math.min(1, t / 0.5); show(0.4 * (1 + 0.6 * k), lx, ly + 60 * k, 1 - k); if k >= 1 then over() end return end
+    if t < 0.45 then local k = 1 - (1 - t / 0.45) ^ 2; show(0.55 + 0.5 * k, mx, my, k)
+    elseif t < 1.1 then show(1.05 - 0.05 * math.min(1, (t - 0.45) / 0.2), mx, my, 1)
+    elseif t < 1.65 then
+      local k = (t - 1.1) / 0.55; k = k * k * (3 - 2 * k); lx, ly = at(); local c = k > 0.65 and (k - 0.65) / 0.35 or 0
+      show(1 - 0.6 * k, mx + (lx - mx) * k, my + (ly - my) * k, 1 - c); bar:SetAlpha(k); bar.logo:SetAlpha(c)
+    else over(); bar:SetAlpha(1); bar.logo:SetAlpha(1); boxes(1) end
+  end)
 end
 function S.Edit(on)
   on = on and true or false
   if on and InCombatLockdown() then A:Print("not during a fight.") return false end
   if on == (S.editing == true) then return true end
   if on and not bar then buildEdit() end
+  if on then S.Copy("Before the Layout Editor"); undo, was = {}, { o = spots() } end
   S.editing = on
-  if on then S.Copy("Before moving things"); undo, was = {}, { o = spots() } end
   hub.picked = nil
   S.Each(function(a) watch(a); if on and a:Live() then a:Arrange(true, true) elseif a.arranging then a:Arrange(false, true) end end)
   watch(A); if on or A.arranging then A:Arrange(on, true) end
   hub.endArrange = on and function() S.Edit(false) end or nil; hub.startArrange = function() S.Edit(true) end
-  hub.onPick = on and function() side:Read() end or nil
-  bar:SetShown(on); side:Read(); if on then bar.size:Read() end if not on then grid:Hide(); bar.gr:Mark(false) end
+  hub.onPick = on and function() side:Read() end or nil; hub.onSized = on and function() side:Read() end or nil
+  side.of, side.moved = nil, nil
+  drawGrid(); side:Read()
+  if on then local e = hub.addons.everybodyin; e = e and e:Live() or false; bar.rl:SetShown(e); bar.group:SetShown(e); for _, w in ipairs({ bar.group, bar.show, bar.snap, bar.size }) do w:Read() end end
+  if on then bar:Show(); fly(true) else bar:Hide(); bar:SetAlpha(1); boxes(1); if InCombatLockdown() or UnitAffectingCombat("player") then if intro then intro:SetScript("OnUpdate", nil); intro:Hide() end else fly(false) end end
   if S.window and on then S.window:Hide() end
   A:Fire("SCREEN")
   return true
 end
-A:Always("PLAYER_REGEN_DISABLED", function() if S.editing then S.Edit(false); A:Print("a fight started: moving stopped, everything stays where you put it.") end end)
+A:Always("PLAYER_REGEN_DISABLED", function() if S.editing then S.Edit(false); if intro then intro:SetScript("OnUpdate", nil); intro:Hide() end A:Print("a fight started: the Layout Editor closed, everything stays where you put it.") end end)
 -- ---------------------------------------------------------------- a picture of a layout: your screen, small, with names on it
 -- Drawn from the layout itself, not from what happens to be on the screen, so it is the same for everybody.
 local HP, FOE, MANA, COOL = "4cc065", "d0493c", "4f93ee", "e0a87f"
