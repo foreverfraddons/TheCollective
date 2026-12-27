@@ -1,0 +1,96 @@
+{
+ "addon": "Fresh Paint",
+ "folder": "FreshPaint",
+ "tests": [
+  {
+   "id": "freshpaint-windows",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "The windows in our look",
+   "needs": "EllesmereUI's window skin off, or \"Use Fresh Paint all the same\" on",
+   "effort": {
+    "minutes": 12,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "vendor",
+    "talk"
+   ],
+   "steps": [
+    "Open your character, a vendor, mail, a quest and a trainer.",
+    "Press the buttons in them."
+   ],
+   "expect": "All in one dark look, every button works, nothing is missing or doubled."
+  },
+  {
+   "id": "freshpaint-careful",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "The careful ones",
+   "effort": {
+    "minutes": 10,
+    "difficulty": 3,
+    "travel": 0,
+    "group": 0
+   },
+   "proof": [
+    "fight"
+   ],
+   "steps": [
+    "Type /paint and switch on Spells and talents, Friends and guild, Game menu and Questions.",
+    "Use each of them, also right after a fight."
+   ],
+   "expect": "Everything can still be clicked and the game never says an addon blocked something."
+  },
+  {
+   "id": "freshpaint-gear",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Levels on your gear",
+   "effort": {
+    "minutes": 4,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Open your character.",
+    "Compare a few numbers with the tooltips."
+   ],
+   "expect": "The numbers match, and the three weakest pieces have a gold mark."
+  },
+  {
+   "id": "freshpaint-vendor",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Search at a vendor",
+   "effort": {
+    "minutes": 4,
+    "difficulty": 1,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "vendor"
+   ],
+   "steps": [
+    "Type part of a name above the vendor's window."
+   ],
+   "expect": "Everything else is dimmed, nothing moves."
+  }
+ ]
+}

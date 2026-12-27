@@ -1,0 +1,75 @@
+{
+ "addon": "Buddy System",
+ "folder": "BuddySystem",
+ "tests": [
+  {
+   "id": "buddysystem-list",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Everybody once",
+   "needs": "Some friends",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "proof": [
+    "window:BuddySystemList=the friends window"
+   ],
+   "steps": [
+    "Type /buddy.",
+    "Compare it with the game's own friends window."
+   ],
+   "expect": "Everybody who is on shows once, with the right place and level."
+  },
+  {
+   "id": "buddysystem-invite",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Message and invite",
+   "needs": "A friend who is on",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 1
+   },
+   "proof": [
+    "whisper"
+   ],
+   "steps": [
+    "Message a friend from the window.",
+    "Invite the friend."
+   ],
+   "expect": "The message line opens with the name, and the invitation arrives."
+  },
+  {
+   "id": "buddysystem-popup",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Somebody comes on",
+   "needs": "A friend",
+   "effort": {
+    "minutes": 10,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Give a friend a star.",
+    "Let the friend log in."
+   ],
+   "expect": "A small pop-up says so, not in the middle of a fight."
+  }
+ ]
+}

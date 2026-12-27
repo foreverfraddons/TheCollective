@@ -1,0 +1,122 @@
+{
+ "addon": "Blah Blah",
+ "folder": "BlahBlah",
+ "tests": [
+  {
+   "id": "blahblah-type",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Typing stays normal",
+   "needs": "Other chat addons off, or \"Use Blah Blah all the same\" on",
+   "effort": {
+    "minutes": 8,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "proof": [
+    "whisper"
+   ],
+   "steps": [
+    "Write in say, party or guild, and whisper somebody.",
+    "Answer a whisper with R.",
+    "Do it once more after a fight."
+   ],
+   "expect": "The game's own typing box opens where it always does. Nothing is blocked."
+  },
+  {
+   "id": "blahblah-dungeon",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Chat inside a dungeon",
+   "needs": "A group",
+   "effort": {
+    "minutes": 20,
+    "difficulty": 3,
+    "travel": 2,
+    "group": 1
+   },
+   "proof": [
+    "dungeon",
+    "fight:3"
+   ],
+   "steps": [
+    "Chat with your group during a dungeon."
+   ],
+   "expect": "Lines keep coming with the right names. No errors."
+  },
+  {
+   "id": "blahblah-tabs",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Tabs and counts",
+   "needs": "A guild",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Stay on the tab All, then on Group.",
+    "Wait for guild chat.",
+    "Click the Guild tab."
+   ],
+   "expect": "New lines are counted on the tab until you look."
+  },
+  {
+   "id": "blahblah-left",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Where you left off",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Type /afk.",
+    "Wait for a few lines.",
+    "Move."
+   ],
+   "expect": "A line marks where you left and a button takes you there."
+  },
+  {
+   "id": "blahblah-copy",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Copy, search and links",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "proof": [
+    "window:BlahBlahCopy=the copy window"
+   ],
+   "steps": [
+    "Click the top button at the side of the chat.",
+    "Search for a word.",
+    "Click a web link somebody posted."
+   ],
+   "expect": "The text is selected and Ctrl+C copies it."
+  }
+ ]
+}

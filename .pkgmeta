@@ -1,0 +1,10 @@
+package-as: TheCollective
+
+move-folders:
+  TheCollective/TheCollective: TheCollective
+
+ignore:
+  - README.md
+  - LICENSE
+  - .github
+  - workshop

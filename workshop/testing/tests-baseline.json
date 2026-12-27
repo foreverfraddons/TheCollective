@@ -1,0 +1,94 @@
+{
+ "addon": "Baseline",
+ "folder": "Baseline",
+ "tests": [
+  {
+   "id": "baseline-missing",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "What is missing, one click each",
+   "needs": "A class with a long buff",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Take off a buff of your own.",
+    "Click its icon."
+   ],
+   "expect": "The buff is cast and the icon goes away. A flat line means nothing is missing."
+  },
+  {
+   "id": "baseline-food",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Food, elixirs and weapon buffs",
+   "needs": "Buff food or a weapon stone",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 2,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Have food or a sharpening stone in your bags.",
+    "Click it in Baseline."
+   ],
+   "expect": "It is used on you or your weapon."
+  },
+  {
+   "id": "baseline-raidlist",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Who is missing what",
+   "needs": "A group",
+   "effort": {
+    "minutes": 10,
+    "difficulty": 2,
+    "travel": 0,
+    "group": 1
+   },
+   "proof": [
+    "group"
+   ],
+   "steps": [
+    "Join a group with a priest or mage.",
+    "Look at the raid list."
+   ],
+   "expect": "It names who has no Fortitude or Intellect. It empties as people get them."
+  },
+  {
+   "id": "baseline-supplies",
+   "rev": 1,
+   "kind": "new",
+   "priority": 3,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "How long supplies last",
+   "effort": {
+    "minutes": 4,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "proof": [
+    "window:BaselineWindow=the settings"
+   ],
+   "steps": [
+    "Type /baseline and look at the supplies."
+   ],
+   "expect": "The numbers match what is in your bags."
+  }
+ ]
+}

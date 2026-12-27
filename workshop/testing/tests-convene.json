@@ -1,0 +1,77 @@
+{
+ "addon": "Convene",
+ "folder": "Convene",
+ "tests": [
+  {
+   "id": "convene-collect",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Collecting 123",
+   "needs": "A warlock with a group",
+   "effort": {
+    "minutes": 10,
+    "difficulty": 3,
+    "travel": 1,
+    "group": 1
+   },
+   "proof": [
+    "group"
+   ],
+   "steps": [
+    "Open /convene as a warlock.",
+    "Let two people in the group write 123.",
+    "Click a name."
+   ],
+   "expect": "Both come on the list once, and a click targets the right person."
+  },
+  {
+   "id": "convene-summon",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "A whole summons",
+   "needs": "A warlock, two helpers and somebody far away",
+   "effort": {
+    "minutes": 15,
+    "difficulty": 3,
+    "travel": 2,
+    "group": 1
+   },
+   "proof": [
+    "group"
+   ],
+   "steps": [
+    "Summon somebody from the list to the end."
+   ],
+   "expect": "The person goes off the list on arrival, and the time until everybody is here becomes shorter."
+  },
+  {
+   "id": "convene-line",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Your place in line",
+   "needs": "Two players with Convene",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 2,
+    "travel": 0,
+    "group": 1
+   },
+   "proof": [
+    "group"
+   ],
+   "steps": [
+    "Write 123 to a warlock who uses Convene."
+   ],
+   "expect": "A card says which number you are."
+  }
+ ]
+}

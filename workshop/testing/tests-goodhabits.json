@@ -1,0 +1,78 @@
+{
+ "addon": "Good Habits",
+ "folder": "GoodHabits",
+ "tests": [
+  {
+   "id": "goodhabits-sell",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Sells grey things and repairs",
+   "needs": "Grey items",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 1,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "vendor"
+   ],
+   "steps": [
+    "Have grey items and damaged gear.",
+    "Open a vendor who repairs.",
+    "Check your money."
+   ],
+   "expect": "Only grey things are sold, gear is repaired, and the note says how much it cost or brought."
+  },
+  {
+   "id": "goodhabits-restock",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Keeps you stocked",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "vendor"
+   ],
+   "steps": [
+    "Type /habits and set 20 of something the vendor sells.",
+    "Open the vendor."
+   ],
+   "expect": "It buys up to 20 and not more, once."
+  },
+  {
+   "id": "goodhabits-quests",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Quests and talking",
+   "effort": {
+    "minutes": 10,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "talk",
+    "quest"
+   ],
+   "steps": [
+    "Switch on accepting and handing in.",
+    "Do a quest with a choice of rewards."
+   ],
+   "expect": "It takes and hands in, but never chooses a reward for you."
+  }
+ ]
+}

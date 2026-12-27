@@ -1,0 +1,66 @@
+{
+ "addon": "Shelf Life",
+ "folder": "ShelfLife",
+ "tests": [
+  {
+   "id": "shelflife-click",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Every icon opens its thing",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Click each icon on the shelf, also in a fight."
+   ],
+   "expect": "Each opens and closes what its picture shows."
+  },
+  {
+   "id": "shelflife-drag",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Put things on and take them off",
+   "needs": "A potion",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 2,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Drag a potion from your bags on the shelf.",
+    "Click it.",
+    "Drag it off again and press Put it back."
+   ],
+   "expect": "It is used by a click, and comes back after Put it back."
+  },
+  {
+   "id": "shelflife-few",
+   "rev": 1,
+   "kind": "new",
+   "priority": 3,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Running low",
+   "effort": {
+    "minutes": 4,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Have fewer than five of something on the shelf."
+   ],
+   "expect": "Its number is red."
+  }
+ ]
+}

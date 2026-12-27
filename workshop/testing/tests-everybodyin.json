@@ -1,0 +1,129 @@
+{
+ "addon": "Everybody In",
+ "folder": "EverybodyIn",
+ "tests": [
+  {
+   "id": "everybodyin-party",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Party frames",
+   "needs": "A party. HealAssist and other group frames off, or \"Use Everybody In all the same\" on",
+   "effort": {
+    "minutes": 15,
+    "difficulty": 2,
+    "travel": 2,
+    "group": 1
+   },
+   "proof": [
+    "group",
+    "fight:3"
+   ],
+   "steps": [
+    "Join a party.",
+    "Click each frame once to target.",
+    "Right-click one for the menu.",
+    "Fight together."
+   ],
+   "expect": "Everybody shows with the right health. Clicks target, right click opens the menu, nothing is blocked in a fight."
+  },
+  {
+   "id": "everybodyin-join-fight",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Somebody joins during a fight",
+   "needs": "A party",
+   "effort": {
+    "minutes": 10,
+    "difficulty": 3,
+    "travel": 1,
+    "group": 1
+   },
+   "proof": [
+    "group",
+    "fight"
+   ],
+   "steps": [
+    "Start a fight in a party of three or four.",
+    "Let somebody join during it."
+   ],
+   "expect": "The new person gets a frame right away."
+  },
+  {
+   "id": "everybodyin-dispel",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Something you can remove lights up",
+   "needs": "A class that can remove debuffs",
+   "effort": {
+    "minutes": 15,
+    "difficulty": 3,
+    "travel": 2,
+    "group": 1
+   },
+   "proof": [
+    "group",
+    "fight"
+   ],
+   "steps": [
+    "Fight enemies that curse, poison or cast magic on the group as a class that can remove it."
+   ],
+   "expect": "The frame gets a coloured edge and a letter for the kind. It goes away when you remove it."
+  },
+  {
+   "id": "everybodyin-raid",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Raid sizes",
+   "needs": "A raid",
+   "effort": {
+    "minutes": 30,
+    "difficulty": 4,
+    "travel": 2,
+    "group": 2
+   },
+   "proof": [
+    "raid"
+   ],
+   "steps": [
+    "Join a raid of more than 10."
+   ],
+   "expect": "The seats layout shows everybody by group."
+  },
+  {
+   "id": "everybodyin-ready",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Everybody in?",
+   "needs": "A party",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 2,
+    "travel": 0,
+    "group": 1
+   },
+   "proof": [
+    "group"
+   ],
+   "steps": [
+    "Start a ready check with /readycheck.",
+    "Let one person not answer."
+   ],
+   "expect": "A bar counts who is ready and names who isn't."
+  }
+ ]
+}

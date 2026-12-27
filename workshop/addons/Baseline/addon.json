@@ -1,0 +1,1 @@
+{"name": "Baseline", "version": "0.1.0", "notes": "Before a fight: which of your buffs, foods, elixirs and weapon buffs are missing, one click each. A flat line means ready.", "files": ["Check.lua", "Main.lua"]}

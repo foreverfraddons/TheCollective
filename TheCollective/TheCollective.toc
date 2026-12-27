@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: |cffe0a87fThe Collective|r
+## Notes: One interface from all of our addons: settings in one window, looks, whole-screen layouts, moving everything at once, moments, profiles, the minimap and a flight timer.
+## Author: Fatedfr
+## Version: 0.1.2
+## SavedVariables: TheCollectiveDB
+## IconTexture: Interface\AddOns\TheCollective\Media\icon
+## OptionalDeps: CommandCenter
+## X-License: All rights reserved
+
+Kit\Core.lua
+Kit\Widgets.lua
+Kit\Arrange.lua
+Kit\Window.lua
+Data.lua
+Screen.lua
+Map.lua
+Flight.lua
+CatToy.lua
+Hub.lua
+Main.lua

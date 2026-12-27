@@ -1,0 +1,117 @@
+{
+ "addon": "Keyline",
+ "folder": "Keyline",
+ "tests": [
+  {
+   "id": "keyline-bars",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "The bars press what they show",
+   "needs": "Other action bar addons off, or \"Use Keyline all the same\" on",
+   "effort": {
+    "minutes": 10,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight:2"
+   ],
+   "steps": [
+    "Press 1 to = in and out of a fight.",
+    "Click a few with the mouse.",
+    "Drag a spell to a free place."
+   ],
+   "expect": "Every key does what its button shows, cooldowns run, nothing is blocked."
+  },
+  {
+   "id": "keyline-forms",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Forms, stances and stealth change the bar",
+   "needs": "Warrior, druid or rogue",
+   "effort": {
+    "minutes": 8,
+    "difficulty": 2,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Change form, stance or stealth in and out of a fight."
+   ],
+   "expect": "The first bar changes to the right page every time."
+  },
+  {
+   "id": "keyline-range",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Too far away turns red",
+   "effort": {
+    "minutes": 4,
+    "difficulty": 1,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight"
+   ],
+   "steps": [
+    "Target an enemy far away.",
+    "Walk closer."
+   ],
+   "expect": "Buttons you can't reach with are red and turn normal in range."
+  },
+  {
+   "id": "keyline-ranks",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "The star on old ranks",
+   "needs": "A spell with two ranks",
+   "effort": {
+    "minutes": 4,
+    "difficulty": 2,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Put a lower rank of a spell on a bar.",
+    "Look for the star.",
+    "Type /keyline and use the button for the newest ranks."
+   ],
+   "expect": "The old rank has a star; afterwards the newest rank is on the bar."
+  },
+  {
+   "id": "keyline-bind",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Setting keys",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 2,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Type /keyline keys.",
+    "Point at a button and press a key.",
+    "Finish and reload."
+   ],
+   "expect": "The key works and is still there after the reload."
+  }
+ ]
+}

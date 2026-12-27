@@ -1,0 +1,175 @@
+{
+ "addon": "Eye Contact",
+ "folder": "EyeContact",
+ "tests": [
+  {
+   "id": "eyecontact-fight-numbers",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Frames keep counting in a fight",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight:3"
+   ],
+   "steps": [
+    "Target an enemy and fight it to the end.",
+    "Watch your own frame and the target's: health, mana and the percent.",
+    "Do it two more times."
+   ],
+   "expect": "Both frames follow every hit without errors. Percent and bar say the same thing."
+  },
+  {
+   "id": "eyecontact-casts",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Cast bars, and casts you can't stop",
+   "needs": "An enemy that casts",
+   "effort": {
+    "minutes": 8,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight:2"
+   ],
+   "steps": [
+    "Fight an enemy that casts.",
+    "Watch the bar under its frame.",
+    "Cast something yourself."
+   ],
+   "expect": "Gold bar for a cast that can be stopped, grey with a cross for one that can't. The bar ends when the cast ends."
+  },
+  {
+   "id": "eyecontact-auras",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Buffs and debuffs on the target in a fight",
+   "needs": "A class with a debuff",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight:2"
+   ],
+   "steps": [
+    "Put a debuff on an enemy.",
+    "Keep fighting while it runs.",
+    "Switch to another enemy and back."
+   ],
+   "expect": "The debuff shows above the frame with its time, and it is the right one after switching."
+  },
+  {
+   "id": "eyecontact-eye",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "The eye opens when they look at you",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 1,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight"
+   ],
+   "steps": [
+    "Target an enemy that isn't fighting.",
+    "Attack it."
+   ],
+   "expect": "A small eye shows at its picture as soon as it goes for you."
+  },
+  {
+   "id": "eyecontact-low",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Red edge when almost dead",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight:2"
+   ],
+   "steps": [
+    "Fight an enemy down slowly.",
+    "Watch its bar below a fifth of its health."
+   ],
+   "expect": "A slowly beating red edge comes up at 20 percent and not before."
+  },
+  {
+   "id": "eyecontact-looks",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "The three looks and your own places",
+   "effort": {
+    "minutes": 8,
+    "difficulty": 2,
+    "travel": 0,
+    "group": 0
+   },
+   "proof": [
+    "window:EyeContactWindow=the settings"
+   ],
+   "steps": [
+    "Type /eye and open Looks.",
+    "Use each look.",
+    "Type /eye move, drag a frame, click Done.",
+    "Reload."
+   ],
+   "expect": "Each look fits without overlaps, and the frame stays where you put it."
+  },
+  {
+   "id": "eyecontact-bosses",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Boss frames",
+   "needs": "A group",
+   "effort": {
+    "minutes": 30,
+    "difficulty": 3,
+    "travel": 2,
+    "group": 1
+   },
+   "proof": [
+    "dungeon",
+    "boss"
+   ],
+   "steps": [
+    "Fight a boss in a dungeon with a group."
+   ],
+   "expect": "Its frame shows at the right with health and casts, and goes away afterwards."
+  }
+ ]
+}

@@ -1,0 +1,163 @@
+{
+ "addon": "The Collective",
+ "folder": "TheCollective",
+ "tests": [
+  {
+   "id": "thecollective-setup",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "The questions the first time",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "proof": [
+    "window:TheCollectiveWindow=the settings"
+   ],
+   "steps": [
+    "Log in with The Collective.",
+    "Answer the three questions.",
+    "Type /tc."
+   ],
+   "expect": "The screen changes while you choose, and the window lists every addon with its state."
+  },
+  {
+   "id": "thecollective-layouts",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Layouts and the way back",
+   "effort": {
+    "minutes": 10,
+    "difficulty": 2,
+    "travel": 0,
+    "group": 0
+   },
+   "proof": [
+    "window:TheCollectiveWindow=the settings"
+   ],
+   "steps": [
+    "Type /tc and use each layout.",
+    "Look for things on top of each other.",
+    "Go back with /tc back."
+   ],
+   "expect": "Every layout fits your screen, and Go back brings the old one."
+  },
+  {
+   "id": "thecollective-move",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Moving everything at once",
+   "effort": {
+    "minutes": 10,
+    "difficulty": 2,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Press Move things.",
+    "Drag five pieces, tie one to another, press One step back.",
+    "Press Done and reload."
+   ],
+   "expect": "Everything stays where you put it. A fight ends the moving."
+  },
+  {
+   "id": "thecollective-moments",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "A profile for a moment",
+   "effort": {
+    "minutes": 10,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "steps": [
+    "Make a profile Town under Profiles, change something in it and go back to Default.",
+    "Choose it under Moments for a town and switch Moments on.",
+    "Walk into an inn and out again."
+   ],
+   "expect": "The screen changes inside and changes back outside."
+  },
+  {
+   "id": "thecollective-map",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "The minimap",
+   "needs": "Other minimap addons off",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Look at the map, zoom with the wheel, open mail and tracking.",
+    "Move it with Move things and reload."
+   ],
+   "expect": "Square, with place, coordinates and clock. Every button still works."
+  },
+  {
+   "id": "thecollective-flight",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "The flight timer",
+   "effort": {
+    "minutes": 12,
+    "difficulty": 1,
+    "travel": 2,
+    "group": 0
+   },
+   "proof": [
+    "flightmap"
+   ],
+   "steps": [
+    "Take a flight.",
+    "Take the same flight again another time."
+   ],
+   "expect": "The bar counts. The second time it knows how long it takes, give or take two seconds."
+  },
+  {
+   "id": "thecollective-fight",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "A whole evening",
+   "effort": {
+    "minutes": 60,
+    "difficulty": 2,
+    "travel": 2,
+    "group": 0
+   },
+   "proof": [
+    "fight:10"
+   ],
+   "steps": [
+    "Play an hour with everything on.",
+    "Type /tc debug at the end."
+   ],
+   "expect": "No blocked actions, no errors, and it says 0 problems."
+  }
+ ]
+}

@@ -1,0 +1,79 @@
+{
+ "addon": "Bad Idea",
+ "folder": "BadIdea",
+ "tests": [
+  {
+   "id": "badidea-threat",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Threat in a group",
+   "needs": "A party with a tank",
+   "effort": {
+    "minutes": 20,
+    "difficulty": 3,
+    "travel": 2,
+    "group": 1
+   },
+   "proof": [
+    "group",
+    "fight:3"
+   ],
+   "steps": [
+    "Fight in a party with a tank.",
+    "Watch the list and the room to spare."
+   ],
+   "expect": "The tank is on top; your number rises as you do damage. No errors when the game hides a number."
+  },
+  {
+   "id": "badidea-warn",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "The warning before you pull",
+   "needs": "A party with a tank",
+   "effort": {
+    "minutes": 10,
+    "difficulty": 3,
+    "travel": 2,
+    "group": 1
+   },
+   "proof": [
+    "group",
+    "fight:2"
+   ],
+   "steps": [
+    "Do as much damage as you can right after the pull."
+   ],
+   "expect": "\"You are about to pull\" with a sound comes before the enemy turns to you."
+  },
+  {
+   "id": "badidea-loose",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Somebody loose",
+   "needs": "A party",
+   "effort": {
+    "minutes": 15,
+    "difficulty": 3,
+    "travel": 2,
+    "group": 1
+   },
+   "proof": [
+    "group",
+    "fight:3"
+   ],
+   "steps": [
+    "Pull more enemies than the tank holds."
+   ],
+   "expect": "The list of other enemies names who each one is after."
+  }
+ ]
+}

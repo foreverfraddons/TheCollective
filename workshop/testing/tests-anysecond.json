@@ -1,0 +1,98 @@
+{
+ "addon": "Any Second",
+ "folder": "AnySecond",
+ "tests": [
+  {
+   "id": "anysecond-cooldowns",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Cooldowns run right in a fight",
+   "needs": "Level 10 or more",
+   "effort": {
+    "minutes": 8,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight:3"
+   ],
+   "steps": [
+    "Use three spells with a cooldown in a fight."
+   ],
+   "expect": "Each icon counts down like the button does and flashes when ready."
+  },
+  {
+   "id": "anysecond-buffs",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Own buffs run down",
+   "needs": "A class with a short buff",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight:2"
+   ],
+   "steps": [
+    "Use a short buff during a fight."
+   ],
+   "expect": "It shows while it lasts and goes when it ends."
+  },
+  {
+   "id": "anysecond-runway",
+   "rev": 1,
+   "kind": "new",
+   "priority": 3,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Runway and wings",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 1,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight:2"
+   ],
+   "steps": [
+    "Type /any, open Looks and try Runway and Wings in a fight."
+   ],
+   "expect": "The icons slide towards Ready and arrive on time."
+  },
+  {
+   "id": "anysecond-lastfight",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Look back at the last fight",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight",
+    "window:AnySecondWindow=the settings"
+   ],
+   "steps": [
+    "Finish a fight that takes a minute.",
+    "Type /any and look at the last fight."
+   ],
+   "expect": "It says how long each spell stood ready without being used."
+  }
+ ]
+}

@@ -1,0 +1,130 @@
+-- Eye Contact: which frames, where, the looks and settings.
+local _, A = ...
+local U, F = A.UI, A.F
+local P = A.Plain
+local LIST = { { "player", "You" }, { "target", "Target" }, { "targettarget", "Its target" }, { "focus", "Focus" }, { "pet", "Pet" }, { "boss", "Bosses" } }
+local function size(w, h, pw, font, pic, o) local c = { on = true, w = w, h = h, pw = pw, font = font, pic = pic, cast = true, castH = 16, aura = 0, auraMax = 8, mine = false, num = true }; for k, v in pairs(o or {}) do c[k] = v end return c end
+local defaults = { style = "side", mirror = false, dark = false, turn = true, numbers = true, heals = true, low = 35, last = 20, beat = true, threat = true, eye = true, points = true, tip = true, idle = false, idleTo = 0.35, hide = true, now = "player",
+  s = { player = size(290, 62, 14, 14, "3d", { cast = true }), target = size(290, 62, 14, 14, "3d", { aura = 22 }), targettarget = size(130, 28, 5, 11, "none", { cast = false }), focus = size(180, 36, 7, 12, "flat", { aura = 16, auraMax = 6, castH = 14 }), pet = size(130, 28, 5, 11, "none", { cast = false }), boss = size(190, 38, 7, 12, "none", { castH = 13 }) } }
+local function look(id, name, about, style, t, pos)
+  local v = { style = style, pos = pos }
+  for k, c in pairs(t) do v["s." .. k .. ".w"], v["s." .. k .. ".h"], v["s." .. k .. ".pw"], v["s." .. k .. ".font"], v["s." .. k .. ".pic"] = c[1], c[2], c[3], c[4], c[5] end
+  return { id = id, name = name, about = about, values = v }
+end
+local looks = {
+  look("side", "Side by side", "Pictures on the outside, everything inside the bars.", "side", { player = { 290, 62, 14, 14, "3d" }, target = { 290, 62, 14, 14, "3d" }, targettarget = { 130, 28, 5, 11, "none" }, focus = { 180, 36, 7, 12, "flat" }, pet = { 130, 28, 5, 11, "none" }, boss = { 190, 38, 7, 12, "none" } }, {}),
+  look("face", "Face to face", "Big pictures next to each other in the middle, bars run outwards.", "face", { player = { 340, 108, 12, 14, "3d" }, target = { 340, 108, 12, 14, "3d" }, targettarget = { 130, 28, 5, 11, "none" }, focus = { 210, 54, 6, 12, "flat" }, pet = { 130, 28, 5, 11, "none" }, boss = { 200, 48, 6, 12, "flat" } }, { player = { -174, -215 }, target = { 174, -215 }, targettarget = { 420, -150 }, pet = { -420, -150 } }),
+  look("quiet", "Quiet", "A big percent over thin lines. No box, no picture.", "quiet", { player = { 240, 58, 6, 14, "none" }, target = { 240, 58, 6, 14, "none" }, targettarget = { 120, 42, 4, 11, "none" }, focus = { 170, 48, 4, 12, "none" }, pet = { 120, 42, 4, 11, "none" }, boss = { 180, 50, 4, 12, "none" } }, {}),
+}
+local frames, order, spots, tot = {}, {}, {}, nil
+A.frames = frames
+local function cfgOf(key) return A.db.s[key:find("^boss") and "boss" or key] end
+local function mirrored(key) return key ~= "player" and key ~= "pet" end
+
+function A.OwnCast() local r = A.hub.addons.runningonempty; return not (r and r:Live() and r.db.parts.cast.show) end
+
+local function build()
+  for i, d in ipairs({ { "player", "You", -330, -215 }, { "target", "Target", 330, -215 }, { "targettarget", "Its target", 545, -170 }, { "focus", "Focus", -545, -60 }, { "pet", "Pet", -545, -170 }, { "boss1", "Bosses", 640, 150 }, { "boss2" }, { "boss3" }, { "boss4" }, { "boss5" } }) do
+    local key = d[1]
+    local f = CreateFrame("Button", "EyeContactFrame" .. i, UIParent, "SecureUnitButtonTemplate")
+    f:SetFrameStrata("LOW"); f:SetAttribute("unit", key); f:SetAttribute("*type1", "target"); f:SetAttribute("*type2", "togglemenu"); f:RegisterForClicks("AnyUp"); f:Hide()
+    local b = F.New(f, key); b.unit = key; f.b = b; frames[key] = f; order[i] = key
+    f:SetScript("OnEnter", function() if A.db.tip and not InCombatLockdown() then GameTooltip:SetOwner(f, "ANCHOR_RIGHT"); GameTooltip:SetUnit(key); GameTooltip:Show() end end); f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f:HookScript("OnShow", function() if A:Live() then F.All(b) end end)
+    f:HookScript("OnHide", function() F.CastOff(b); F.Drop(b) end)
+    ClickCastFrames = ClickCastFrames or {}; ClickCastFrames[f] = true
+    local spot = CreateFrame("Frame", nil, UIParent); spots[key] = spot; spot:SetSize(200, 40)
+    f:SetAllPoints(spot)
+    if d[2] then local kind = key == "boss1" and "boss" or key; A:Piece(kind, spot, "Eye Contact: " .. d[2], d[3], d[4], { size = "s." .. kind .. ".w", on = function() return A.db.s[kind].on end }) else spot:SetPoint("TOP", spots["boss" .. (i - 6)], "BOTTOM", 0, -30) end
+  end
+end
+local examples = {}
+-- one cast bar of your own on the screen: ours, or the one of Running on Empty, never the game's as well
+function A.OwnBar() local d = A.db; A.Veil({ "PlayerCastingBarFrame", "CastingBarFrame" }, A:Live() and d.s.player.on and d.s.player.cast and A.OwnCast()) end
+local function apply()
+  local d, live = A.db, A:Live()
+  for _, key in ipairs(order) do
+    local f, c = frames[key], cfgOf(key)
+    spots[key]:SetSize(c.w, c.h)
+    F.Shape(f.b, c, d.style, mirrored(key))
+    f.b.unit = key
+    local show = live and c.on
+    if show and not A.arranging then RegisterUnitWatch(f); if UnitExists(key) then f:Show(); F.All(f.b) end else UnregisterUnitWatch(f); f:Hide() end
+    local e = examples[key]
+    if live and A.arranging and c.on then if not e then e = CreateFrame("Frame", nil, UIParent); e:SetFrameStrata("LOW"); e:SetAllPoints(spots[key]); e.b = F.New(e, key); examples[key] = e end F.Shape(e.b, c, d.style, mirrored(key)); F.Example(e.b); e:Show() elseif e then e:Hide() end
+  end
+  A:PlaceAll()
+  -- the game's own frames rest while ours are on. They are moved to a hidden place: back after /reload
+  if live and d.hide and not A.away then
+    A.away = CreateFrame("Frame"); A.away:Hide()
+    for _, n in ipairs({ "PlayerFrame", "TargetFrame", "TargetFrameToT", "FocusFrame", "FocusFrameToT", "PetFrame", "ComboFrame", "BossTargetFrameContainer" }) do local g = rawget(_G, n); if type(g) == "table" and g.SetParent then g:SetParent(A.away) end end
+  end
+  A.OwnBar()
+  A.Idle()
+end
+function A.OnRefresh() A:Safe("apply", apply) end
+function A.OnArrange() A.OnRefresh() end
+A.hub.castSwap = A.hub.castSwap or {}; A.hub.castSwap.eyecontact = function() if A:Live() then A.OwnBar() end end
+function A.OnOff() A.Veil({ "PlayerCastingBarFrame", "CastingBarFrame" }, false); F.StopAll(); tot = A:Stop(tot); A:Safe("apply", apply); if A.away then A:Print("off. The game's own frames come back after /reload.") end end
+-- your own frame steps back while nothing happens
+local fight = false
+function A.Idle()
+  local f = frames.player
+  if not f then return end
+  if A.db.idle and not A.arranging and not fight and not InCombatLockdown() and not UnitExists("target") then local c = C_CurveUtil.CreateCurve(); c:SetType(Enum.LuaCurveType.Step); c:AddPoint(0, 1); c:AddPoint(0.999, A.db.idleTo); f.b:SetAlpha(UnitHealthPercent("player", false, c)) else f.b:SetAlpha(1) end
+end
+local function up(key) local f = frames[key]; if f and f:IsShown() and A:Live() then return f.b end end
+local function some(fn, ...) for _, k in ipairs({ ... }) do local b = up(k); if b then fn(b) end end end
+-- the target's target sends no word of its own: look four times a second, only while there is one to look at
+local function watch()
+  local want = A:Live() and A.db.s.targettarget.on and UnitExists("target")
+  if want and not tot then tot = A:Every(0.25, function() local b = up("targettarget"); if b then F.Name(b); F.Colour(b); F.Health(b); F.Power(b); F.Signs(b) end end) elseif not want then tot = A:Stop(tot) end
+end
+local UNITS = { "player", "target", "focus", "pet", "boss1", "boss2", "boss3", "boss4", "boss5" }
+local EV = { UNIT_HEALTH = function(b) F.Health(b); if b.key == "player" then A.Idle() end end, UNIT_MAXHEALTH = F.Health, UNIT_HEAL_PREDICTION = F.Health, UNIT_ABSORB_AMOUNT_CHANGED = F.Health, UNIT_POWER_UPDATE = F.Power, UNIT_MAXPOWER = F.Power, UNIT_DISPLAYPOWER = F.Power, UNIT_NAME_UPDATE = function(b) F.Name(b); F.Colour(b) end, UNIT_LEVEL = F.Colour, UNIT_FACTION = F.Colour, UNIT_FLAGS = F.Colour, UNIT_CONNECTION = F.Colour, UNIT_CLASSIFICATION_CHANGED = F.Colour, UNIT_PORTRAIT_UPDATE = F.Picture, UNIT_MODEL_CHANGED = F.Picture, UNIT_THREAT_SITUATION_UPDATE = F.Threat, UNIT_TARGET = F.Eye,
+  UNIT_SPELLCAST_START = F.Cast, UNIT_SPELLCAST_CHANNEL_START = F.Cast, UNIT_SPELLCAST_DELAYED = F.Cast, UNIT_SPELLCAST_CHANNEL_UPDATE = F.Cast, UNIT_SPELLCAST_INTERRUPTIBLE = F.Cast, UNIT_SPELLCAST_NOT_INTERRUPTIBLE = F.Cast, UNIT_SPELLCAST_STOP = function(b) F.CastOff(b) end, UNIT_SPELLCAST_CHANNEL_STOP = function(b) F.CastOff(b) end, UNIT_SPELLCAST_INTERRUPTED = function(b) F.CastOff(b, "Interrupted") end }
+for _, u in ipairs(UNITS) do for e, fn in pairs(EV) do A:OnUnit(e, u, function() local b = up(u); if b then fn(b) end end) end end
+A:On("PLAYER_TARGET_CHANGED", function() some(function(b) F.CastOff(b); F.All(b) end, "target", "targettarget"); watch(); A.Idle() end)
+A:On("PLAYER_FOCUS_CHANGED", function() some(function(b) F.CastOff(b); F.All(b) end, "focus") end)
+A:On("INSTANCE_ENCOUNTER_ENGAGE_UNIT", function() some(F.All, "boss1", "boss2", "boss3", "boss4", "boss5") end)
+A:On("RAID_TARGET_UPDATE", function() some(F.Signs, unpack(order)) end)
+A:On("GROUP_ROSTER_UPDATE", function() some(F.Signs, "player", "target", "focus") end)
+A:OnUnit("UNIT_TARGET", "target", function() some(F.All, "targettarget") end)
+A:OnUnit("UNIT_PET", "player", function() some(F.All, "pet") end)
+A:On("PLAYER_ENTERING_WORLD", function() some(F.All, unpack(order)); watch() end)
+A:OnUnit("UNIT_POWER_FREQUENT", "player", function() some(F.Power, "player"); some(F.Points, "target") end)
+A:On("PLAYER_REGEN_DISABLED", function() fight = true; A.Idle() end) A:On("PLAYER_REGEN_ENABLED", function() fight = false; A.Idle(); some(F.Threat, "player", "pet") end)
+function A.OnOn() watch() end
+A.view = function() return frames, examples, tot end
+
+-- ---------------------------------------------------------------- settings
+local function key(k) return "s." .. A.db.now .. "." .. k end
+local function opt(kind, k, label, ...)
+  local r = { ... }
+  return { "custom", 40, function(row) local t = U.Text(row, 13); t:SetPoint("LEFT", 14, 0); t:SetText(label); local function get() return A:Get(key(k)) end local function set(v) A:Set(key(k), v) end
+    local c = kind == "toggle" and U.Check(row, get, set) or kind == "choice" and U.Choice(row, 210, r[1], get, set) or U.Slider(row, 250, r[1], r[2], r[3], get, set, r[4]); c:SetPoint("RIGHT", -14, 0); return c end }
+end
+local function pick(row) local r = { b = {} }; for i, s in ipairs(LIST) do local b = U.Button(row, s[2], 98, function() A.db.now = s[1]; A:Changed("now") end); b:SetPoint("LEFT", 14 + (i - 1) * 103, 0); r.b[i] = b end function r:Read() for i, b in ipairs(r.b) do b:Mark(LIST[i][1] == A.db.now) end end return r end
+local function pc(v) return v == 0 and "off" or v .. "%" end
+local pages = {
+  { name = "Each frame", { "text", function() return "Choose a frame, or click one in the picture above." end }, { "custom", 42, pick }, opt("toggle", "on", "Show this frame"), opt("slider", "w", "Width", 60, 500, 2), opt("slider", "h", "Height", 16, 160, 1), opt("slider", "pw", "Power line", 0, 30, 1, function(v) return v == 0 and "none" or v end), opt("slider", "font", "Letters", 8, 26, 1),
+    opt("choice", "pic", "Picture", { { "3d", "Moving" }, { "flat", "Still" }, { "class", "Class" }, { "none", "None" } }), opt("toggle", "cast", "Cast bar"), opt("slider", "castH", "Height of the cast bar", 10, 34, 1), opt("slider", "aura", "Buffs and debuffs", 0, 40, 1, function(v) return v == 0 and "none" or v end), opt("slider", "auraMax", "How many at most", 2, 16, 1), opt("toggle", "mine", "Only debuffs of my own") },
+  { name = "Bars and words", { "choice", "style", "Arrangement", { { "side", "Side by side" }, { "face", "Face to face" }, { "quiet", "Quiet" } } }, { "toggle", "numbers", "Numbers as well as percent" }, { "toggle", "heals", "Healing on its way, and shields" }, { "toggle", "dark", "Dark bars, names in colour" }, { "toggle", "mirror", "Target's bars run the other way" }, { "toggle", "turn", "Pictures turn towards each other" }, { "toggle", "points", "Combo points on the target" } },
+  { name = "Warnings", { "toggle", "eye", "The eye: open while they look at me", hint = "On your target, focus and bosses." }, { "slider", "low", "Red edge on me and mine below", 0, 80, 5, pc }, { "slider", "last", "Red edge on the enemy below", 0, 50, 5, pc, hint = "Almost dead: time for your finishing spells." }, { "toggle", "beat", "The edge beats slowly" }, { "toggle", "threat", "Gold edge while something attacks me" } },
+  { name = "Behaviour", { "toggle", "idle", "My frame steps back while nothing happens" }, { "slider", "idleTo", "What stays of it", 0, 0.9, 0.05, function(v) return ("%d%%"):format(v * 100 + 0.5) end, show = function() return A.db.idle end }, { "toggle", "tip", "Tooltip when pointed at" }, { "toggle", "hide", "Put the game's own frames away", hint = "Counts after /reload." } },
+}
+local function preview(box)
+  local b = {}
+  for _, k in ipairs({ "player", "target", "targettarget", "focus", "pet", "boss" }) do local h = CreateFrame("Button", nil, box); h.b = F.New(h, k); h:SetScript("OnClick", function() A.db.now = k; A:Changed("now") end); h.sel = U.Edge(h, "accent", 2); b[k] = h end
+  return function()
+    local s = A.db.s
+    local tw, W = s.player.w + s.target.w + 60, (box:GetWidth() or 700) - 30
+    local z = math.min(1, W / math.max(tw, 1), 74 / s.player.h)
+    local z2 = math.min(z, 0.85)
+    local at = { player = { "RIGHT", -20 * z, 26 }, target = { "LEFT", 20 * z, 26 }, pet = { "RIGHT", -W * 0.36, -66 }, targettarget = { "LEFT", W * 0.36, -66 }, focus = { "RIGHT", -W * 0.1, -66 }, boss = { "LEFT", W * 0.08, -66 } }
+    if A.db.style == "face" then at.player[2], at.target[2] = -4, 4 end
+    for k, h in pairs(b) do local q = (k == "player" or k == "target") and z or math.min(z2, 40 / s[k].h, W * 0.2 / s[k].w); h:SetSize(s[k].w * q, s[k].h * q); h:ClearAllPoints(); h:SetPoint(at[k][1], box, "CENTER", at[k][2], at[k][3]); F.Shape(h.b, s[k], A.db.style, mirrored(k), q); F.Example(h.b); if k ~= "player" and k ~= "target" then h.b.cast:Hide() end h.b:SetAlpha(s[k].on and 1 or 0.25); h.sel:Key("accent", A.db.now == k and 1 or 0) end
+  end
+end
+local function check(db) for k, d in pairs(defaults.s) do local c = db.s[k]; for n, v in pairs(d) do if type(c[n]) ~= type(v) then c[n] = v end end c.w, c.h, c.pw, c.font, c.aura, c.auraMax, c.castH = A.Clamp(c.w, 60, 500), A.Clamp(c.h, 16, 160), A.Clamp(c.pw, 0, 30), A.Clamp(c.font, 8, 26), A.Clamp(c.aura, 0, 40), A.Clamp(c.auraMax, 2, 16), A.Clamp(c.castH, 10, 34); if not ({ ["3d"] = 1, flat = 1, class = 1, none = 1 })[c.pic] then c.pic = d.pic end end if not defaults.s[db.now] then db.now = "player" end end
+A:Setup({ name = "Eye Contact", slug = "eyecontact", rev = 1, version = "0.1.0", rivals = { "EllesmereUIUnitFrames", "ForeverUnitFrames", "FabUnitFrames", "ShadowedUnitFrames", "MidnightSimpleUnitFrames", "ElvUI" }, rival = function() return A.CC("unitFrames.on") and "Command Center" end, slash = { "eye", "eyecontact" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 200, check = check, start = function() A:Safe("build", build) end })

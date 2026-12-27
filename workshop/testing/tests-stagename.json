@@ -1,0 +1,73 @@
+{
+ "addon": "Stage Name",
+ "folder": "StageName",
+ "tests": [
+  {
+   "id": "stagename-cover",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Nobody sees your name",
+   "effort": {
+    "minutes": 10,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "screenshot"
+   ],
+   "steps": [
+    "Type /stage live.",
+    "Look at your frame, chat, the game's windows and over your head.",
+    "Take a screenshot."
+   ],
+   "expect": "Your stage name is everywhere your name was. The red light is on."
+  },
+  {
+   "id": "stagename-curtain",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "The curtain",
+   "effort": {
+    "minutes": 3,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Type /curtain.",
+    "Double-click it."
+   ],
+   "expect": "The whole screen is covered at once, also in a fight, and comes back."
+  },
+  {
+   "id": "stagename-off",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Back to normal",
+   "effort": {
+    "minutes": 4,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "proof": [
+    "reload"
+   ],
+   "steps": [
+    "Type /stage live again.",
+    "Reload."
+   ],
+   "expect": "Your real name is back everywhere and the names over heads are as before."
+  }
+ ]
+}

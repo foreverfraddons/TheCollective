@@ -1,0 +1,121 @@
+{
+ "addon": "Running on Empty",
+ "folder": "RunningOnEmpty",
+ "tests": [
+  {
+   "id": "runningonempty-power",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Mana, rage or energy in a fight",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 1,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight:3"
+   ],
+   "steps": [
+    "Fight three enemies and watch the bars under your character."
+   ],
+   "expect": "They match your own frame. They go away after the fight."
+  },
+  {
+   "id": "runningonempty-cost",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "What your cast will use",
+   "needs": "A class with cast times",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight"
+   ],
+   "steps": [
+    "Cast a spell with a cast time.",
+    "Watch the end of the mana bar."
+   ],
+   "expect": "The part it will use is marked, and is gone from the bar after the cast."
+  },
+  {
+   "id": "runningonempty-swing",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Swing timer",
+   "needs": "A class that hits with weapons",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight:2"
+   ],
+   "steps": [
+    "Hit an enemy with your weapon and watch the thin bar."
+   ],
+   "expect": "It ends exactly when you hit."
+  },
+  {
+   "id": "runningonempty-totems",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Totems",
+   "needs": "A shaman",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight"
+   ],
+   "steps": [
+    "Put down four totems."
+   ],
+   "expect": "Four little bars count down, each in the colour of its element."
+  },
+  {
+   "id": "runningonempty-points",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Combo points",
+   "needs": "Rogue or druid",
+   "effort": {
+    "minutes": 6,
+    "difficulty": 2,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight:2"
+   ],
+   "steps": [
+    "Build five points and use them."
+   ],
+   "expect": "The blocks fill and light up at five."
+  }
+ ]
+}

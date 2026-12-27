@@ -1,0 +1,73 @@
+{
+ "addon": "Tidbits",
+ "folder": "Tidbits",
+ "tests": [
+  {
+   "id": "tidbits-facts",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "The facts are right",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "steps": [
+    "Compare money, free places, durability and clock with the game."
+   ],
+   "expect": "They match and change right away."
+  },
+  {
+   "id": "tidbits-since",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Since you logged in",
+   "needs": "Below level 60",
+   "effort": {
+    "minutes": 20,
+    "difficulty": 1,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight:3",
+    "loot:3"
+   ],
+   "steps": [
+    "Play for a while.",
+    "Point at the money and the experience."
+   ],
+   "expect": "It says what you earned since you logged in and how long until the next level."
+  },
+  {
+   "id": "tidbits-quiet",
+   "rev": 1,
+   "kind": "new",
+   "priority": 3,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "The quiet line",
+   "effort": {
+    "minutes": 4,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "proof": [
+    "window:TidbitsWindow=the settings"
+   ],
+   "steps": [
+    "Type /tidbits and use the look Quiet line.",
+    "Move the mouse to it."
+   ],
+   "expect": "Only a line until your mouse comes near."
+  }
+ ]
+}

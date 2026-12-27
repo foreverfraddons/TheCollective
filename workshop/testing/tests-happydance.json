@@ -1,0 +1,52 @@
+{
+ "addon": "Happy Dance",
+ "folder": "HappyDance",
+ "tests": [
+  {
+   "id": "happydance-level",
+   "rev": 1,
+   "kind": "new",
+   "priority": 1,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "A level",
+   "needs": "Below level 60",
+   "effort": {
+    "minutes": 30,
+    "difficulty": 1,
+    "travel": 1,
+    "group": 0
+   },
+   "proof": [
+    "fight:3"
+   ],
+   "steps": [
+    "Switch it on with /happydance on.",
+    "Gain a level."
+   ],
+   "expect": "It celebrates after the fight, not in the middle of it, and doesn't cover what you do."
+  },
+  {
+   "id": "happydance-example",
+   "rev": 1,
+   "kind": "new",
+   "priority": 2,
+   "version": "0.1.0",
+   "added": "2026-12-26",
+   "title": "Try them all",
+   "effort": {
+    "minutes": 5,
+    "difficulty": 1,
+    "travel": 0,
+    "group": 0
+   },
+   "proof": [
+    "window:HappyDanceWindow=the settings"
+   ],
+   "steps": [
+    "Type /happydance and play each example."
+   ],
+   "expect": "Paper, light and sound play and end by themselves."
+  }
+ ]
+}

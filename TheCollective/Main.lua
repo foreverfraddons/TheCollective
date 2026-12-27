@@ -1,0 +1,27 @@
+-- The Collective: its own settings, and the start.
+local _, A = ...
+local U, S, hub = A.UI, A.S, A.hub
+hub.collective = true          -- (the addons keep their minimap buttons away: they are all in one window now)
+local defaults = { colour = "copper", ownAccent = false, accent = "e0a87f", layout = "", window = "middle", windowSize = 1, stream = false, menu = true,
+  map = { on = true, anyway = false, shape = "square", accent = false, plain = true, words = "in", zone = true, coords = true, clock = true, h24 = true, wheel = true, back = 15 }, flight = { on = true, rest = true } }
+local pages = { { name = "Window and menu", unpack(S.WINDOW) }, { name = "Minimap", unpack(S.MAP) }, { name = "Flight timer", unpack(S.FLIGHT) } }
+local function globals() local g = A.sv.global; for _, k in ipairs({ "copies", "layouts", "moments", "base", "flights" }) do if type(g[k]) ~= "table" then g[k] = {} end end return g end
+A:Setup({ name = "The Collective", slug = "thecollective", rev = 3, version = "0.1.2", slash = { "tc", "collective" }, words = "layout (and its name), profile (and its name), back, setup", defaults = defaults, looks = {}, pages = pages,
+  command = function(w, rest)
+    if w == "layout" then for _, l in ipairs(S.LAYOUTS) do if l.name:lower() == rest:lower() or l.id == rest:lower() then return S.UseLayout(l.id) end end for n in pairs(A.sv.global.layouts) do if n:lower() == rest:lower() then return S.UseLayout(n) end end S.Open("layouts") return true
+    elseif w == "profile" then for _, n in ipairs(A:Profiles()) do if n:lower() == rest:lower() then return S.Choose(n) end end S.Open("profiles") return true
+    elseif w == "back" then if S.Back() then A:Print("one step back.") else A:Print("nothing to go back to.") end return true
+    elseif w == "setup" then S.Setup(true) return true end
+  end,
+  start = function() local g = globals(); S.CatToy(); S.Paint(); S.GameMenu(); if not g.streamSet then g.streamSet = true; local s = hub.addons.stagename; if s and s.db then if s.sv.global.used then A.db.stream = s.db.live or s.db.login == "always" elseif not A.db.stream then s:Set("login", "never"); s:Set("live", false) end end end A.Flight.Start(); C_Timer.After(3, function() S.Paint(); S.Moment(); if not A.sv.global.done and not InCombatLockdown() then S.Setup(true) end end) end })
+local arrange = A.Arrange
+function A:Arrange(on, quiet) if quiet then return arrange(A, on, true) end return S.Edit(on) end          -- (/tc move moves everything)
+function A.OnRefresh() globals(); A.Map.Refresh(); if S.window then S.window:SetScale(A.db.windowSize) end if not A.db.flight.on then A.Flight.Stop() end S.Moment() end
+function A.OnOff() A.Map.Refresh(); A.Flight.Stop() end
+function A.OnArrange(on) A.Flight.Example(on) end
+A:Listen("PROFILE", function() S.Paint() end)
+A:Listen("SETTING", function(p)
+  if p == "accent" or p == "ownAccent" then S.Paint() end
+  if p == "stream" then local s = hub.addons.stagename; if s and s.db then s:Set("login", A.db.stream and "always" or "never"); if s.GoLive then s.GoLive(A.db.stream) end end end
+end)
+for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_UPDATE_RESTING", "ZONE_CHANGED_NEW_AREA" }) do A:On(e, function() C_Timer.After(0.5, function() if A:Live() then S.Moment() end end) end) end
