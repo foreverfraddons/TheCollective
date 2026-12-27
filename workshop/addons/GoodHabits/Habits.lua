@@ -4,6 +4,7 @@ local U = A.UI
 local H = { list = {}, by = {}, on = {} }
 A.H = H
 local function habit(h) H.list[#H.list + 1] = h; H.by[h.id] = h; h.ev = h.ev or {} end
+H.Habit = habit
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function(_, e, ...) for _, h in ipairs(H.list) do if H.on[h.id] and h.ev[e] then A.Try(h.ev[e], ...) end end end)
 function H.Listening() local n = 0; for _, h in ipairs(H.list) do if H.on[h.id] then for _ in pairs(h.ev) do n = n + 1 end end end return n end
@@ -194,9 +195,26 @@ local function findPole()
     if id then local _, _, _, _, _, class, sub = C_Item.GetItemInfoInstant(id); if class == 2 and sub == 20 then return id end end
   end end
 end
+-- the same thing as a button on your screen: rod, cast. Reeling in is only possible with the key or on the bobber itself
+local spot
+local function screen(kind, what, pic)
+  if not A.db.fishBtn or not H.on.fish then if spot then spot:Hide() end return end
+  if not spot then
+    spot = CreateFrame("Button", "GoodHabitsFish", UIParent, "SecureActionButtonTemplate"); spot:RegisterForClicks("AnyDown", "AnyUp"); spot:SetSize(46, 46); spot:SetFrameStrata("MEDIUM")
+    spot.pic = U.Icon(spot, 46); spot.pic:SetPoint("CENTER"); spot.edge = U.Edge(spot, "accent", 1); spot.t = U.WorldText(spot, 11, "text", true); spot.t:SetPoint("TOP", spot, "BOTTOM", 0, -4); spot.k = U.WorldText(spot, 11, "gold", true); spot.k:SetPoint("TOPRIGHT", -3, -3)
+    U.Hint(spot, "Fishing", "Click: rod on. Click: cast. Reel in with your fishing key, or right-click the bobber.")
+    A:Piece("fishing", spot, "Fishing button", 300, -140, { on = function() return A.db.fishBtn and A.db.h.fish end })
+  end
+  spot:SetAttribute("type", kind); if kind then spot:SetAttribute(kind, what) end
+  spot.pic:SetTexture(pic or 136245); spot.pic:SetDesaturated(kind == nil); spot.t:SetText(line and (A.db.fishKey ~= "" and "Reel in: " .. A.db.fishKey or "Click the bobber") or kind == "item" and "Rod on" or "Cast"); spot.k:SetText(A.db.fishKey)
+  spot:Show()
+end
 local function setKey()
-  if not H.on.fish or InCombatLockdown() then return end
+  if InCombatLockdown() then return end
+  if not H.on.fish then if spot then spot:Hide() end return end
   ClearOverrideBindings(rod)
+  local cast, pole = fishing(), not hasPole() and findPole()
+  if line or not cast then screen(nil) elseif pole then screen("item", "item:" .. pole, C_Item.GetItemIconByID(pole)) else screen("spell", cast) end
   local key = A.db.fishKey
   if key == "" then return end
   if line then SetOverrideBinding(rod, true, key, "INTERACTTARGET"); return end
@@ -218,11 +236,11 @@ habit({ id = "fish", moment = "Fishing", name = "One key for fishing", about = "
     if not rod then rod = CreateFrame("Button", "GoodHabitsRod", UIParent, "SecureActionButtonTemplate"); rod:RegisterForClicks("AnyDown", "AnyUp"); rod:SetSize(1, 1) end
     soft(false); A:Safe("fish", setKey)
   end,
-  Off = function() line = nil; soft(false); if rod then A:Safe("fish", function() ClearOverrideBindings(rod) end) end end,
+  Off = function() line = nil; soft(false); if rod then A:Safe("fish", function() ClearOverrideBindings(rod); if spot then spot:Hide() end end) end end,
   ev = { UNIT_SPELLCAST_CHANNEL_START = function(u, _, id) if A.Plain(u) == "player" and isFishing(id) then line = true; if not InCombatLockdown() then soft(true) end A:Safe("fish", setKey) end end,
     UNIT_SPELLCAST_CHANNEL_STOP = function(u) if A.Plain(u) == "player" and line then line = nil; A:Safe("fish", function() soft(false); setKey() end) end end,
     PLAYER_EQUIPMENT_CHANGED = function() A:Safe("fish", setKey) end, PLAYER_REGEN_ENABLED = function() setKey() end,
-    PLAYER_REGEN_DISABLED = function() ClearOverrideBindings(rod); soft(false) end } })      -- (the last moment before the fight locks the keys)
+    PLAYER_REGEN_DISABLED = function() ClearOverrideBindings(rod); soft(false); if spot then spot:Hide() end end } })      -- (the last moment before the fight locks the keys)
 H.SetKey = setKey
 
 -- ---------------------------------------------------------------- in a fight

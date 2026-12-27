@@ -1,7 +1,7 @@
 -- Good Habits: settings. The switches can be read as a list, as tiles or as sentences.
 local _, A = ...
 local U, H = A.UI, A.H
-local defaults = { h = {}, keep = 0, guildBank = false, stock = {}, view = "moment", feedLook = "receipt", feedRows = 5, feedStay = 12, feedFoot = true, fishKey = "", crossSize = 26, crossThick = 2, crossColour = "e0a87f", crossFight = true,
+local defaults = { h = {}, keep = 0, guildBank = false, stock = {}, view = "moment", feedLook = "receipt", feedRows = 5, feedStay = 12, feedFoot = true, fishKey = "", fishBtn = false, courtKey = "", courtBtn = true, giveExtra = {}, healSpell = 0, healAt = 50, noPvp = true, thankHow = "THANK", crossSize = 26, crossThick = 2, crossColour = "e0a87f", crossFight = true,
   textSize = 18, inviteGuild = false }
 for _, h in ipairs(H.list) do defaults.h[h.id] = false end
 local LOOKS = { { "receipt", "Receipt" }, { "tags", "Tags" }, { "plain", "Plain text" } }
@@ -11,15 +11,40 @@ for _, l in ipairs({ { "receipt", "Receipt", "One slip of paper for the loot fee
 end
 local function flip(id) A:Set("h." .. id, not A.db.h[id]) end
 
+-- a button that takes the next key you press for a setting
+local waitKey
+local function keyButton(parent, path, w, title, hint)
+  local b
+  b = U.Button(parent, "", w, function() local o = waitKey; waitKey = nil; if o then o:EnableKeyboard(false); o:Read() end waitKey = b; b.text:SetText("Press a key"); b:EnableKeyboard(true) end, 24)
+  b:EnableKeyboard(false)
+  b:SetScript("OnKeyDown", function(_, key)
+    if waitKey ~= b or key:match("^[LR]?SHIFT$") or key:match("^[LR]?CTRL$") or key:match("^[LR]?ALT$") then return end
+    waitKey = nil; b:EnableKeyboard(false)
+    if key == "ESCAPE" then key = "" else key = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. key end
+    A:Set(path, key); b:Read()
+  end)
+  b:SetScript("OnHide", function() if waitKey == b then waitKey = nil end b:EnableKeyboard(false) end)
+  function b:Read() if waitKey ~= b then local k = A:Get(path); b.text:SetText(k ~= "" and "Key: " .. k or "Set a key") end end
+  U.Hint(b, title, hint)
+  return b
+end
+local FISHKEY = { "fishKey", "Fishing key", "Click, then press the key. Escape takes it off. Outside a fight this key fishes instead of what it does now." }
+local COURTKEY = { "courtKey", "Courtesy key", "Click, then press the key. Escape takes it off. It only does this while there is somebody to buff; the rest of the time it is your normal key." }
+local function keyRow(o) return function(row) local t = U.Text(row, 13); t:SetPoint("LEFT", 14, 0); t:SetText(o[2]); local b = keyButton(row, o[1], 150, o[2], o[3]); b:SetPoint("RIGHT", -14, 0); return b end end
+-- what stands right under a habit that is on: its key, and a button on your screen
+local UNDER = { fish = { FISHKEY, "fishBtn" }, giveBuff = { COURTKEY, "courtBtn" }, buffBack = { COURTKEY, "courtBtn" } }
 -- ---------------------------------------------------------------- the three ways to read the switches
 local ORDER, IN = {}, {}
 for _, h in ipairs(H.list) do if not IN[h.moment] then IN[h.moment] = {}; ORDER[#ORDER + 1] = h.moment end table.insert(IN[h.moment], h) end
 -- what belongs to a habit, as words in a sentence: { before, { path, choices } , after }
+local THANKS = { { "THANK", "thank" }, { "BOW", "bow to" }, { "SALUTE", "salute" }, { "CHEER", "cheer at" }, { "WAVE", "wave at" }, { "HUG", "hug" } }
 local SAY = {
   repair = { "When I open a vendor, repair my gear with ", { "guildBank", { { false, "my own gold" }, { true, "the guild bank" } } }, "." }, restock = { "At a vendor, buy what is on my list until I have enough." },
   fast = { "When I loot, take everything at once." }, feed = { "Show what came in as ", { "feedLook", { { "receipt", "a receipt" }, { "tags", "tags" }, { "plain", "plain text" } } }, "." },
   coin = { "When a quest lets me choose, put a coin on what sells best." }, fish = { "Use one key for the rod, the cast and the catch." },
   cross = { "Put a crosshair on me ", { "crossFight", { { true, "in a fight" }, { false, "always" } } }, "." }, text = { "In a fight, show what hits me and what heals me." },
+  giveBuff = { "Show a button when somebody walks by without my buff." }, buffBack = { "Put who buffs me first on that button." }, heal = { "Let me heal strangers who are badly hurt with one click." },
+  thank = { "When a stranger buffs me, ", { "thankHow", THANKS }, " them." },
   invite = { "Join a group by itself when ", { "inviteGuild", { { false, "a friend" }, { true, "a friend or guildmate" } } }, " asks." },
   zones = { "Keep the big zone names off my screen." }, red = { "Keep the red error lines off my screen." }, photo = { "Take a picture when I level up." },
 }
@@ -31,6 +56,13 @@ local function views(row)
     x.a = U.Text(x, 11, "soft"); x.a:SetPoint("TOPLEFT", x.t, "BOTTOMLEFT", 0, -2); x.a:SetPoint("RIGHT", -70, 0); x.a:SetWordWrap(false); x.a:SetText(h.about)
     x.c = U.Check(x, function() return A.db.h[h.id] end, function(v) A:Set("h." .. h.id, v) end); x.c:SetPoint("RIGHT", -14, 0)
     U.Hint(x, h.name, h.about); x:EnableMouse(true)
+    local q = UNDER[h.id]
+    if q then
+      x.more = CreateFrame("Frame", nil, x); x.more:SetPoint("TOPLEFT", 14, -44); x.more:SetPoint("RIGHT", -14, 0); x.more:SetHeight(30)
+      x.key = keyButton(x.more, q[1][1], 150, q[1][2], q[1][3]); x.key:SetPoint("LEFT")
+      x.btn = U.Check(x.more, function() return A.db[q[2]] end, function(v) A:Set(q[2], v) end); x.btn:SetPoint("LEFT", x.key, "RIGHT", 16, 0); local bt = U.Text(x.more, 12); bt:SetPoint("LEFT", x.btn, "RIGHT", 8, 0); bt:SetText("Button on my screen")
+      x.mv = U.Button(x.more, "Move it", 80, function() if A.hub.startArrange then A.hub.startArrange() else A:Arrange(true) end end, 24); x.mv:SetPoint("LEFT", bt, "RIGHT", 14, 0)
+    end
     r.items[i] = x
   end
   local function tile(i, h)
@@ -70,7 +102,7 @@ local function views(row)
         local i2; for k, q in ipairs(H.list) do if q == h then i2 = k end end
         local a, b, c = r.items[i2], r.tiles[i2], r.says[i2]
         a:SetShown(v == "moment"); b:SetShown(v == "tiles"); c:SetShown(v == "say")
-        if v == "moment" then a:ClearAllPoints(); a:SetPoint("TOPLEFT", 0, -y); a:SetPoint("RIGHT"); a.c:Read(); y = y + 48
+        if v == "moment" then a:ClearAllPoints(); a:SetPoint("TOPLEFT", 0, -y); a:SetPoint("RIGHT"); a.c:Read(); local open = a.more and A.db.h[h.id]; if a.more then a.more:SetShown(open); a.key:Read(); a.btn:Read(); a.mv:SetShown(A.db[UNDER[h.id][2]]) end a.c:ClearAllPoints(); a.c:SetPoint("TOPRIGHT", -14, -14); a:SetHeight(open and 80 or 48); y = y + (open and 82 or 48)
         elseif v == "tiles" then
           local cw = (w - 28 - 16) / 3
           b:SetSize(cw, 78); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 14 + ((n - 1) % 3) * (cw + 8), -8 - math.floor((n - 1) / 3) * 86); b:Mark(A.db.h[h.id]); b.dot:SetShown(A.db.h[h.id]); y = 8 + math.ceil(n / 3) * 86
@@ -116,23 +148,16 @@ local function stockList(row)
   function r:Height() r:Read(); return r.h end
   return r
 end
-local waitKey
-local function keyRow(row)
-  local t = U.Text(row, 13); t:SetPoint("LEFT", 14, 0); t:SetText("Fishing key")
-  local b
-  b = U.Button(row, "", 150, function() waitKey = true; b.text:SetText("Press a key"); b:EnableKeyboard(true) end); b:SetPoint("RIGHT", -14, 0)
-  b:EnableKeyboard(false)
-  b:SetScript("OnKeyDown", function(_, key)
-    if not waitKey or key:match("^[LR]?SHIFT$") or key:match("^[LR]?CTRL$") or key:match("^[LR]?ALT$") then return end
-    waitKey = nil; b:EnableKeyboard(false)
-    if key == "ESCAPE" then key = "" else key = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. key end
-    A:Set("fishKey", key); b:Read()
-  end)
-  function b:Read() if not waitKey then b.text:SetText(A.db.fishKey ~= "" and A.db.fishKey or "None") end end
-  U.Hint(b, "Fishing key", "Click, then press the key. Escape takes it off. Outside a fight this key fishes instead of what it does now.")
-  return b
-end
 local function on(id) return function() return A.db.h[id] end end
+local function gives() return A.db.h.giveBuff or A.db.h.buffBack end
+local function kind() return gives() or A.db.h.heal end
+local THANKS2 = { { "THANK", "Thank" }, { "BOW", "Bow" }, { "SALUTE", "Salute" }, { "CHEER", "Cheer" }, { "WAVE", "Wave" }, { "HUG", "Hug" } }
+-- it sees people by their name bars: the game's own switch for those
+local function plates(row)
+  local t = U.Text(row, 13); t:SetPoint("LEFT", 14, 8); t:SetText("Name bars over friendly players")
+  local h = U.Text(row, 11, "soft"); h:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -2); h:SetText("The game's own setting. Off, it only sees your target and whom you point at.")
+  local c = U.Check(row, function() return C_CVar.GetCVar("nameplateShowFriendlyPlayers") == "1" end, function(v) if InCombatLockdown() then A:Print("after the fight.") else C_CVar.SetCVar("nameplateShowFriendlyPlayers", v and "1" or "0") end end); c:SetPoint("RIGHT", -14, 0); return c
+end
 local pages = {
   { name = "Habits", { "choice", "view", "Show them as", { { "moment", "A list, by moment" }, { "tiles", "Tiles" }, { "say", "Sentences" } } }, { "custom", 400, views },
     { "button", function() for _, h in ipairs(H.list) do A.db.h[h.id] = false end A:Changed("h") end, "Everything off, as on the first day", "Switch all off" } },
@@ -143,7 +168,14 @@ local pages = {
     { "head", "What to restock", show = on("restock") }, { "custom", 50, stockList, show = on("restock") },
     { "head", "Loot feed", show = on("feed") }, { "choice", "feedLook", "Look", LOOKS, show = on("feed") }, { "slider", "feedRows", "Lines at most", 2, 8, 1, show = on("feed") }, { "slider", "feedStay", "A line stays", 4, 60, 1, function(v) return v .. " s" end, show = on("feed") },
     { "toggle", "feedFoot", "What you make an hour", show = on("feed") },
-    { "head", "Fishing", show = on("fish") }, { "custom", 40, keyRow, show = on("fish") },
+    { "head", "Fishing", show = on("fish") }, { "custom", 40, keyRow(FISHKEY), show = on("fish") }, { "toggle", "fishBtn", "Fishing button on my screen", hint = "Rod on and cast. Reel in with the key, or on the bobber.", show = on("fish") },
+    { "head", "Courtesies", show = kind }, { "text", function() local g, o = A.N.Gives(), {}; for _, x in ipairs(g) do o[#o + 1] = C_Spell.GetSpellName(x[1]) end return #o > 0 and "You give: " .. table.concat(o, ", ") .. "." or "Your class starts with no buff for others. Add a spell below if you have one." end, show = gives },
+    { "custom", 40, keyRow(COURTKEY), show = gives }, { "toggle", "courtBtn", "Courtesy button on my screen", hint = "Off: only the key does it.", show = gives },
+    { "edit", function(v) local i = C_Spell.GetSpellInfo(tonumber(v) or v); if i then table.insert(A.db.giveExtra, i.spellID); A.N.Forget(); A:Changed("giveExtra") else A:Print("you don't know a spell with that name.") end end, "Another spell to give", "Name, then Enter", show = gives }, { "button", function() wipe(A.db.giveExtra); A:Changed("giveExtra") end, "Forget the spells you added", "Forget", show = function() return gives() and #A.db.giveExtra > 0 end },
+    { "text", function() local id = A.N.Healing(); return id and "Heals with " .. C_Spell.GetSpellName(id) .. "." or "Your class has no heal for others." end, show = on("heal") }, { "slider", "healAt", "Heal strangers under", 10, 90, 5, function(v) return v .. "%" end, show = on("heal") },
+    { "edit", function(v) local i = C_Spell.GetSpellInfo(tonumber(v) or v); if i then A:Set("healSpell", i.spellID) else A:Print("you don't know a spell with that name.") end end, "Heal with another spell", "Name, then Enter", show = on("heal") },
+    { "toggle", "noPvp", "Leave people alone who are flagged for PvP", hint = "Helping them would flag you as well.", show = kind }, { "choice", "thankHow", "Say thanks with", THANKS2, show = on("thank") },
+    { "custom", 48, plates, show = kind },
     { "head", "In a fight", show = function() return A.db.h.cross or A.db.h.text end }, { "toggle", "crossFight", "Crosshair only in a fight", show = on("cross") }, { "slider", "crossSize", "Crosshair size", 8, 80, 2, show = on("cross") }, { "slider", "crossThick", "Crosshair thickness", 1, 8, 1, show = on("cross") }, { "colour", "crossColour", "Crosshair colour", show = on("cross") },
     { "slider", "textSize", "Combat text size", 12, 36, 1, show = on("text") },
     { "head", "Friends", show = on("invite") }, { "toggle", "inviteGuild", "Guildmates count as friends", show = on("invite") } },
@@ -164,14 +196,15 @@ local function preview(box)
     for i, x in ipairs(p.r) do x:ClearAllPoints(); x:SetPoint("TOPLEFT", 6, -6 - (i - 1) * (look == "tags" and 24 or 21)); x.bg:SetShown(look == "tags"); x.icon:SetShown(x.e[2] ~= nil and look ~= "plain"); x.text:ClearAllPoints(); x.text:SetPoint("LEFT", x.e[2] and look ~= "plain" and 24 or 4, 0) end
     local o = {}
     for _, q in ipairs(H.list) do if d.h[q.id] then o[#o + 1] = q.name end end
+    if #o > 6 then local n = #o - 5; for i = #o, 6, -1 do o[i] = nil end o[6] = "|cffa6a6a6and " .. n .. " more|r" end
     list:SetText(#o == 0 and "|cffa6a6a6Nothing is on yet. Pick what you like below.|r" or "|cffe0a87fYour habits|r\n" .. table.concat(o, "\n"))
     h:SetShown(d.h.cross); v:SetShown(d.h.cross); h:SetSize(d.crossSize, d.crossThick); v:SetSize(d.crossThick, d.crossSize); U.Wear(h, d.crossColour, 0.8); U.Wear(v, d.crossColour, 0.8)
   end
 end
-function A.OnRefresh() H.Sync(true); H.Cross(); H.FeedDraw(); if H.on.fish then A:Safe("fish", H.SetKey) end end
+function A.OnRefresh() H.Sync(true); H.Cross(); H.FeedDraw(); if H.on.fish then A:Safe("fish", H.SetKey) end A.N.Refresh() end
 function A.OnOff() H.Sync(false) end
-function A.OnArrange(on) if on and A.db.h.feed then H.Add("Silk Cloth", 132905, "ffffff", "x1", 7); H.Add("Cinderwake Blade", 135349, "a94bf2", "x2", 1) end H.FeedDraw() end
+function A.OnArrange(on) A.N.Refresh(); if on and A.db.h.feed then H.Add("Silk Cloth", 132905, "ffffff", "x1", 7); H.Add("Cinderwake Blade", 135349, "a94bf2", "x2", 1) end H.FeedDraw() end
 local editor = { parts = { icon = { "feedLook" }, text = { "feedLook", "feedStay", "feedRows" } }, kinds = { { "line", "A line of the loot feed" } }, make = function(h) local x = H.Row(h); x:SetPoint("CENTER"); return x end, size = function() return 228, 22 end,
   draw = function(x) x.icon:SetTexture(135349); x.icon:SetShown(A.db.feedLook ~= "plain"); x.text:SetText("Cinderwake Blade"); x.text:SetTextColor(U.Hex("a94bf2")); x.text:ClearAllPoints(); x.text:SetPoint("LEFT", A.db.feedLook ~= "plain" and 24 or 4, 0); x.bg:SetShown(A.db.feedLook == "tags"); A:Fit(x, "line") end,
   rows = function() return { { "toggle", "h.feed", "Show what came in" }, { "toggle", "feedFoot", "What you make an hour" } } end }
-A:Setup({ editor = editor, name = "Good Habits", slug = "goodhabits", rev = 3, version = "0.3.0", mine = { ["h.restock"] = true, stock = true, keep = true }, slash = { "habits", "goodhabits" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 134, open = { stock = true } })
+A:Setup({ editor = editor, name = "Good Habits", slug = "goodhabits", rev = 4, version = "0.4.0", mine = { ["h.restock"] = true, stock = true, keep = true, fishKey = true, courtKey = true }, slash = { "habits", "goodhabits" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 134, open = { stock = true, giveExtra = true }, check = function(db) for i = #db.giveExtra, 1, -1 do local v = db.giveExtra[i]; if type(v) ~= "number" or v < 1 or v > 2147483647 or v ~= math.floor(v) or i > 10 then table.remove(db.giveExtra, i) end end if db.healSpell < 0 or db.healSpell > 2147483647 or db.healSpell ~= math.floor(db.healSpell) then db.healSpell = 0 end db.thankHow = tostring(db.thankHow):match("^%u+$") or "THANK" end })
