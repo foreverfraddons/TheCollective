@@ -4,7 +4,7 @@ local _, A = ...
 local U, S, hub = A.UI, A.S, A.hub
 -- (a layout changes how it looks, never what it does)
 local NOT = { on = true, mini = true, miniAngle = true, errs = true, pos = true, ties = true, cast = true, gcd = true, show = true, cam = true, shake = true, calm = true }
-local WORDS = { "Trail behind the mouse", "Mouse cursor", "Circle for casts and channels", "Circle for the global cooldown", "Shake the mouse to find it", "Colour in a fight", "Ring size, thickness, opacity", "Dark outline", "Centre dot", "Calm: no extra motion" }
+local WORDS = { "Trail behind the mouse", "Mouse cursor", "Circle for casts and channels", "Circle for the global cooldown", "Shake the mouse to find it", "Colour of the casting circle", "Laser pointer shape", "Ring size, thickness, opacity", "Dark outline", "Centre dot", "Calm: no extra motion" }
 function S.CatToy()
   local T = rawget(_G, "CatToy")
   if type(T) ~= "table" or type(T.db) ~= "table" or type(T.Page) ~= "table" or type(T.DEF) ~= "table" or type(T.Clean) ~= "function" or hub.addons.cattoy then return end
@@ -57,8 +57,9 @@ function S.CatToy()
     local sw = U.Check(parent, function() return T.db.on end, function(v) C:Set("on", v) end); sw:SetPoint("TOPRIGHT", -16, -6); U.Hint(sw, "Use Cat Toy", "Switched off, nothing of it runs.")
     local t = U.Text(parent, 14, "accent", true); t:SetPoint("TOPLEFT", 16, -9); t:SetText("Cat Toy")
     local reset = U.Button(parent, "Back to defaults", 126, T.Defaults, 24); reset:SetPoint("RIGHT", sw, "LEFT", -10, 0)
-    local f = T.Page.Build(parent); f:SetPoint("TOPLEFT", 0, -34)
-    local P = {}; function P:Read() sw:Read(); f.Refresh() end function P:OpenNamed() end
+    local sc = U.Scroll(parent); sc:SetPoint("TOPLEFT", 0, -34); sc:SetPoint("BOTTOMRIGHT", 0, 4)          -- (its page is taller than our window)
+    local f = T.Page.Build(sc.child); f:SetPoint("TOPLEFT"); sc.child:SetHeight(T.Page.H or 572); sc.Draw()
+    local P = {}; function P:Read() sw:Read(); sc.Draw(); f.Refresh() end function P:OpenNamed() end
     parent.collectivePage = P; P:Read(); return P
   end }
   hub.addons.cattoy = C
