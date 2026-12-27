@@ -59,6 +59,9 @@ end
 function Region:SetAllPoints(o) guard(self, "SetAllPoints"); o = o or self._parent; self._pts = { { "TOPLEFT", o, "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", o, "BOTTOMRIGHT", 0, 0 } }; W.dirty(self) end
 function Region:ClearAllPoints() guard(self, "ClearAllPoints"); self._pts = {}; W.dirty(self) end
 function Region:GetNumPoints() return #self._pts end
+-- (as in the game: a text that ever got a hidden value hides its own place and size, and the place of what hangs on it)
+local function veiled(o, n) n = n or 0; if n > 6 or rawtype(o) ~= "table" or not o._pts then return false end if o._veil then return true end for _, e in ipairs(o._pts) do if e[2] ~= nil and e[2] ~= o and veiled(e[2], n + 1) then return true end end return false end
+W.veiled = veiled
 function Region:GetPoint(i) local e = self._pts[i or 1]; if e then return e[1], e[2], e[3], e[4], e[5] end end
 function Region:GetParent() return self._parent end
 function Region:SetParent(p) guard(self, "SetParent"); local old = self._parent; if old then for i, k in ipairs(old._kids) do if k == self then table.remove(old._kids, i) break end end end self._parent = p; if p then table.insert(p._kids, self) end end
@@ -179,8 +182,8 @@ inherit(Texture, Region)
 function FontString:SetFont(f, size, flags) if rawtype(f) ~= "string" then error("SetFont needs a file", 2) end num(size, "font size"); W.files[f] = true; self._font, self._size, self._flags = f, size, flags; return true end
 function FontString:GetFont() return self._font, self._size, self._flags end
 function FontString:SetFontObject(o) self._font, self._size = "Fonts\\FRIZQT__.TTF", 12 end
-function FontString:SetText(t) if not self._font then error("text without a font", 2) end t = peek(t); if t ~= nil and rawtype(t) ~= "string" and rawtype(t) ~= "number" then error("SetText got a " .. rawtype(t), 2) end self._text = t and rawtostring(t) or nil; W.dirty(self) end
-function FontString:SetFormattedText(f, ...) local a = { ... }; for i = 1, select("#", ...) do a[i] = peek(a[i]) end self:SetText(f:format(unpack(a))) end
+function FontString:SetText(t) if issecretvalue(t) then self._veil = true end if not self._font then error("text without a font", 2) end t = peek(t); if t ~= nil and rawtype(t) ~= "string" and rawtype(t) ~= "number" then error("SetText got a " .. rawtype(t), 2) end self._text = t and rawtostring(t) or nil; W.dirty(self) end
+function FontString:SetFormattedText(f, ...) local a = { ... }; for i = 1, select("#", ...) do if issecretvalue(a[i]) then self._veil = true end a[i] = peek(a[i]) end self:SetText(f:format(unpack(a))) end
 function FontString:GetText() return self._text end
 function FontString:SetTextColor(r, g, b, a) self._color = { num(peek(r), "color"), peek(g), peek(b), peek(a) or 1 } end
 function FontString:GetTextColor() local c = self._color or { 1, 0.82, 0, 1 }; return c[1], c[2], c[3], c[4] end
@@ -242,7 +245,7 @@ function Frame:RegisterUnitEvent(e, u, u2) self:RegisterEvent(e); self._events[e
 function Frame:UnregisterEvent(e) self._events[e] = nil; if W.events[e] then W.events[e][self] = nil end end
 function Frame:UnregisterAllEvents() for e in pairs(self._events) do if W.events[e] then W.events[e][self] = nil end end self._events = {} end
 function Frame:IsEventRegistered(e) return self._events[e] ~= nil end
-for m in ("SetFrameStrata SetFrameLevel EnableMouse SetToplevel SetClampedToScreen EnableMouseWheel EnableKeyboard SetMouseClickEnabled SetMouseMotionEnabled SetHitRectInsets SetPropagateMouseClicks SetPropagateMouseMotion StartMoving StopMovingOrSizing SetUserPlaced SetResizeBounds SetClipsChildren SetFlattensRenderLayers RegisterForDrag SetDontSavePosition Raise Lower SetFixedFrameStrata SetFixedFrameLevel SetHyperlinksEnabled"):gmatch("%S+") do Frame[m] = function(self, v) self["_" .. m] = v end end
+for m in ("SetFrameStrata SetFrameLevel EnableMouse SetToplevel SetClampedToScreen EnableMouseWheel EnableKeyboard SetMouseClickEnabled SetMouseMotionEnabled SetHitRectInsets SetClampRectInsets SetPropagateMouseClicks SetPropagateMouseMotion StartMoving StopMovingOrSizing SetUserPlaced SetResizeBounds SetClipsChildren SetFlattensRenderLayers RegisterForDrag SetDontSavePosition Raise Lower SetFixedFrameStrata SetFixedFrameLevel SetHyperlinksEnabled"):gmatch("%S+") do Frame[m] = function(self, v) self["_" .. m] = v end end
 function Frame:SetPropagateKeyboardInput(v) if W.combat then error("blocked in a fight: SetPropagateKeyboardInput", 2) end end
 function Frame:EnableKeyboard(v) self._keyboard = v end
 function Frame:GetFrameLevel() return self._SetFrameLevel or (self._parent and self._parent.GetFrameLevel and self._parent:GetFrameLevel() + 1 or 0) end
@@ -591,4 +594,8 @@ function W.junk(n)
   function J:ButtonBoxGroups() return J.groups or {} end function J:ShowButtonBox() J.shown = true end
   J.MinimapButton = CreateFrame("Button", nil, Minimap)
   return J
+end
+do local function cover(c, names) for _, n in ipairs(names) do local real = c[n]; if real then c[n] = function(self, ...) if W.veiled(self) and not W.asTool then local r = { real(self, ...) }; for i = 1, 5 do if r[i] ~= nil then r[i] = W.Hide(r[i]) end end return unpack(r, 1, 5) end return real(self, ...) end end end end
+  cover(FontString, { "GetPoint", "GetRect", "GetSize", "GetWidth", "GetHeight", "GetCenter", "GetLeft", "GetRight", "GetTop", "GetBottom", "GetStringWidth", "GetStringHeight" })
+  for _, c in ipairs({ Texture, Frame, StatusBar, Button }) do cover(c, { "GetPoint", "GetRect", "GetSize", "GetCenter" }) end
 end

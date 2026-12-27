@@ -69,3 +69,16 @@ A:ToggleWindow(); W.Wait(0.3); local P = A.E.P; local fr = A.view(); assert(fr.p
 A.E.Put("player", "pic", "o", 0.4); A:Changed("ed"); W.Wait(0.2); assert(math.abs(fr.player.b.model._SetModelAlpha - 0.4) < 0.01)
 A:Set("s.target.aura", 33); P.kind = "target"; P.part = "auras"; P:Read(); W.Wait(0.1); P.S.show:Click(); assert(A.db.s.target.aura == 0); P.undoB:Click(); assert(A.db.s.target.aura == 33); P.S.show:Click(); P.S.show:Click(); assert(A.db.s.target.aura == 33, "keeps its size")
 P.kind = "pet"; P.part = "low"; P:Read(); W.Wait(0.1); P.S.show:Click(); assert(A.db.low == 35, "only on the pet")
+--# the layout box is as big as what shows: without the picture it is narrower, on both sides, and so is the place you can click
+A:UseLook("face"); W.Wait(0.2); assert(A:Arrange(true, true)); W.Wait(0.2); local p = A.pieces.player; local x, _, w = A.Spot(p.box); local w0, x0 = w, x; assert(w0 >= 339, "with the picture " .. w0); A:Arrange(false, true)
+A.E.Put("player", "pic", "hide", true); A:Changed("ed"); W.Wait(0.2); assert(A:Arrange(true, true)); W.Wait(0.2); A:FitBoxes(); x, _, w = A.Spot(p.box); assert(w < w0 - 90 and math.abs(x - x0) > 40, "without it " .. w); local fx = A.Spot(p.frame); assert(math.abs(fx - x0) < 1, "the frame itself stays")
+local _, _, vw, _, dx = A.Seen(p); local sx = A:Snap(p, -dx + 4, 300); assert(math.abs(sx + dx) < 0.01, "what shows goes to the middle " .. sx .. " " .. dx); A:Arrange(false, true); W.Wait(0.2); W.Fight(true); W.Wait(0.3); assert(W.blocked == 0); W.Fight(false)
+A.E.Put("player", "hp", "x", 250); A.E.Put("player", "pp", "x", 250); A:Changed("ed"); W.Wait(0.2); local f = A.view().player; A.db.ed = {}; A:Changed("ed"); A:UseLook("side"); W.Wait(0.2); A.E.Put("player", "pic", "hide", true); A.E.Put("player", "cast", "hide", true); A:Changed("ed"); W.Wait(0.2); assert(A:Arrange(true, true)); W.Wait(0.2); A:FitBoxes(); x, _, w = A.Spot(p.box); assert(w < 240, "side by side, no picture and no cast bar " .. w); A:Arrange(false, true)
+--# a moved number moves on the real frame too, although the game hides its place
+W.exists = W.exists; A:Set("on", true); W.Wait(0.3)
+do
+  local f = A.frames.player; local b = f.b; A.F.All(b); assert(issecretvalue((b.pct:GetPoint(1))), "the client hides the place")
+  local before = b.pct._pts[1][4]; A.E.Put("player", "pct", "x", 37); A.E.Put("player", "num", "x", -21); local n0 = b.num._pts[1][4]; A:Changed("ed"); W.Wait(0.3); A.F.All(b)
+  assert(b.pct._pts[1][4] == before + 37, "percent " .. before .. " " .. b.pct._pts[1][4]); assert(b.num._pts[1][4] == n0 - 21, "number")
+  A.db.ed = {}; A:Changed("ed"); W.Wait(0.3); assert(b.pct._pts[1][4] == before)
+end

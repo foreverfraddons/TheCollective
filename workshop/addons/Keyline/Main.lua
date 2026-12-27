@@ -192,10 +192,12 @@ local function preview(box)
     end
   end
 end
-local editor = { parts = { key = { "keys", "range", "far" }, line = { "keys", "glow", "lit", "range", "far" }, n = { "numbers" }, word = { "words" }, up = { "ranks" }, halo = { "glow", "lit" } }, kinds = { { "button", "Button" } }, make = function(h) local f = CreateFrame("Frame", nil, h); f:SetPoint("CENTER"); K.Dress(f); return f end, size = function() return 46, 62 end,
-  draw = function(x) K.Size(x, 46, 46); x:SetSize(46, x.tall); x.icon:SetTexture(136048); x.icon:Show(); K.ShowKey(x, "SHIFT-1"); x.lit = true; K.Lit(x, true); x.up:Show(); x.n:SetText("12"); x.word:SetText("Macro") end,
+local function now() return A.db.bars[A.db.now] end
+local function barSize() local p = "bars." .. A.db.now .. ".size"; return { function() return A:Get(p) end, function(v) A:Set(p, v) end, 20, 90 } end
+local editor = { grip = function(_, id) if id == "*" then local g = barSize(); return { w = g, h = g } end end, parts = { key = { "keys", "range", "far" }, line = { "keys", "glow", "lit", "range", "far" }, n = { "numbers" }, word = { "words" }, up = { "ranks" }, halo = { "glow", "lit" } }, kinds = { { "button", "Button" } }, make = function(h) local f = CreateFrame("Frame", nil, h); f:SetPoint("CENTER"); K.Dress(f); return f end, size = function() return now().size, now().size * 1.35 end,
+  draw = function(x) K.Size(x, now().size, now().size); x:SetSize(now().size, x.tall); x.icon:SetTexture(136048); x.icon:Show(); K.ShowKey(x, "SHIFT-1"); x.lit = true; K.Lit(x, true); x.up:Show(); x.n:SetText("12"); x.word:SetText("Macro") end,
   rows = function() return { { "choice", "shape", "Shape", { { "key", "Key" }, { "square", "Square" }, { "rounded", "Rounded" }, { "circle", "Circle" }, { "six", "Six sides" }, { "cut", "Cut corners" } } }, { "choice", "keys", "Keys", { { "line", "On a line" }, { "corner", "In the corner" }, { "none", "Not shown" } } }, { "slider", "bars.1.size", "Size of bar 1", 20, 90, 1 }, { "toggle", "ranks", "Star for a higher rank" } } end }
-A:Setup({ editor = editor, name = "Keyline", slug = "keyline", rev = 5, version = "0.4.0", rivals = { "EllesmereUIActionBars", "Bartender4", "Dominos", "ElvUI" }, slash = { "keyline", "kl" }, words = "keys", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, check = check,
+A:Setup({ editor = editor, name = "Keyline", slug = "keyline", rev = 6, version = "0.4.1", rivals = { "EllesmereUIActionBars", "Bartender4", "Dominos", "ElvUI" }, slash = { "keyline", "kl" }, words = "keys", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, check = check,
   command = function(word) if word == "keys" then if K.binding then K.Binding(false) else K.Quick() end; return true end end,
   start = function()
     A:Safe("build", function()

@@ -17,6 +17,7 @@ local looks = {
   look("quiet", "Quiet", "A big percent over thin lines. No box, no picture.", "quiet", { player = { 240, 58, 6, 14, "none" }, target = { 240, 58, 6, 14, "none" }, targettarget = { 120, 42, 4, 11, "none" }, focus = { 170, 48, 4, 12, "none" }, pet = { 120, 42, 4, 11, "none" }, boss = { 180, 50, 4, 12, "none" } }, {}),
 }
 local frames, order, spots, tot = {}, {}, {}, nil
+local examples, shown = {}, nil
 A.frames = frames
 local function cfgOf(key) return A.db.s[key:find("^boss") and "boss" or key] end
 local function mirrored(key) return key ~= "player" and key ~= "pet" end
@@ -35,10 +36,40 @@ local function build()
     ClickCastFrames = ClickCastFrames or {}; ClickCastFrames[f] = true
     local spot = CreateFrame("Frame", nil, UIParent); spots[key] = spot; spot:SetSize(200, 40)
     f:SetAllPoints(spot)
-    if d[2] then local kind = key == "boss1" and "boss" or key; A:Piece(kind, spot, "Eye Contact: " .. d[2], d[3], d[4], { size = "s." .. kind .. ".w", on = function() return A.db.s[kind].on end }) else spot:SetPoint("TOP", spots["boss" .. (i - 6)], "BOTTOM", 0, -30) end
+    if d[2] then local kind = key == "boss1" and "boss" or key; A:Piece(kind, spot, "Eye Contact: " .. d[2], d[3], d[4], { size = "s." .. kind .. ".w", on = function() return A.db.s[kind].on end, bounds = function() local e = A.arranging and examples[key]; if e and e:IsShown() then return shown(e.b, kind, true) end end }) else spot:SetPoint("TOP", spots["boss" .. (i - 6)], "BOTTOM", 0, -30) end
   end
 end
-local examples = {}
+-- what shows of a frame, from its middle: x, y, w, h. words: the names and numbers too (not on the real one, there they can be hidden)
+function shown(b, kind, words)
+  local cx, cy = b:GetCenter(); if not cx then return end
+  local s0, l, r, lo, hi = b:GetEffectiveScale(), nil, nil, nil, nil
+  cx, cy = cx * s0, cy * s0
+  for _, id in ipairs({ "pic", "hp", "pp", "cast", "ci", "name", "pct", "num", "word", "lvl" }) do
+    local p = b.parts[id]; local q = p and p.r; local text = p and p.o.text
+    if q and (words or id == "pic" or id == "hp" or id == "pp") and q:IsShown() and (id ~= "ci" or b.cast:IsShown()) and not A.E.Get(kind, id, "hide") and not (id == "ci" and A.E.Get(kind, "cast", "hide")) then
+      local x, y, w, h = q:GetRect(); x, y, w, h = P(x), P(y), P(w), P(h)
+      if x and y and w and h and w > 0 then
+        if text then local tw = math.min(w, P(q:GetStringWidth(), w)); local j = q:GetJustifyH(); if j == "RIGHT" then x = x + w - tw elseif j ~= "LEFT" then x = x + (w - tw) / 2 end w = tw end
+        local s = q:GetEffectiveScale(); x, y, w, h = x * s, y * s, w * s, h * s
+        if w > 0 then l, r, lo, hi = math.min(l or x, x), math.max(r or x + w, x + w), math.min(lo or y, y), math.max(hi or y + h, y + h) end
+      end
+    end
+  end
+  if not l then return end
+  return ((l + r) / 2 - cx) / s0, ((lo + hi) / 2 - cy) / s0, (r - l) / s0, (hi - lo) / s0
+end
+A.Shown = shown
+-- a picture you hid leaves no empty place that takes your clicks or keeps the frame away from the edge of the screen
+local function trim(f, spot, c, kind)
+  local l, r, cl, cr, cb = 0, 0, 0, 0, 0
+  if A.E.Get(kind, "pic", "hide") and f.b.pic:IsShown() then
+    local x, y, w, h = shown(f.b, kind)
+    local most = c.h + 3          -- (never more than the picture took)
+    if x then l, r = A.Clamp(c.w / 2 + x - w / 2, 0, most), A.Clamp(c.w / 2 - x - w / 2, 0, most); cl, cr, cb = l, r, A.Clamp(c.h / 2 + y - h / 2, 0, c.h / 2) end
+    if c.cast and A.db.style ~= "face" and not A.E.Get(kind, "cast", "hide") then cl, cr, cb = 0, 0, 0 end          -- (the cast bar is under the whole width there)
+  end
+  f:SetHitRectInsets(l, r, 0, 0); spot:SetClampRectInsets(cl, -cr, 0, cb)
+end
 -- one cast bar of your own on the screen: ours, or the one of Running on Empty, never the game's as well
 function A.OwnBar() local d = A.db; A.Veil({ "PlayerCastingBarFrame", "CastingBarFrame" }, A:Live() and (d.s.player.on and d.s.player.cast and A.OwnCast() or A.Used("cast"))) end
 local function apply()
@@ -47,7 +78,7 @@ local function apply()
     local f, c = frames[key], cfgOf(key)
     spots[key]:SetSize(c.w, c.h)
     F.Shape(f.b, c, d.style, mirrored(key))
-    f.b.unit = key
+    f.b.unit = key; trim(f, spots[key], c, key:find("^boss") and "boss" or key)
     local show = live and c.on
     if show and not A.arranging then RegisterUnitWatch(f); if UnitExists(key) then f:Show(); F.All(f.b) end else UnregisterUnitWatch(f); f:Hide() end
     local e = examples[key]
@@ -153,5 +184,8 @@ local function part(k, id)
     low = { (k == "target" or k == "boss") and { "slider", "last", "On the enemy below", 0, 50, 5, pc } or { "slider", "low", "On me and mine below", 0, 80, 5, pc }, { "toggle", "beat", "The edge beats slowly" } }, hit = { { "toggle", "threat", "Gold edge while something attacks me" } },
   })[id]
 end
-local editor = { part = part, kinds = kinds, make = function(h, k) return bar(k) and Y.make(h, k) or F.New(h, k) end, size = function(k) if bar(k) then return Y.size(k) end return A.db.s[k].w, A.db.s[k].h end, rows = function(k) return bar(k) and Y.rows(k) or whole(k) end, draw = function(b, k) if bar(k) then return Y.draw(b, k) end F.Shape(b, A.db.s[k], A.db.style, mirrored(k)); F.Example(b) end }
-A:Setup({ editor = editor, name = "Eye Contact", slug = "eyecontact", rev = 4, version = "0.4.0", rivals = { "EllesmereUIUnitFrames", "ForeverUnitFrames", "FabUnitFrames", "ShadowedUnitFrames", "MidnightSimpleUnitFrames", "ElvUI" }, rival = function() return A.CC("unitFrames.on") and "Command Center" end, slash = { "eye", "eyecontact", "empty" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 200, check = check, start = function() Y.Start(); A:Safe("build", build) end })
+local editor = { grip = function(k, id)
+    if bar(k) then return (id == "*" or id == "bar") and { w = "res.parts." .. k .. ".w", h = "res.parts." .. k .. ".h" } or nil end
+    if id == "*" or id == "hp" then return { w = "s." .. k .. ".w", h = "s." .. k .. ".h", both = true } elseif id == "pp" then return { h = { function() return A.db.s[k].pw end, function(v) A:Set("s." .. k .. ".pw", v) end, 3, 30 } } end
+  end, part = part, kinds = kinds, make = function(h, k) return bar(k) and Y.make(h, k) or F.New(h, k) end, size = function(k) if bar(k) then return Y.size(k) end return A.db.s[k].w, A.db.s[k].h end, rows = function(k) return bar(k) and Y.rows(k) or whole(k) end, draw = function(b, k) if bar(k) then return Y.draw(b, k) end F.Shape(b, A.db.s[k], A.db.style, mirrored(k)); F.Example(b) end }
+A:Setup({ editor = editor, name = "Eye Contact", slug = "eyecontact", rev = 5, version = "0.4.1", rivals = { "EllesmereUIUnitFrames", "ForeverUnitFrames", "FabUnitFrames", "ShadowedUnitFrames", "MidnightSimpleUnitFrames", "ElvUI" }, rival = function() return A.CC("unitFrames.on") and "Command Center" end, slash = { "eye", "eyecontact", "empty" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 200, check = check, start = function() Y.Start(); A:Safe("build", build) end })

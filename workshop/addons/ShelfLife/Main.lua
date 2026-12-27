@@ -263,10 +263,10 @@ local function import()          -- (one time: the dock's icons and place from C
   g2.tookOver = true
   local q = cc.qbDock; if type(q) == "table" then if type(q.size) == "number" then A.db.size = A.Clamp(q.size, 24, 80) end if type(q.edge) == "string" and (q.edge == "LEFT" or q.edge == "RIGHT" or q.edge == "TOP" or q.edge == "BOTTOM") then A.db.edge = q.edge end end
 end
-local editor = { parts = { n = { "few" }, badge = { "marks" } }, kinds = { { "icon", "An icon" } }, make = function(h) local c = newCell(h); c:SetPoint("CENTER"); return c end, size = function() return 48, 48 end,
-  draw = function(c) c:SetSize(48, 48); c.shade:Hide(); c.back:Hide(); c.line:Hide(); c.dot:Hide(); c.pic:SetTexture(136048); c.pic:Show(); c.n:SetText("12"); c.badge:Show(); c.badge.t:SetText("3"); c.badge:SetScale(1); A:Fit(c, "icon") end,
+local editor = { grip = function(_, id) return id == "*" and { w = "size", h = "size" } or nil end, parts = { n = { "few" }, badge = { "marks" } }, kinds = { { "icon", "An icon" } }, make = function(h) local c = newCell(h); c:SetPoint("CENTER"); return c end, size = function() return A.db.size, A.db.size end,
+  draw = function(c) c:SetSize(A.db.size, A.db.size); c.shade:Hide(); c.back:Hide(); c.line:Hide(); c.dot:Hide(); c.pic:SetTexture(136048); c.pic:Show(); c.n:SetText("12"); c.badge:Show(); c.badge.t:SetText("3"); c.badge:SetScale(1); A:Fit(c, "icon") end,
   rows = function() return { { "slider", "size", "Size", 24, 80, 1 }, { "slider", "gap", "Space between", 0, 30, 1 }, { "slider", "big", "How big under the mouse", 100, 220, 5 } } end }
-A:Setup({ editor = editor, name = "Shelf Life", slug = "shelflife", rev = 3, version = "0.3.0", rival = function() return A.CC("dockMode") and "Command Center's dock" or nil end, slash = { "shelf", "shelflife" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, open = { list = true }, check = check,
+A:Setup({ editor = editor, name = "Shelf Life", slug = "shelflife", rev = 4, version = "0.3.1", rival = function() return A.CC("dockMode") and "Command Center's dock" or nil end, slash = { "shelf", "shelflife" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, open = { list = true }, check = check,
   start = function()
     A.Try(import)
     A:Safe("build", function()

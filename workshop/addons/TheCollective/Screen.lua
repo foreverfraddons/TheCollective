@@ -209,6 +209,7 @@ function S.ResetPlaces()
   C_Timer.After(0.05, function() A:FitBoxes(); if side then side:Read() end end)
   return true
 end
+local function off(q) return select(5, A.Seen(q)) or 0 end          -- (how far the middle of what shows is from the middle of the frame)
 local function buildEdit()
   bar = U.Panel(UIParent, "bg", "gold"); _G.TheCollectiveLayoutEditor = bar; bar:SetFrameStrata("TOOLTIP"); bar:SetSize(400, 262); bar:SetPoint("TOP", 0, -90); bar:EnableMouse(true); bar:SetMovable(true); bar:SetClampedToScreen(true)
   bar:RegisterForDrag("LeftButton"); bar:SetScript("OnDragStart", bar.StartMoving); bar:SetScript("OnDragStop", bar.StopMovingOrSizing)
@@ -238,7 +239,7 @@ local function buildEdit()
   local function num(label, x2, i) local t = U.Text(pb, 12, "soft"); t:SetPoint("TOPLEFT", x2, -9); t:SetText(label); local b = U.Edit(pb, 80, "0", function(v) v = tonumber(v); local q = p(); if v and q then local at = { q.nowx or 0, q.nowy or 0 }; at[i] = v; q.addon:MoveTo(q.key, at[1], at[2]); A:FitBoxes() end end); b:SetPoint("TOPLEFT", x2 + 18, -3); return b end
   side.x, side.y = num("x", 0, 1), num("y", 131, 2)
   local function b(text, x2, y, fn) local q = U.Button(pb, text, 125, function() if p() then fn(p()); A:FitBoxes(); side:Read() end end); q:SetPoint("TOPLEFT", x2, y); return q end
-  b("To the middle", 0, -36, function(q) q.addon:MoveTo(q.key, 0, q.nowy or 0) end); b("Mirror", 131, -36, function(q) q.addon:MoveTo(q.key, -(q.nowx or 0), q.nowy or 0) end)
+  b("To the middle", 0, -36, function(q) local dx = off(q); q.addon:MoveTo(q.key, -dx, q.nowy or 0) end); b("Mirror", 131, -36, function(q) local dx = off(q); q.addon:MoveTo(q.key, -(q.nowx or 0) - 2 * dx, q.nowy or 0) end)
   side.tie = b("Tie to...", 0, -67, function(q) if q.addon.db.ties[q.key] then q.addon:Tie(q.key) else hub.tying = q; side.h:SetText("Now click the piece it should follow.") end end)
   b("Put back", 131, -67, function(q) q.addon:ResetPlace(q.key) end)
   side.h = U.Text(pb, 11, "soft"); side.h:SetPoint("TOPLEFT", 0, -98); side.h:SetWidth(256); side.h:SetWordWrap(true)
@@ -298,7 +299,7 @@ function S.Edit(on)
   hub.picked = nil
   S.Each(function(a) watch(a); if on and a:Live() then a:Arrange(true, true) elseif a.arranging then a:Arrange(false, true) end end)
   watch(A); if on or A.arranging then A:Arrange(on, true) end
-  hub.endArrange = on and function() S.Edit(false) end or nil; hub.startArrange = function() S.Edit(true) end
+  hub.endArrange = on and function() S.Edit(false) end or nil
   hub.onPick = on and function() side:Read() end or nil; hub.onSized = on and function() side:Read() end or nil
   side.of, side.moved = nil, nil
   drawGrid(); side:Read()
@@ -308,6 +309,7 @@ function S.Edit(on)
   A:Fire("SCREEN")
   return true
 end
+A:Always("PLAYER_LOGIN", function() hub.startArrange = function() return S.Edit(true) end end)
 A:Always("PLAYER_REGEN_DISABLED", function() if S.editing then S.Edit(false); if intro then intro:SetScript("OnUpdate", nil); intro:Hide() end A:Print("a fight started: the Layout Editor closed, everything stays where you put it.") end end)
 -- ---------------------------------------------------------------- a picture of a layout: your screen, small, with names on it
 -- Drawn from the layout itself, not from what happens to be on the screen, so it is the same for everybody.

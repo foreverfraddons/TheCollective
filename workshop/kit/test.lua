@@ -65,4 +65,14 @@ if A.cfg.editor then          -- every part and the whole thing: the side fills,
   A.window:Show(); local P = A.E.P
   for _, k in ipairs(A.cfg.editor.kinds) do P.kind = k[1]; P.part = A.E.ALL; P:Read(); W.Wait(0.05); assert(#A.E.RowsFor(k[1], A.E.ALL) > 0, k[1] .. ": nothing for the whole"); for _, q in ipairs(P.obj().parts) do P.part = q.id; P:Draw(); assert(P.S.t:GetText() == q.label, q.label); for _, path in ipairs((A.E.PartsOf(k[1]))[q.id] or {}) do local there; for _, o in ipairs(A.E.RowsFor(k[1], q.id)) do if o[2] == path then there = true end end assert(there, k[1] .. "/" .. q.id .. ": no setting " .. path) end end end
 end
+if A.cfg.editor and A.cfg.editor.grip then          -- the frame itself can be chosen and pulled bigger in the picture; one step back
+  local P = A.E.P
+  for _, k in ipairs(A.cfg.editor.kinds) do local g = A.cfg.editor.grip(k[1], A.E.ALL); if g then
+    P.kind, P.part = k[1], A.E.ALL; P.fitNow = true; P:Read(); W.Wait(0.1); assert(P.ring:IsShown(), k[1] .. ": the frame has a box")
+    local at = g.w and 1 or 4; local b = P.pulls[at]; assert(b and b:IsShown(), k[1] .. ": a handle"); local way = g.w or g.h
+    local function get() if type(way) == "table" then return way[1]() end return A:Get(way) end
+    local v0 = get(); W.cursor = { 500, 500 }; b:GetScript("OnMouseDown")(b); W.cursor = at == 1 and { 512, 500 } or { 500, 488 }; W.Wait(0.1); b:GetScript("OnMouseUp")(b); W.Wait(0.1); assert(get() > v0, k[1] .. ": bigger " .. v0 .. " " .. get())
+    P.undoB:Click(); W.Wait(0.1); assert(get() == v0, k[1] .. ": back " .. v0 .. " " .. get())
+  end end
+end
 for _, r in ipairs({ 0, 3, 12 }) do A:Set("round", r); W.Wait(0.2) end
