@@ -4,7 +4,7 @@ local U, L = A.UI, A.L
 local P = A.Plain
 local box, copyWin, job, unread, hooked, hush, away = nil, nil, nil, {}, false, nil, nil
 local function tab(name, ...) local t = { name = name, k = {} }; for _, k in ipairs({ ... }) do t.k[k] = true end return t end
-local defaults = { style = "panel", follow = true, w = 460, h = 240, back = 0.85, font = 13, gap = 2, tabsUp = true, side = "right", stamp = "24", short = "short", links = true, fold = true, fade = true, delay = 25, faint = 0.25, alert = true, words = "", alertSound = true, keep = 200, keepWhispers = false, mark = true, tab = 1,
+local defaults = { style = "panel", follow = true, w = 460, h = 240, back = 0.85, font = 13, gap = 2, tabsUp = true, side = "right", stamp = "24", short = "short", links = true, fold = true, fade = true, delay = 25, faint = 0.25, alert = true, words = "", alertSound = true, keep = 200, keepWhispers = false, mark = true, log = false, tab = 1,
   tabs = { tab("All", "say", "party", "guild", "whisper", "channel", "loot", "system"), tab("Group", "party", "say"), tab("Guild", "guild"), tab("Whispers", "whisper"), tab("Loot", "loot") } }
 local function look(id, name, about, v) return { id = id, name = name, about = about, values = v } end
 local looks = { look("panel", "Panel", "Tabs on top, lines in the middle, a slim bar with buttons at the side.", { style = "panel", back = 0.85, side = "right", tabsUp = true, gap = 2 }), look("air", "Open air", "No panel. Each line stands on its own, older ones fade.", { style = "air", back = 0, side = "off", tabsUp = true, gap = 4 }), look("list", "Channel list", "Channels at the left with what you haven't read.", { style = "list", back = 0.9, side = "off", tabsUp = true, gap = 5 }) }
@@ -139,30 +139,57 @@ local function dress()
   for i, s in ipairs(box.side) do s:SetShown(d.side ~= "off"); s:ClearAllPoints(); s:SetPoint(d.side == "left" and "TOPLEFT" or "TOPRIGHT", d.side == "left" and 4 or -4, -topH - (i - 1) * 24) end
   tabsDraw()
 end
--- the game's chat keeps working underneath; we only make its words see-through while ours are up
-local names = {}
-local function quiet(on)
-  for i = 1, 20 do
-    if i ~= 2 then for _, n in ipairs({ "ChatFrame" .. i, "ChatFrame" .. i .. "Tab", "ChatFrame" .. i .. "ButtonFrame" }) do local f = rawget(_G, n)
-      if type(f) == "table" and f.SetAlpha then
-        if on and not names[n] then names[n] = true; hooksecurefunc(f, "SetAlpha", function(_, a) if hush and not f.bbBusy and a ~= 0 then f.bbBusy = true; f:SetAlpha(0); f.bbBusy = nil end end) end
-        if names[n] then f:SetAlpha(on and 0 or 1) end
-      end end end
-  end
+-- the game's chat keeps working underneath; we only make it see-through (and its tabs deaf) while ours is up
+local veiled, watched, busy, boxes = {}, {}, {}, {}
+local function fade(n, on)
+  local f = rawget(_G, n)
+  if type(f) ~= "table" or not f.SetAlpha then return end
+  if on and not watched[n] then watched[n] = true; hooksecurefunc(f, "SetAlpha", function(_, a) if veiled[n] and not busy[n] and a ~= 0 then busy[n] = true; f:SetAlpha(0); busy[n] = nil end end) end
+  if on then veiled[n] = true; f:SetAlpha(0) elseif veiled[n] then veiled[n] = nil; f:SetAlpha(1) end
 end
+local function deaf(n, on) local f = rawget(_G, n); if type(f) == "table" and f.EnableMouse then f:EnableMouse(not on) end end
+-- the typing box hangs on the chat window: it has to stay readable while that one is see-through. While you don't type, its empty frame goes too.
+local function typing(n, on)
+  local f = rawget(_G, n)
+  if type(f) ~= "table" or not f.SetIgnoreParentAlpha then return end
+  if on and not watched[n] then watched[n] = true; hooksecurefunc(f, "SetAlpha", function(_, a) if boxes[n] and not busy[n] and not A.Secret(a) and a > 0 and a < 1 then busy[n] = true; f:SetAlpha(0); busy[n] = nil end end) end
+  if on then if not boxes[n] then boxes[n] = { was = f:IsIgnoringParentAlpha() } end f:SetIgnoreParentAlpha(true); if not f:HasFocus() and f:GetAlpha() < 1 then f:SetAlpha(0) end
+  elseif boxes[n] then local was = boxes[n].was; boxes[n] = nil; f:SetIgnoreParentAlpha(was); if f:GetAlpha() < 1 then f:SetAlpha(f:HasFocus() and 1 or 0.35) end end
+end
+-- links in the see-through window under ours must not catch a click meant for our lines
+local function links(f, on) if type(f) == "table" and f.SetHyperlinksEnabled then f:SetHyperlinksEnabled(not on and not f.isUninteractable) end end
+-- the combat log: only hidden while it is one of the tabs. Pulled out to a window of its own, it stays.
+local function keepLog() local f = rawget(_G, "ChatFrame2"); return A.db.log or type(f) == "table" and not f.isDocked end
+local function quiet(want)
+  for i = 1, 20 do
+    local on = want and not (i == 2 and keepLog())
+    local n = "ChatFrame" .. i
+    fade(n, on); fade(n .. "Tab", on); fade(n .. "ButtonFrame", on); typing(n .. "EditBox", on)
+    if on or watched[n .. "Tab"] then deaf(n .. "Tab", on); local f = rawget(_G, n); links(f, on); local b = rawget(_G, n .. "ButtonFrame"); local m = type(b) == "table" and b.minimizeButton; if type(m) == "table" and m.EnableMouse then m:EnableMouse(not on) end end
+  end
+  if want or watched.ChatFrame1Tab then deaf("ChatFrameMenuButton", want); deaf("ChatFrameChannelButton", want) end
+  fade("GeneralDockManagerOverflowButton", want); if want or watched.GeneralDockManagerOverflowButton then deaf("GeneralDockManagerOverflowButton", want) end
+end
+-- the combat log looked at as a tab ("Keep the game's Combat Log tab"): then the game's own chat is there, with all its tabs, until you leave it
+local function logOpen() local f = rawget(_G, "ChatFrame2"); return A.db.log and type(f) == "table" and f.isDocked and f:IsShown() and true or false end
+local waiting
+local function sync() if not (A:Live() and box and hush) then return end local l = logOpen(); hush = not l and true or "log"; quiet(not l); box:SetShown(not l) end
+local function soon() if waiting then return end waiting = true; C_Timer.After(0, function() waiting = nil; sync() end) end
+A:On("PLAYER_ENTERING_WORLD", function() soon() end)
 local function hook()
   if hooked then return end
   hooked = true
   local heard = {}
   local function listen(i) local f = rawget(_G, "ChatFrame" .. i); if i ~= 2 and not heard[i] and type(f) == "table" and type(f.AddMessage) == "function" then heard[i] = true; hooksecurefunc(f, "AddMessage", function(_, text, r, g, b, id) if A:Live() then A.Try(L.Take, text, r, g, b, id, i) end end) end end
   for i = 1, 20 do listen(i) end
+  local c = rawget(_G, "ChatFrame2"); if type(c) == "table" and c.HookScript then c:HookScript("OnShow", soon); c:HookScript("OnHide", soon) end
+  for _, n in ipairs({ "FCFDock_AddChatFrame", "FCFDock_RemoveChatFrame" }) do if rawget(_G, n) then hooksecurefunc(n, soon) end end
   -- whispers can get a window of their own, made on the spot: that one too
-  if rawget(_G, "FCF_OpenTemporaryWindow") then hooksecurefunc("FCF_OpenTemporaryWindow", function() for i = 11, 20 do listen(i) end if A:Live() and hush then quiet(true) end end) end
+  if rawget(_G, "FCF_OpenTemporaryWindow") then hooksecurefunc("FCF_OpenTemporaryWindow", function() for i = 11, 20 do listen(i) end if hush then sync() end end) end
 end
 function A.OnRefresh()
   if not box then build(); L.Load(); refill() end
-  hook(); hush = true
-  quiet(true); box:Show(); dress(); refill(); A.Wake()
+  hook(); hush = true; sync(); dress(); refill(); A.Wake()
 end
 function A.OnOff() job = A:Stop(job); if box then box:Hide() end if hush then hush = nil; quiet(false) end if copyWin then copyWin:Hide() end end
 function A.OnArrange() end
@@ -189,7 +216,7 @@ local function tabsPage(row)
 end
 local pct = function(v) return ("%d%%"):format(v * 100 + 0.5) end
 local pages = {
-  { name = "The box", { "text", function() return "The game's own chat keeps running underneath, and you type where you always type." end }, { "toggle", "follow", "Sit where the game's chat is", hint = "Move and size it in the game's own edit mode. The typing box stays where it belongs." }, { "slider", "w", "Width", 260, 1000, 10, show = function() return not A.db.follow end }, { "slider", "h", "Height", 100, 800, 10, show = function() return not A.db.follow end }, { "slider", "back", "Background", 0, 1, 0.05, pct }, { "slider", "font", "Letters", 9, 24, 1 }, { "slider", "gap", "Space between lines", 0, 12, 1 }, { "choice", "side", "Bar with buttons", { { "right", "Right" }, { "left", "Left" }, { "off", "None" } } }, { "toggle", "tabsUp", "Tabs above the lines", show = function() return A.db.style ~= "list" end } },
+  { name = "The box", { "text", function() return "The game's own chat keeps running underneath, and you type where you always type." end }, { "toggle", "follow", "Sit where the game's chat is", hint = "Move and size it in the game's own edit mode. The typing box stays where it belongs." }, { "slider", "w", "Width", 260, 1000, 10, show = function() return not A.db.follow end }, { "slider", "h", "Height", 100, 800, 10, show = function() return not A.db.follow end }, { "slider", "back", "Background", 0, 1, 0.05, pct }, { "slider", "font", "Letters", 9, 24, 1 }, { "slider", "gap", "Space between lines", 0, 12, 1 }, { "choice", "side", "Bar with buttons", { { "right", "Right" }, { "left", "Left" }, { "off", "None" } } }, { "toggle", "tabsUp", "Tabs above the lines", show = function() return A.db.style ~= "list" end }, { "toggle", "log", "Keep the game's Combat Log tab", hint = "Drag that tab out and the combat log gets a window of its own. Then you can switch this off again: the window stays." } },
   { name = "Tabs", { "text", "What each tab shows. New lines are counted on a tab until you look." }, { "custom", 200, tabsPage }, { "button", function() if #A.db.tabs < 8 then table.insert(A.db.tabs, tab("New", "say")); A:Changed("tabs") end end, "Another tab", "Add" } },
   { name = "Lines", { "choice", "stamp", "Time", { { "24", "18:05" }, { "12", "06:05" }, { "off", "None" } } }, { "choice", "short", "Channel names", { { "full", "As the game writes them" }, { "short", "Short" }, { "one", "Only the number or letter" } } }, { "toggle", "links", "Web links you can click", hint = "A click opens a small box to copy from." }, { "toggle", "fold", "Fold loot and money into one line" },
     { "toggle", "mark", "Mark where I left off", hint = "When you go away, a line is drawn. Back again, one click takes you there." }, { "toggle", "alert", "Light up lines with my name" }, { "custom", 44, function(row) local t = U.Text(row, 13); t:SetPoint("LEFT", 14, 0); t:SetText("Also with these words"); local e = U.Edit(row, 330, "words, with commas, then Enter", function(v) A:Set("words", v) end); e:SetPoint("RIGHT", -14, 0); function e:Read() if not e.box:HasFocus() then e.box:SetText(A.db.words) end end return e end, show = function() return A.db.alert end }, { "toggle", "alertSound", "With a sound", show = function() return A.db.alert end } },
@@ -208,5 +235,5 @@ local function preview(parent)
       f.l[i]:SetFont(STANDARD_TEXT_FONT, math.min(d.font, 15), d.style == "air" and "OUTLINE" or ""); f.l[i]:SetText(s); f.l[i]:ClearAllPoints(); f.l[i]:SetPoint("TOPLEFT", list and 118 or 12, (d.tabsUp and not list and -30 or -10) - (i - 1) * (math.min(d.font, 15) + 5 + math.min(d.gap, 5))); f.l[i]:SetPoint("RIGHT", -10, 0); f.l[i]:SetAlpha(d.style == "air" and 0.4 + i * 0.12 or 1) end
   end
 end
-A:Setup({ name = "Blah Blah", slug = "blahblah", rev = 1, version = "0.1.0", rivals = { "EllesmereUIChat", "Chattynator", "Prat-3.0", "Glass", "PavChat", "BazChat", "ElvUI" }, slash = { "blah", "blahblah" }, words = "copy, find", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 160, open = { tabs = true }, check = check, quiet = { PLAYER_LOGOUT = true },
+A:Setup({ name = "Blah Blah", slug = "blahblah", rev = 2, version = "0.1.1", rivals = { "EllesmereUIChat", "Chattynator", "Prat-3.0", "Glass", "PavChat", "BazChat", "ElvUI" }, slash = { "blah", "blahblah" }, words = "copy, find", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 160, open = { tabs = true }, check = check, quiet = { PLAYER_LOGOUT = true },
   command = function(w, rest) if not A:Live() then return end if w == "copy" then A.Copy_("") return true elseif w == "find" then A.Copy_(rest) return true end end })

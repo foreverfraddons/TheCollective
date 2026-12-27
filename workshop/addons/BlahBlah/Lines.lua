@@ -25,6 +25,9 @@ function L.Polish(t, d)
   return t
 end
 function L.Clean(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|K.-|k", "?"):gsub("||", "|")) end
+-- the game can put its own time in front of a line: we have ours
+function L.NoTime(t) return (t:gsub("^%[?%d%d?:%d%d[:%d]*%s?[AaPp]?[Mm]?%]?%s+", "", 1)) end
+local function gameTime() local v = C_CVar.GetCVar("showTimestamps"); return v ~= nil and v ~= "" and v ~= "none" end
 local last = {}
 -- one line from the game. Hidden text goes on unread; it can only be shown.
 function L.Take(text, r, g, b, id, from)
@@ -39,7 +42,7 @@ function L.Take(text, r, g, b, id, from)
   local k, t = kind(id)
   -- (a whisper window that is used again gets the old talk written into it once more: we have that already)
   if (from or 0) > 10 and not hidden and k == "whisper" then for i = #L.all, math.max(1, #L.all - 400), -1 do if L.all[i].raw == text then return end end end
-  local e = { t = time(), k = k, r = P(r, 1), g = P(g, 1), b = P(b, 1), hidden = hidden or nil, text = hidden and text or L.Polish(text, A.db), type = t, raw = not hidden and k == "whisper" and text or nil }
+  local e = { t = time(), k = k, r = P(r, 1), g = P(g, 1), b = P(b, 1), hidden = hidden or nil, text = hidden and text or L.Polish(gameTime() and L.NoTime(text) or text, A.db), type = t, raw = not hidden and k == "whisper" and text or nil }
   if not hidden and k ~= "loot" and t ~= "WHISPER_INFORM" and t ~= "BN_WHISPER_INFORM" then e.hit = L.Hit(text) end
   L.all[#L.all + 1] = e
   if #L.all > L.max + 200 then local n = {}; for i = 201, #L.all do n[#n + 1] = L.all[i] end L.all = n end
@@ -87,4 +90,4 @@ function L.Save()
   for i = math.max(1, #L.all - d.keep + 1), #L.all do local e = L.all[i]; if not e.hidden and (e.k ~= "whisper" or d.keepWhispers) then o[#o + 1] = { e.t, e.k, e.text, math.floor(e.r * 255), math.floor(e.g * 255), math.floor(e.b * 255) } end end
   local h = A.sv.global.hist or {}; h[A.char] = d.keep > 0 and o or nil; A.sv.global.hist = h
 end
-function L.Load() local h = A.sv.global.hist and A.sv.global.hist[A.char]; for _, e in ipairs(type(h) == "table" and h or {}) do if type(e) == "table" and type(e[3]) == "string" then L.all[#L.all + 1] = { t = tonumber(e[1]) or 0, k = e[2], text = e[3], r = (e[4] or 255) / 255, g = (e[5] or 255) / 255, b = (e[6] or 255) / 255, old = true } end end end
+function L.Load() local h = A.sv.global.hist and A.sv.global.hist[A.char]; for _, e in ipairs(type(h) == "table" and h or {}) do if type(e) == "table" and type(e[3]) == "string" then L.all[#L.all + 1] = { t = tonumber(e[1]) or 0, k = e[2], text = e[2] ~= "system" and L.NoTime(e[3]) or e[3], r = (e[4] or 255) / 255, g = (e[5] or 255) / 255, b = (e[6] or 255) / 255, old = true } end end end

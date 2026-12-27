@@ -187,3 +187,30 @@ local by = {}; for b in f.buttonPool.EnumerateActive() do by[b:GetText()] = y(b)
 assert(y(m) == -140 and by.AddOns == -176 and by["Edit Mode"] == -212 and by["Log Out"] == -268 and by.Shop == -84 and f:GetHeight() == 336, table.concat({ y(m), by.AddOns, by["Edit Mode"], by["Log Out"], by.Shop, f:GetHeight() }, " "))
 m:Click(); assert(not f:IsShown(), "menu closed"); assert((A.S.view()):IsShown(), "window"); A:Set("menu", false); f:Show(); f:Layout(); assert(not m:IsShown() and f:GetHeight() == 300, "off " .. f:GetHeight())
 for b in f.buttonPool.EnumerateActive() do if b.t == "AddOns" then b.t = "Other" end end A:Set("menu", true); f:Layout(); assert(m:IsShown(), "back"); assert(y(m) == -140, tostring(y(m)))
+--# the minimap: six looks, the drawer fills from Junk Drawer, opens and shuts in steps, nothing leaves the screen
+Minimap:SetSize(198, 198); W.J = W.junk(12)
+--START
+local M, J = A.Map, W.J; W.Wait(1.5); assert(not J.adds); W.Wait(7); local C = MinimapCluster
+assert(#J.db.global.box.keys == 12 and not J.MinimapButton:IsShown()); assert(C.DielFrame:GetAlpha() == 0 and C.MinimapContainer.PlayerCoords:GetAlpha() == 0 and C.Tracking:GetAlpha() == 0 and not C.Tracking.Button:IsMouseEnabled())
+local function on(f, l) local x, y, w, h = A.Spot(f); assert(x and math.abs(x) + w / 2 <= UIParent:GetWidth() / 2 + 1 and math.abs(y) + h / 2 <= UIParent:GetHeight() / 2 + 1, l) end
+for _, s in ipairs(M.STYLES) do for _, pos in ipairs({ { 860, 440 }, { -860, -400 }, { 0, 0 } }) do
+  A:MoveTo("map", pos[1], pos[2]); A:Set("map.style", s[1]); W.Wait(0.3); local v = select(5, M.view()); assert(not v.D:IsShown(), s[1] .. " shown before " .. v.p)
+  M.Open(true); W.Wait(0.05); v = select(5, M.view()); assert(v.p > 0 and v.p < 1, s[1] .. " moving " .. v.p .. " " .. pos[1]); assert(v.D:IsShown()); if s[1] == "bare" then M.Open(true, true) else W.Wait(1) end v = select(5, M.view()); assert(v.p == 1, s[1])
+  local n, seen = 0, {}; for i, b in ipairs(v.tiles) do if b:IsShown() and b.it then n = n + 1; on(b, s[1] .. " " .. pos[1] .. " " .. i); assert(b:GetAlpha() == 1); local x, y = A.Spot(b); local k = math.floor(x + 0.5) .. ":" .. math.floor(y + 0.5); assert(not seen[k], s[1]); seen[k] = true end end
+  assert(n == (s[1] == "five" and 7 or 12), s[1] .. n); if s[1] == "round" then assert(GetMinimapShape() == "ROUND"); for _, b in ipairs(v.tiles) do if b.it then local x, y = A.Spot(b); local mx, my = A.Spot(Minimap); assert(math.sqrt((x - mx) ^ 2 + (y - my) ^ 2) > 99 + 10) end end else assert(GetMinimapShape() == "SQUARE") end
+  if s[1] == "bare" then M.Open(false) else v.pull:Click("LeftButton") end W.Wait(0.05); assert(v.D:IsShown()); W.Wait(1); assert(not v.D:IsShown() and v.D:GetScript("OnUpdate") == nil, s[1])
+end end
+A:Set("map.style", "five"); W.Wait(0.2); local v = select(5, M.view()); v.quick[2]:Click("LeftButton"); assert(J.clicks[1] == "Questicus:LeftButton"); M.Open(true, true); v.tiles[3]:Click("RightButton"); assert(J.clicks[2] == "Welcome Mat:RightButton"); M.Open(false, true)
+-- taken out of Junk Drawer = gone here, and not put back; a group is opened up
+table.remove(J.db.global.box.keys, 12); J.groups = { g1 = { keys = { "plug:ldb:Psst!", "plug:ldb:Nudge" } } }; J.db.global.box.keys = { "group:g1", "plug:ldb:Tally" }; M.Collect(); assert(#v.items == 3 and v.items[2].label == "Nudge" and v.items[3].label == "Tally", #v.items)
+W.mail = true; W.Event("UPDATE_PENDING_MAIL"); assert(v.mail:IsShown()); W.mail = false; W.Event("UPDATE_PENDING_MAIL"); assert(not v.mail:IsShown()); v.find:Click(); assert(A.UI.MenuOpen()); A.UI.CloseMenu()
+A:Set("map.on", false); W.Wait(0.2); assert(C.DielFrame:GetAlpha() == 1 and C.Tracking.Button:IsMouseEnabled() and J.MinimapButton:IsShown())
+--# the minimap: in the corner it goes to the corner and back, forty buttons still fit, no Junk Drawer, no movement when switched off
+Minimap:SetSize(198, 198); W.J = W.junk(40)
+--START
+local M = A.Map; W.Wait(8); local x0, y0 = A.Spot(Minimap); A:Set("map.style", "corner"); W.Wait(0.2); local x, y, w, h = A.Spot(Minimap); assert(math.abs(x + w / 2 - UIParent:GetWidth() / 2) < 1 and math.abs(y + h / 2 - UIParent:GetHeight() / 2) < 1, x .. " " .. y); A:PlaceAll(); W.Wait(0.1); local x3 = A.Spot(Minimap); assert(math.abs(x3 - x) < 0.5, x3); A:Set("map.style", "round"); W.Wait(0.2); local x1, y1 = A.Spot(Minimap); assert(math.abs(x1 - x0) < 1 and math.abs(y1 - y0) < 1)
+A:Set("map.anim", false); W.Wait(0.1); M.Open(true); local v = select(5, M.view()); assert(v.p == 1); local n = 0; for _, b in ipairs(v.tiles) do if b:IsShown() and b.it then n = n + 1; local X, Y, W2 = A.Spot(b); assert(math.abs(X) + W2 / 2 <= UIParent:GetWidth() / 2 + 1) end end assert(n == 40, n); M.Open(false)
+CCButtonBox = nil; for _, s in ipairs(M.STYLES) do A:Set("map.style", s[1]); W.Wait(0.2); M.Open(true); v = select(5, M.view()); assert(#v.items == 0); M.Open(false) end
+A:Set("map.style", "nonsense"); W.Wait(0.1); assert(A.db.map.style == "five")
+A:Set("map.anim", true); A:Set("map.style", "bare"); W.Wait(0.2); Minimap._over = true; W.Wait(1); assert(M.IsOpen()); v.pull:Click("LeftButton"); W.Wait(1); assert(not M.IsOpen()); Minimap._over = nil; W.Wait(0.3); Minimap._over = true; W.Wait(1); assert(M.IsOpen()); Minimap._over = nil; W.Wait(2); assert(not M.IsOpen() and not v.D:IsShown())
+A:Set("map.style", "framed"); W.Wait(0.2); M.Open(true, true); assert(v.D:GetHeight() >= 40); A.db.map.shape = "round"; A.db.map.style = "five"; A.OnRefresh(); assert(A.db.map.style == "round" and A.db.map.shape == nil)

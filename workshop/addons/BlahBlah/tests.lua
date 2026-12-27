@@ -26,3 +26,18 @@ W.chatTypes()
 --START
 local L = A.L; assert(L.Polish("see https://www.x.y/z", A.db) == "see |cff7fb8e0|Haddon:BlahBlah:https://www.x.y/z|h[https://www.x.y/z]|h|r", L.Polish("see https://www.x.y/z", A.db)); assert(not L.Hit("18:05 [Party] [Fatedfr]: hi") and L.Hit("18:05 [Party] [Borin]: hi Fatedfr"))
 W.gameChat("You receive loot: [Silk].", "LOOT"); W.gameChat("You receive loot: [Silk].", "LOOT"); assert(#L.all == 2, #L.all); W.gameChat("Borin whispers: secret", "WHISPER"); local box = A.view(); A.hub.stage = function() return true end; A.hub.onStage.blahblah(); local m = box.lines._msg; for _, t in ipairs(m) do assert(not t:find("secret")) end; A.hub.stage = nil
+--# nothing of the game's chat shows through: tabs, combat log, typing box, its own time
+W.chatTypes(); W.cvars.showTimestamps = "%I:%M %p "
+local function fake(n, a) local f = CreateFrame("Frame", n, UIParent); f:SetAlpha(a or 1); f:EnableMouse(true); return f end
+ChatFrame2 = fake("ChatFrame2"); ChatFrame2.isDocked = true; fake("ChatFrame1Tab"); fake("ChatFrame2Tab", 0.4)
+local e = fake("ChatFrame1EditBox", 0.35); e._own = false; function e:SetIgnoreParentAlpha(v) self._own = v end function e:IsIgnoringParentAlpha() return self._own end function e:HasFocus() return self._f end
+--START
+W.gameChat("12:48 AM [Borin] says: ty", "SAY"); W.Wait(0.2)
+local box = A.view(); local m = box.lines._msg; assert(#m == 1 and m[1]:find("|r  %[Borin%] says: ty$"), m[1])
+local T1, T2, E = ChatFrame1Tab, ChatFrame2Tab, ChatFrame1EditBox
+assert(T1:GetAlpha() == 0 and T2:GetAlpha() == 0 and ChatFrame2:GetAlpha() == 0); T2:SetAlpha(0.6); assert(T2:GetAlpha() == 0); assert(not T1:IsMouseEnabled() and not T2:IsMouseEnabled())
+assert(E:GetAlpha() == 0 and E._own == true); E._f = true; E:SetAlpha(1); assert(E:GetAlpha() == 1); A.OnRefresh(); assert(E:GetAlpha() == 1); E._f = nil; E:SetAlpha(0.35); assert(E:GetAlpha() == 0)
+ChatFrame2:Hide(); A:Set("log", true); W.Wait(0.1); assert(T2:GetAlpha() == 1 and T2:IsMouseEnabled() and ChatFrame2:GetAlpha() == 1 and T1:GetAlpha() == 0 and box:IsShown()); ChatFrame2:Show(); W.Wait(0.1); assert(not box:IsShown() and T1:GetAlpha() == 1 and T1:IsMouseEnabled()); ChatFrame2:Hide(); W.Wait(0.1); assert(box:IsShown() and T1:GetAlpha() == 0 and not T1:IsMouseEnabled())
+A:Set("log", false); W.Wait(0.1); assert(T2:GetAlpha() == 0); ChatFrame2.isDocked = nil; A.OnRefresh(); W.Wait(0.1); assert(T2:GetAlpha() == 1 and T2:IsMouseEnabled())
+A:Set("on", false); W.Wait(0.1); assert(T1:GetAlpha() == 1 and T1:IsMouseEnabled() and E:GetAlpha() == 0.35 and E._own == false)
+assert(A.L.NoTime("00:47 hi") == "hi" and A.L.NoTime("[18:05:11] hi") == "hi" and A.L.NoTime("[Borin]: 12:30 ok") == "[Borin]: 12:30 ok")

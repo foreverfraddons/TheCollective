@@ -539,7 +539,7 @@ function UnitFactionGroup() return "Horde", "Horde" end
 C_Reputation = { GetNumFactions = function() return 0 end, GetFactionDataByIndex = function() end, GetWatchedFactionData = function() return W.watched end, GetFactionDataByID = function() end }
 W.maybe = { CommandCenter = 1, NS = 1, A = 1, LibStub = 1, ChatTypeInfo = 1, GOLD_AMOUNT = 1, SILVER_AMOUNT = 1, COPPER_AMOUNT = 1, BlahBlahCopy = 1, SetItemRef = 1, WOW_PROJECT_ID = 1, LOCALIZED_CLASS_NAMES_MALE = 1, LOCALIZED_CLASS_NAMES_FEMALE = 1, GetGuildRosterLastOnline = 1, UNKNOWNOBJECT = 1, PsstMessenger = 1, C_GuildInfo = 1, ChatFrame_SendTell = 1, ChatFrame_SendBNetTell = 1, BuddySystemList = 1, C_PartyInfo = 1, CommandCenterDB = 1, CharacterMicroButton = 1, SpellbookMicroButton = 1, PlayerSpellsMicroButton = 1, TalentMicroButton = 1, QuestLogMicroButton = 1, GuildMicroButton = 1, ToggleQuestLog = 1,  C_SummonInfo = 1, ChatFrameUtil = 1, ChatFrame_AddMessageEventFilter = 1, EnumerateFrames = 1, UnitIsInMyGuild = 1, C_PlayerInfo = 1, StageName = 1, SetRaidTargetIconTexture = 1, CompactRaidFrameManager = 1, CompactRaidFrameContainer = 1, CompactPartyFrame = 1, PartyFrame = 1, AnchorUtil = 1, AuraContainerSortMethod = 1, ToggleAllBags = 1, ToggleCharacter = 1, ToggleFriendsFrame = 1, ToggleGuildFrame = 1, ToggleTimeManager = 1, ToggleWorldMap = 1, GetGuildRosterMOTD = 1, GetProfessions = 1, BNGetNumFriends = 1,  ZoneTextFrame = 1, SubZoneTextFrame = 1, IsGuildMember = 1, C_FriendList = 1, C_BattleNet = 1, StaticPopup_Hide = 1, CanGuildBankRepair = 1, QuestInfoRewardsFrame = 1, TheCollectiveHub = 1, AnimCreator = 1 }
 
-for i = 2, 10 do W.maybe["ChatFrame" .. i] = 1 end for i = 1, 10 do W.maybe["ChatFrame" .. i .. "Tab"] = 1; W.maybe["ChatFrame" .. i .. "ButtonFrame"] = 1 end
+for i = 2, 10 do W.maybe["ChatFrame" .. i] = 1 end for i = 1, 10 do W.maybe["ChatFrame" .. i .. "Tab"] = 1; W.maybe["ChatFrame" .. i .. "ButtonFrame"] = 1; W.maybe["ChatFrame" .. i .. "EditBox"] = 1 end W.maybe.GeneralDockManagerOverflowButton = 1
 
 for n in ('AuctionFrame AuctionHouseFrame CharacterBackSlot CharacterChestSlot CharacterFeetSlot CharacterFinger0Slot CharacterFinger1Slot CharacterFrame CharacterHandsSlot CharacterHeadSlot CharacterLegsSlot CharacterMainHandSlot CharacterNeckSlot CharacterRangedSlot CharacterSecondaryHandSlot CharacterShoulderSlot CharacterTrinket0Slot CharacterTrinket1Slot CharacterWaistSlot CharacterWristSlot ClassTalentFrame ClassTrainerFrame CommunitiesFrame CraftFrame DressUpFrame FlightMapFrame FriendsFrame GossipFrame GuildFrame InboxFrame InsetFrame InspectFrame ItemRefTooltip ItemTextFrame LootFrame MailFrame MerchantFrame OpenMailFrame PaperDollFrame PlayerSpellsFrame PlayerTalentFrame ProfessionsFrame QuestFrame QuestFrameDetailPanel QuestFrameGreetingPanel QuestFrameProgressPanel QuestFrameRewardPanel ReputationFrame SendMailFrame ShoppingTooltip1 ShoppingTooltip2 SkillFrame SpellBookFrame StaticPopup1 StaticPopup2 StaticPopup3 StaticPopup4 TaxiFrame TradeFrame TradeSkillFrame FreshPaintYou MerchantFrame_Update MERCHANT_ITEMS_PER_PAGE MerchantItem1 MerchantItem2 MerchantItem3 MerchantItem4 MerchantItem5 MerchantItem6 MerchantItem7 MerchantItem8 MerchantItem9 MerchantItem10'):gmatch('%S+') do W.maybe[n] = 1 end
 
@@ -567,4 +567,22 @@ C_ActionBar.EnableActionRangeCheck = function(slot, on)
   local n = (W.ranges[slot] or 0) + (on and 1 or -1); W.rangeCalls = W.rangeCalls + 1
   if n < 0 or n > 1 then W.rangeBad = slot; error("EnableActionRangeCheck: slot " .. slot .. " asked or given back twice") end
   W.ranges[slot] = n > 0 and n or nil
+end
+C_DateAndTime = { IsDayTime = function() return W.day == true end }
+C_Minimap = { GetNumTrackingTypes = function() return 3 end, GetTrackingFilter = function(i) return i < 3 and { filterID = i, spellID = i == 1 and 2383 or nil } or nil end, GetTrackingInfo = function(i) return { name = "Track " .. i, active = W.track == i } end, SetTracking = function(i, on) W.track = on and i or nil end }
+MinimapConstants = { OPTIONAL_FILTERS = {} }
+for _, n in ipairs({ "JunkDrawer", "CCButtonBox", "AddonCompartmentFrame", "GameTimeFrame", "MinimapCompassTextureUnderlay", "ToggleCalendar", "UpdateMinimapConfig" }) do W.maybe[n] = 1 end
+do local function kid(k, p) local f = CreateFrame("Frame", nil, p); p[k] = f; f:SetSize(20, 20); f:SetPoint("CENTER"); return f end
+  kid("ZoneTextButton", MinimapCluster); kid("DielFrame", MinimapCluster); kid("Button", kid("Tracking", MinimapCluster)); kid("MailFrame", kid("IndicatorFrame", MinimapCluster)); kid("PlayerCoords", kid("MinimapContainer", MinimapCluster)) end
+-- a stand-in for Junk Drawer, with the functions of the real one that we use
+function W.junk(n)
+  local J = { db = { global = { box = { keys = {} }, minimap = {} } }, clicks = {}, all = {} }; CCButtonBox = J
+  local function where(k) for i, v in ipairs(J.db.global.box.keys) do if v == k then return i end end end
+  local names = { "Psst!", "Questicus", "EverArrow", "EyeKneed", "AltOrders", "B.O.A.B.", "Radialz", "Welcome Mat", "MeFirst", "Tally", "Nudge", "Say Cheese" }
+  for i = 1, n do local l = names[i] or "Addon " .. i; J.all[i] = { key = "plug:ldb:" .. l, label = l, iconFn = function() return "Interface\\Icons\\x" .. i end, click = function(_, b) J.clicks[#J.clicks + 1] = l .. ":" .. tostring(b) end } end
+  function J:PluginItems() return J.all end function J:ButtonBoxHas(k) return where(k) ~= nil end
+  function J:ButtonBoxAddMany(l) J.adds = (J.adds or 0) + 1; for _, k in ipairs(l) do if not where(k) then table.insert(J.db.global.box.keys, k) end end end
+  function J:ButtonBoxGroups() return J.groups or {} end function J:ShowButtonBox() J.shown = true end
+  J.MinimapButton = CreateFrame("Button", nil, Minimap)
+  return J
 end

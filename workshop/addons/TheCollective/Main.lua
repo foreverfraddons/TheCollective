@@ -3,10 +3,10 @@ local _, A = ...
 local U, S, hub = A.UI, A.S, A.hub
 hub.collective = true          -- (the addons keep their minimap buttons away: they are all in one window now)
 local defaults = { colour = "copper", ownAccent = false, accent = "e0a87f", layout = "", window = "middle", windowSize = 1, stream = false, menu = true,
-  map = { on = true, anyway = false, shape = "square", accent = false, plain = true, words = "in", zone = true, coords = true, clock = true, h24 = true, wheel = true, back = 15 }, flight = { on = true, rest = true } }
+  map = { on = true, anyway = false, style = "five", accent = false, anim = true, shut = false, night = true, track = true, zone = true, coords = true, clock = true, h24 = true, wheel = true, back = 15 }, flight = { on = true, rest = true } }
 local pages = { { name = "Window and menu", unpack(S.WINDOW) }, { name = "Minimap", unpack(S.MAP) }, { name = "Flight timer", unpack(S.FLIGHT) } }
 local function globals() local g = A.sv.global; for _, k in ipairs({ "copies", "layouts", "moments", "base", "flights" }) do if type(g[k]) ~= "table" then g[k] = {} end end return g end
-A:Setup({ name = "The Collective", slug = "thecollective", rev = 3, version = "0.1.2", slash = { "tc", "collective" }, words = "layout (and its name), profile (and its name), back, setup", defaults = defaults, looks = {}, pages = pages,
+A:Setup({ name = "The Collective", slug = "thecollective", rev = 4, version = "0.1.3", slash = { "tc", "collective" }, words = "layout (and its name), profile (and its name), back, setup", defaults = defaults, looks = {}, pages = pages,
   command = function(w, rest)
     if w == "layout" then for _, l in ipairs(S.LAYOUTS) do if l.name:lower() == rest:lower() or l.id == rest:lower() then return S.UseLayout(l.id) end end for n in pairs(A.sv.global.layouts) do if n:lower() == rest:lower() then return S.UseLayout(n) end end S.Open("layouts") return true
     elseif w == "profile" then for _, n in ipairs(A:Profiles()) do if n:lower() == rest:lower() then return S.Choose(n) end end S.Open("profiles") return true
