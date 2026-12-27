@@ -43,74 +43,84 @@ local function ornate(t)
   return false
 end
 -- everything we did to one window: st.old[region] = its strength before; st.ours = our own drawings; st.seen[frame] = done; st.words = letters we made light
-function B.State(f) local s = B.known[f]; if not s then s = { old = {}, ours = {}, seen = {}, words = {}, again = {} }; B.known[f] = s end return s end
+function B.State(f) local s = B.known[f]; if not s then s = { old = {}, ours = {}, seen = {}, words = {}, again = {}, fonts = {}, has = {}, live = {} }; B.known[f] = s end return s end
 local function fade(st, r) if shut(r) or not r.SetAlpha or st.mine and st.mine[r] then return end if st.old[r] == nil then st.old[r] = A.Plain(r:GetAlpha(), 1) or 1 end r:SetAlpha(0) end
 local function own(st, r, how) st.ours[#st.ours + 1] = r; st.mine = st.mine or {}; st.mine[r] = true; if how then st.again[#st.again + 1] = how; how() end return r end
 -- a box of ours behind something: filled, with a thin line. how(fill, line) colours it, again whenever the settings change
-local function box(st, f, l, t, r, b, how)
+-- part: which part of a window it is (Style.lua); on(): is it the chosen one; base: which fill it starts from
+local function box(st, f, l, t, r, b, part, on, base)
   local a, e = f:CreateTexture(nil, "BACKGROUND", nil, -7), f:CreateTexture(nil, "BORDER", nil, 7)
+  local q = { a = a, e = e, new = function() return own(st, f:CreateTexture(nil, "BORDER", nil, 7)) end }
+  local function how() B.S.Wear(q, B.S.Face(st.id, part, on and on() or false, base)) end; q.how = how
   for _, q in ipairs({ a, e }) do q:SetPoint("TOPLEFT", l or 0, -(t or 0)); q:SetPoint("BOTTOMRIGHT", -(r or 0), b or 0) end
-  U.Shape(a, "r"); U.Shape(e, "e"); own(st, a); own(st, e, function() how(a, e) end)
-  return a, e
+  U.Shape(a, "r"); U.Shape(e, "e"); own(st, a); own(st, e, how); st.has[part] = true
+  return q
 end
-local function press(a, e, on) local s = B.Skin(); U.Wear(a, on and "chosen" or s.press, on and 1 or s.pressA, "tint"); U.Wear(e, on and "accent" or s.line, on and 1 or s.lineA, "tint") end
+-- the letters on a button or a tab. The game writes them anew under the mouse, so ours come back right after
+local function letter(st, f, part)
+  local function go() local fs = f.GetFontString and f:GetFontString() or f.Text; if type(fs) == "table" then B.S.Letters(st.fonts, fs, st.id, part, nil, part ~= "tab" and f.IsEnabled and A.Plain(f:IsEnabled()) == false, f) end end          -- (the chosen tab is "off" for the game)
+  st.again[#st.again + 1] = go; st.live[go] = go; go()
+  if f.HookScript then for _, h in ipairs({ "OnEnter", "OnLeave" }) do f:HookScript(h, function() if st.on then A.Try(go) end end) end end
+end
 -- the light under the mouse: in the layer the game itself shows then. (Not by scripts: the game writes over those on its menu buttons each time the menu opens.)
-local function hover(f, st, a, e)
-  local h, l = f:CreateTexture(nil, "HIGHLIGHT"), f:CreateTexture(nil, "HIGHLIGHT", nil, 1); h:SetAllPoints(a); l:SetAllPoints(e); U.Shape(h, "r"); U.Shape(l, "e")
-  own(st, h, function() U.Wear(h, "accent", 0.16, "tint") end); own(st, l, function() U.Wear(l, "accent", 1, "tint") end); st.lights = (st.lights or 0) + 1
+local function hover(f, st, q)
+  local h, l = f:CreateTexture(nil, "HIGHLIGHT"), f:CreateTexture(nil, "HIGHLIGHT", nil, 1); h:SetAllPoints(q.a); l:SetAllPoints(q.e); U.Shape(h, "r"); U.Shape(l, "e")
+  q.h, q.hl = h, l; own(st, h); own(st, l); q.how(); st.lights = (st.lights or 0) + 1
 end
 local function states(st, f) for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }) do local t = f[g] and f[g](f); if t then fade(st, t) end end end
 local PART = { "Left", "Middle", "Right", "Center", "LeftActive", "MiddleActive", "RightActive", "LeftHighlight", "MiddleHighlight", "RightHighlight", "LeftDisabled", "MiddleDisabled", "RightDisabled", "TopLeft", "TopRight", "TopMiddle", "BottomLeft", "BottomRight", "BottomMiddle", "MiddleLeft", "MiddleRight", "MiddleMiddle" }
 local function parts(st, f) for _, k in ipairs(PART) do local t = f[k]; if type(t) == "table" and t.GetObjectType and t:GetObjectType() == "Texture" then fade(st, t) end end end
 local KIND = {}
 function KIND.close(st, f)
-  states(st, f); local a, e = box(st, f, 3, 3, 3, 3, press); hover(f, st, a, e)
-  local x = f:CreateTexture(nil, "OVERLAY"); x:SetTexture(U.M .. "cross"); x:SetSize(10, 10); x:SetPoint("CENTER"); own(st, x, function() U.Wear(x, "button", 1, "tint") end)
+  states(st, f); hover(f, st, box(st, f, 3, 3, 3, 3, "close"))
+  local x = f:CreateTexture(nil, "OVERLAY"); x:SetTexture(U.M .. "cross"); x:SetSize(10, 10); x:SetPoint("CENTER"); own(st, x, function() U.Wear(x, B.S.Get(st.id, "close", "lc") or "button", 1, "tint") end)
 end
-function KIND.button(st, f) parts(st, f); states(st, f); if type(f.NineSlice) == "table" then fade(st, f.NineSlice) end local a, e = box(st, f, 1, 1, 1, 1, press); hover(f, st, a, e) end
+function KIND.button(st, f) parts(st, f); states(st, f); if type(f.NineSlice) == "table" then fade(st, f.NineSlice) end hover(f, st, box(st, f, 1, 1, 1, 1, "button")); letter(st, f, "button") end
 function KIND.tab(st, f)
   parts(st, f); states(st, f)
   local function on() return f.LeftActive ~= nil and f.LeftActive:IsShown() or f.IsSelected ~= nil and A.Plain(f.isSelected) == true end
-  local a, e; a, e = box(st, f, 2, 2, 2, 2, function(x, y) press(x, y, on()) end); hover(f, st, a, e, on); st.live[f] = function() if not f:IsMouseOver() then press(a, e, on()) end end
+  local q = box(st, f, 2, 2, 2, 2, "tab", on); hover(f, st, q); st.live[f] = q.how; letter(st, f, "tab")
 end
 function KIND.side(st, f)          -- the picture tabs at the side of a window
   for _, k in ipairs({ "Background", "SelectedTexture", "TabGlow", "HighlightTexture" }) do if type(f[k]) == "table" then fade(st, f[k]) end end
-  local function on() return f.SelectedTexture:IsShown() end
-  local a, e; a, e = box(st, f, 4, 4, 4, 4, function(x, y) press(x, y, on()) end); hover(f, st, a, e, on); st.live[f] = function() if not f:IsMouseOver() then press(a, e, on()) end end
+  local q = box(st, f, 4, 4, 4, 4, "tab", function() return f.SelectedTexture:IsShown() end); hover(f, st, q); st.live[f] = q.how
 end
 function KIND.edit(st, f) parts(st, f); for _, k in ipairs({ "TopLeftTex", "TopRightTex", "TopTex", "BottomLeftTex", "BottomRightTex", "BottomTex", "LeftTex", "RightTex", "MiddleTex" }) do if type(f[k]) == "table" then fade(st, f[k]) end end
-  box(st, f, -4, 1, 0, 1, function(a, e) local s = B.Skin(); U.Wear(a, A.db.skin == "glass" and "text" or "foot", A.db.skin == "glass" and 0.08 or 0.8, "tint"); U.Wear(e, s.line, s.lineA, "tint") end) end
-function KIND.drop(st, f) if type(f.Background) == "table" then fade(st, f.Background) end local a, e = box(st, f, 1, 2, 1, 2, press); hover(f, st, a, e) end
+  box(st, f, -4, 1, 0, 1, "field", nil, "edit") end
+function KIND.drop(st, f) if type(f.Background) == "table" then fade(st, f.Background) end hover(f, st, box(st, f, 1, 2, 1, 2, "button")) end
 function KIND.check(st, f)
   for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture" }) do local t = f[g] and f[g](f); if t then fade(st, t) end end
-  local a, e = box(st, f, 4, 4, 4, 4, press); hover(f, st, a, e)
+  hover(f, st, box(st, f, 4, 4, 4, 4, "button"))
 end
 function KIND.scroll(st, f)
-  local t, th = f.Track, f.Track.Thumb
+  local t, th = f.Track, f.Track.Thumb; st.has.scroll = true
   for _, p in ipairs({ t, th }) do for _, k in ipairs({ "Begin", "Middle", "End" }) do if type(p[k]) == "table" then fade(st, p[k]) end end end
-  local g = t:CreateTexture(nil, "BACKGROUND"); g:SetPoint("TOP"); g:SetPoint("BOTTOM"); g:SetWidth(3); own(st, g, function() U.Wear(g, "line", 0.8, "flat") end)
-  local b = th:CreateTexture(nil, "ARTWORK"); b:SetPoint("TOP"); b:SetPoint("BOTTOM"); b:SetWidth(5); U.Shape(b, "r"); own(st, b, function() U.Wear(b, "accent", 0.9, "tint") end)
+  local function o(key, def) local v = B.S.Get(st.id, "scroll", key); if v == nil then return def end return v end
+  local g = t:CreateTexture(nil, "BACKGROUND"); g:SetPoint("TOP"); g:SetPoint("BOTTOM"); own(st, g, function() local w = o("w", 5); g:SetWidth(math.max(1, w - 2)); U.Wear(g, "line", o("hide") and 0 or 0.8, "flat") end)
+  local b = th:CreateTexture(nil, "ARTWORK"); b:SetPoint("TOP"); b:SetPoint("BOTTOM"); U.Shape(b, "r"); own(st, b, function() b:SetWidth(o("w", 5)); U.Wear(b, o("col", "accent"), o("hide") and 0 or 0.9, "tint") end)
 end
 function KIND.slot(st, f)          -- a place for a thing: its picture with round corners, and an edge in the colour of its quality
   local icon, rim = f.icon or f.Icon, f.IconBorder
   local n = f.GetNormalTexture and f:GetNormalTexture(); if n then fade(st, n) end
   if type(f.BorderFrame) == "table" then for _, r in ipairs({ f.BorderFrame:GetRegions() }) do fade(st, r) end end
-  local _, e = box(st, f, 0, 0, 0, 0, function(a) U.Wear(a, "foot", 0.7, "tint") end)
+  local q = box(st, f, 0, 0, 0, 0, "slot", nil, "slot")
   if icon then U.Clip(icon, f); U.NoClip(icon, false); st.clips[icon] = true end
   local function edge()
-    if type(rim) == "table" and rim.IsShown and rim:IsShown() then local r, g, b = rim:GetVertexColor(); r, g, b = A.Plain(r), A.Plain(g), A.Plain(b); if r and g and b and not (r > 0.95 and g > 0.95 and b > 0.95) then U.Wear(e, U.ToHex(r, g, b), 1, "tint") return end end
-    local s = B.Skin(); U.Wear(e, s.line, math.max(s.lineA, 0.25), "tint")
+    local F = B.S.Face(st.id, "slot", false, "slot"); local w = A.Plain((f:GetWidth())) or 37
+    U.OwnRound(f, F.r and (F.r == 0 and 0 or A.Clamp(math.floor(F.r / (math.max(w, 8) / 2) * 8 + 0.5), 1, 8)) or nil)
+    if B.S.Get(st.id, "slot", "mode") ~= "own" and type(rim) == "table" and rim.IsShown and rim:IsShown() then local r, g, b = rim:GetVertexColor(); r, g, b = A.Plain(r), A.Plain(g), A.Plain(b); if r and g and b and not (r > 0.95 and g > 0.95 and b > 0.95) then B.S.Wear(q, F, U.ToHex(r, g, b), 1) return end end
+    B.S.Wear(q, F)
   end
   if type(rim) == "table" then fade(st, rim) end
-  st.live[f] = edge; edge()
+  st.live[f] = edge; q.how = edge; edge()
 end
 function KIND.heading(st, f)          -- "General", "Attributes"
-  fade(st, f.Background); local t = f.Title or f.Label
-  local l = f:CreateTexture(nil, "BORDER"); l:SetPoint("BOTTOMLEFT", 4, 1); l:SetPoint("BOTTOMRIGHT", -4, 1); l:SetHeight(1); own(st, l, function() U.Wear(l, "accent", 0.8, "flat") end)
-  if type(t) == "table" and t.SetTextColor then st.words[t] = st.words[t] or { t:GetTextColor() }; t:SetTextColor(U.Hex(U.c.accent)) end
+  fade(st, f.Background); st.has.heading = true; local t = f.Title or f.Label
+  local l = f:CreateTexture(nil, "BORDER"); l:SetPoint("BOTTOMLEFT", 4, 1); l:SetPoint("BOTTOMRIGHT", -4, 1); l:SetHeight(1); own(st, l, function() U.Wear(l, B.S.Get(st.id, "heading", "hl") or "accent", 0.8, "flat") end)
+  if type(t) == "table" and t.SetTextColor then local function go() st.words[t] = st.words[t] or { t:GetTextColor() }; t:SetTextColor(U.Hex(U.c.accent)); B.S.Letters(st.fonts, t, st.id, "heading", "accent") end st.again[#st.again + 1] = go; go() end
 end
 function KIND.inset(st, f) for _, r in ipairs({ f:GetRegions() }) do if r:GetObjectType() == "Texture" then fade(st, r) end end if type(f.NineSlice) == "table" then fade(st, f.NineSlice) end
-  box(st, f, 0, 0, 0, 0, function(a, e) local s = B.Skin(); U.Wear(a, s.box, s.boxA, "tint"); U.Wear(e, s.line, s.lineA * 0.7, "tint") end) end
+  box(st, f, 0, 0, 0, 0, "field", nil, "inset") end
 local function tex(v) return type(v) == "table" and v.GetObjectType ~= nil and v:GetObjectType() == "Texture" end
 local function what(f, kind)
   local press_ = kind == "Button" or kind == "CheckButton" or kind == "DropdownButton" or kind == "ItemButton" or kind == "EventButton"
@@ -133,6 +143,7 @@ end
 local BIG = { BACKGROUND = true, BORDER = true }
 -- dark letters were meant for paper: light ones where the paper is gone
 local function letters(st, r)
+  if st.fonts[r] then return end          -- (these have a colour of your choice)
   local c = st.words[r]
   local x, y, z = r:GetTextColor(); x, y, z = A.Plain(x), A.Plain(y), A.Plain(z)
   if x and y and z and x * 0.3 + y * 0.6 + z * 0.1 < 0.42 and math.max(x, y, z) < 0.62 then if not c then st.words[r] = { x, y, z } end if x > y + 0.12 then r:SetTextColor(U.Hex(U.c.gold)) else r:SetTextColor(0.93, 0.9, 0.84) end end
@@ -173,20 +184,18 @@ local function coat(f, st)
   if st.coat then return end
   local c = CreateFrame("Frame", nil, f); st.coat = c; st.mine = st.mine or {}; st.mine[c] = true
   c:SetAllPoints(f); c:EnableMouse(false); c:SetFrameLevel(math.max((f:GetFrameLevel() or 1) - 1, 0))
-  c.bg = U.Round(c, "bg", 1, "BACKGROUND"); c.bg:SetAllPoints(); c.edge = U.Round(c, "line", 1, "BORDER", "edge"); c.edge:SetAllPoints()
-  c.head = U.Flat(c, "head", 1, "BORDER"); c.head:SetPoint("TOPLEFT", 1, -1); c.head:SetPoint("TOPRIGHT", -1, -1); c.head:SetHeight(22); U.Clip(c.head, c)
-  c.two = U.Round(c, "line", 0, "BORDER", "edge"); c.two:SetPoint("TOPLEFT", 3, -3); c.two:SetPoint("BOTTOMRIGHT", -3, 3)
+  B.S.NewCoat(c)
 end
 function B.On(w) return A:Live() and A.db.w[w[1]] ~= false end
 local DECOR = { "NineSlice", "Bg", "Border", "TopTileStreaks", "TitleBg", "TopBorder", "PortraitContainer", "Header", "portrait" }
 local function dress(f, w, st)
   w.paperStays = w.paper and KEEP[w[1]] or nil
+  st.id = w[1]
   st.root, st.live, st.fine, st.clips = f, st.live or {}, st.fine or {}, st.clips or {}
   coat(f, st); if w[1] == "mail" then for _, n in ipairs(SHEETS) do local t = rawget(_G, n); if t then st.fine[t] = true end end end
   local main = f:GetParent() == UIParent or f:GetParent() == nil or w.tip
-  local s, c = B.Skin(), st.coat
-  c:SetShown(main and true or false); c.head:SetShown(main and not w.tip and A.db.head)
-  U.Wear(c.bg, "bg", A.db.back * s.back); U.Wear(c.edge, A.db.accent and not w.tip and "accent" or s.line, A.db.accent and 1 or s.lineA); U.Wear(c.head, "head", s.head, "flat"); U.Wear(c.two, s.line, s.twice and 0.45 or 0)
+  local c = st.coat
+  c:SetShown(main and true or false); B.S.Coat(c, w[1], w.tip)
   for _, k in ipairs(DECOR) do local d = f[k]; if type(d) == "table" and not shut(d) and d ~= st.coat then
     if d.GetRegions then for _, r in ipairs({ d:GetRegions() }) do if r:GetObjectType() == "Texture" then fade(st, r) end end if k == "NineSlice" or k == "Border" then fade(st, d) end else fade(st, d) end
   end end
@@ -194,8 +203,11 @@ local function dress(f, w, st)
   local W, H = f:GetSize(); W, H = A.Plain(W, 300), A.Plain(H, 300)
   walk(st, f, w, 0, W > 0 and W or 300, H > 0 and H or 300)
   local t = f.TitleText or f.TitleContainer and f.TitleContainer.TitleText or f.GetName and f:GetName() and rawget(_G, f:GetName() .. "TitleText")
-  if type(t) == "table" and t.SetTextColor and main then st.words[t] = st.words[t] or { t:GetTextColor() }; t:SetTextColor(U.Hex(U.c.accent)) end
+  if type(t) == "table" and t.SetTextColor and main then st.words[t] = st.words[t] or { t:GetTextColor() }; t:SetTextColor(U.Hex(U.c.accent)); B.S.Letters(st.fonts, t, w[1], "title", "accent") end
+  B.Note(w[1], st)
 end
+-- which parts a window turned out to have: the editor shows those too
+function B.Note(id, st) local g = A.sv.global; g.parts = type(g.parts) == "table" and g.parts or {}; local p = g.parts[id] or {}; g.parts[id] = p; for k in pairs(st.has) do p[k] = true end end
 local open, job = {}, nil
 -- windows fill themselves bit by bit (rows while you scroll, pages when you open them): while one is open, look at it again twice a second
 local function look()
@@ -229,10 +241,11 @@ function B.Strip(f)          -- back to the game's own look
   for r, a in pairs(st.old) do r:SetAlpha(a) end
   for _, r in ipairs(st.ours) do r:Hide() end
   for i in pairs(st.clips or {}) do U.NoClip(i, true) end
+  for t in pairs(st.fonts) do B.S.LettersBack(st.fonts, t) end
   for t, c in pairs(st.words) do if type(c[1]) == "number" then t:SetTextColor(c[1], c[2], c[3]) end end wipe(st.words)
 end
 -- (the game uses the same letters in several windows: they go back to its own colour when ours closes)
-local function closed(f) local st = B.known[f]; if not st then return end for t, c in pairs(st.words) do if type(c[1]) == "number" then t:SetTextColor(c[1], c[2], c[3]) end end wipe(st.words) end
+local function closed(f) local st = B.known[f]; if not st then return end for t in pairs(st.fonts) do B.S.LettersBack(st.fonts, t) end for t, c in pairs(st.words) do if type(c[1]) == "number" then t:SetTextColor(c[1], c[2], c[3]) end end wipe(st.words) end
 local hooked = setmetatable({}, { __mode = "k" })
 function B.Window(w)
   for _, n in ipairs(w[3]) do

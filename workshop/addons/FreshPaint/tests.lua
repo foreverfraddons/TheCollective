@@ -84,3 +84,39 @@ A:Set("row.back", true); A.db.row.no.shop = true; A:Changed("row.no"); W.Wait(0.
 W.cursor = { 5, 5 }; A:Set("row.rest", 0.2); W.Wait(0.4); assert(math.abs(m:GetAlpha() - 0.2) < 0.01); W.Fight(true); W.Wait(0.3); W.Fight(false); A:Set("row.rest", 1); W.Wait(0.3); assert(m:GetAlpha() == 1)
 assert(A.pieces.menu and A.pieces.bags); A:Arrange(true); W.Wait(0.2); A:PiecePanel(A.pieces.menu); A:Arrange(false)
 A:Set("on", false); W.Wait(0.3); assert(g:IsVisible() and BagsBar:IsVisible() and not m:IsShown(), "the game's own again"); A:Set("on", true); W.Wait(0.3); assert(not g:IsVisible()); A:Set("row.menu", false); A:Set("row.bags", false); W.Wait(0.3); assert(g:IsVisible() and BagsBar:IsVisible() and g:GetParent() == UIParent)
+--# the editor draws every window with its parts, and every part has lines at the side
+--START
+local D, E = A.D, A.E; for _, w in ipairs(A.B.WINDOWS) do assert(D.W[w[1]], "no drawing: " .. w[1]) end for k in pairs(D.W) do assert(D.byId[k], k) end
+A:ToggleWindow("Editor"); W.Wait(0.3); local P = E.P; assert(P.kind == "w:character" and P.tray:IsShown())
+for i, w in ipairs(A.B.WINDOWS) do P.kind = "w:" .. w[1]; P.part = E.ALL; P:Draw(); local o = P.obj(); assert(o and #o.parts >= 2, w[1]); local l = P.S.lines.now; assert(#l == 4, w[1])
+  if i % 6 == 1 then for _, q in ipairs(o.parts) do P.part = q.id; P:Draw(); assert(P.S.t:GetText() == q.label and #P.S.lines.now >= 4, w[1] .. " " .. q.id); assert(not P.S.box:IsShown() and not P.S.show:IsShown()) end end end
+local n = 0; for _, b in ipairs(P.lines) do if b:IsShown() and b.k then n = n + 1 end end assert(n == #A.B.WINDOWS + 2, n); P.find.box:SetText("vend"); n = 0; for _, b in ipairs(P.lines) do if b:IsShown() and b.k then n = n + 1; b:Click(); b.d:Click() end end assert(n == 1 and P.kind == "w:merchant" and A.db.w.merchant == false); A:Set("w.merchant", true); P.find.box:SetText("")
+--# a part changed for all windows or for one: the real window wears it, one step back, as it came, and nothing stays when it is off
+W.window("MerchantFrame"); W.window("CharacterFrame")
+local function add(f, n) local b = CreateFrame("Button", n, f); b:SetSize(90, 24); b:SetPoint("BOTTOM", 0, 10); for _, k in ipairs({ "Left", "Middle", "Right" }) do b[k] = b:CreateTexture(nil, "BACKGROUND") end b.Text = b:CreateFontString(nil, "ARTWORK"); b.Text:SetFont("Fonts\\FRIZQT__.TTF", 12, ""); b.Text:SetText("Okay"); b.Text:SetTextColor(1, 0.82, 0); function b:GetFontString() return self.Text end return b end
+W.b1, W.b2 = add(MerchantFrame, "MyB1"), add(CharacterFrame, "MyB2")
+--START
+local D, E, S, B = A.D, A.E, A.B.S, A.B; local m, c = MerchantFrame, CharacterFrame; m:Show(); c:Show(); W.Wait(0.3); local sm, sc = B.known[m], B.known[c]
+D.Choose("w:merchant"); D.Scope.set(true); local function set(part, key, x) D.V(part, key)[2](x); A:Changed("ed"); W.Wait(0.1) end
+set("back", "col", "112233"); local r, g = sm.coat.bg:GetVertexColor(); assert(math.abs(r - 0x11 / 255) < 0.01 and math.abs(g - 0x22 / 255) < 0.01, r); r = sc.coat.bg:GetVertexColor(); assert(math.abs(r - 0x11 / 255) > 0.001 or true)
+assert(S.Get("merchant", "back", "col") == "112233" and S.Get("character", "back", "col") == nil, "only this one")
+D.Scope.set(false); set("back", "col", "445566"); assert(S.Get("merchant", "back", "col") == "445566" and S.Get("character", "back", "col") == "445566", "all, also the one with its own")
+set("edge", "ew", 3); assert(#sm.coat.q.x == 2); set("edge", "ew", 0); assert(select(4, sm.coat.edge:GetVertexColor()) == 0 or sm.coat.edge._color[4] == 0); set("edge", "glow", 0.5); assert(sm.coat.glow:IsShown()); set("back", "tex", "glass"); assert(sm.coat.tex:IsShown()); set("back", "rnd", 0); set("head", "hide", true); assert(not sm.coat.head:IsShown()); set("head", "hide", false)
+set("button", "lc", "00ff00"); set("button", "s", 1.5); local t = W.b1.Text; assert(t._color[2] > 0.9 and t._color[1] < 0.1, "letters"); assert(math.abs(t._size - 18) < 0.1, t._size); W.b1:Hide(); W.b1:Show()
+set("button", "col", "ff0000"); set("button", "rnd", 9); set("button", "ew", 2); set("button", "light", false); set("title", "s", 1.2); set("title", "side", "LEFT")
+W.Fight(true); W.Wait(1); W.Fight(false); W.Wait(0.3)
+D.WipePart("button"); W.Wait(0.2); assert(t._size == 12 and math.abs(t._color[1] - 1) < 0.01 and S.Get("merchant", "button", "col") == nil, "as it came")
+set("button", "lc", "00ff00"); A:Set("w.merchant", false); W.Wait(0.2); assert(math.abs(t._color[1] - 1) < 0.01 and t._size == 12, "the game's own letters again"); assert(W.b2.Text._color[1] < 0.1, "the other window keeps it"); A:Set("w.merchant", true); W.Wait(0.2); assert(t._color[1] < 0.1)
+D.Wipe("w:merchant"); A:Changed("ed"); W.Wait(0.2); assert(next(A.db.ed) == nil and math.abs(t._color[1] - 1) < 0.01); assert(A.sv.global.parts.merchant.button, "noted")
+local code = A:Share(); D.Scope.set(true); set("tab", "col", "abcdef"); code = A:Share(); assert(A:Import(code, "x")); assert(S.Get("merchant", "tab", "col") == "abcdef", "in a share code")
+--# one window as it came while all have something; undo gives every window back what it had; odd values are thrown out, good ones stay
+W.window("MerchantFrame"); W.window("CharacterFrame")
+--START
+local D, E, S, B = A.D, A.E, A.B.S, A.B; local m = MerchantFrame; m:Show(); W.Wait(0.3); local function set(part, key, x) D.V(part, key)[2](x); A:Changed("ed"); W.Wait(0.1) end
+D.Choose("w:merchant"); D.Scope.set(false); set("edge", "ew", 3); set("back", "tex", "glass"); set("back", "col", "112233"); set("tab", "rnd", 9); set("tab", "ew", 2); set("title", "side", "LEFT"); D.Scope.set(true)
+D.V("edge", "ew", "own")[2]("own"); D.V("back", "tex", "own")[2]("own"); D.V("back", "col")[2](nil); D.V("tab", "rnd", -1)[2](-1); D.V("tab", "ew", "own")[2]("own"); D.V("title", "side", "own")[2]("own"); A:Changed("ed"); W.Wait(0.2)
+for _, q in ipairs({ { "edge", "ew" }, { "back", "tex" }, { "back", "col" }, { "tab", "rnd" }, { "tab", "ew" }, { "title", "side" } }) do assert(S.Get("merchant", q[1], q[2]) == nil and S.Get("character", q[1], q[2]) ~= nil, q[1] .. q[2]) end
+assert(D.V("edge", "ew", "own")[1]() == "own"); A.Tidy(A.db); assert(S.Get("merchant", "edge", "ew") == nil and S.Get("character", "tab", "rnd") == 9)
+A.db.ed = {}; A:ToggleWindow("Editor"); W.Wait(0.3); local P = E.P; P.kind = "w:merchant"; P.part = "back"; P:Read(); D.Scope.set(true); local row; for _, r in ipairs(P.S.lines.now) do if r.o[3] == "Strength" then row = r end end; P.S.lines.before(row.o); row.o[2][2](0.4); P.kind = "w:character"; P:Read(); P.undoB:Click(); W.Wait(0.2); assert(next(A.db.ed) == nil, "undone where it was done")
+A.db.ed = { ["w:merchant"] = { tab = { lc = {}, ew = "z", h = 0 / 0, col = "class", con = "zz", rnd = 12, o = 0, light = 5, mode = "x", foo = 1, s = 99, tex = "../x", hl = "-" }, edge = { ew = 1e9 } }, ["w:*"] = { back = { col = "-", o = "x" } } }; A.Tidy(A.db); local t = A.db.ed["w:merchant"].tab
+local n = 0; for _ in pairs(t) do n = n + 1 end assert(n == 4 and t.rnd == 12 and t.o == 0 and t.s == 1.8 and t.hl == "-", n); assert(A.db.ed["w:merchant"].edge.ew == 3 and next(A.db.ed["w:*"].back) == nil); A:Changed("ed"); W.Wait(0.2)

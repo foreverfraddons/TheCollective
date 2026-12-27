@@ -172,7 +172,7 @@ A.limits, A.allowed, A.colours = {}, {}, {}
 -- places on the screen that make no sense are dropped, whoever wrote them
 local function fine(n) return type(n) == "number" and n == n and math.abs(n) <= 5000 end
 local function tidy(p)
-  if type(p.ed) == "table" then for k, t in pairs(p.ed) do if type(t) ~= "table" then p.ed[k] = nil else for id, v in pairs(t) do if type(v) ~= "table" then t[id] = nil else
+  if type(p.ed) == "table" then for k, t in pairs(p.ed) do if type(t) ~= "table" then p.ed[k] = nil else for id, v in pairs(t) do if type(v) ~= "table" then t[id] = nil elseif A.cfg.edCheck and A.cfg.edCheck(k, id, v) then else          -- (an addon may check its own kind of parts)
     local function n(key, lo, hi) local q = v[key]; if q ~= nil then v[key] = type(q) == "number" and q == q and A.Clamp(q, lo, hi) or nil end end
     n("x", -600, 600); n("y", -400, 400); n("s", 0.3, 4); n("o", 0.05, 1); for _, q in ipairs({ "rnd", "edge", "cut" }) do n(q, q == "cut" and 1 or 0, q == "rnd" and 8 or q == "edge" and 3 or 24); if v[q] then v[q] = math.floor(v[q] + 0.5) end end n("glow", 0, 1); n("len", 0.1, 1.5); n("back", 0, 1)
     for _, q in ipairs({ "tex", "face" }) do local x = v[q]; if type(x) ~= "string" or #x > 100 or not (x:find("^%l+$") or x:find("^sm:[^|%c]+$")) or x == "own" then v[q] = nil end end

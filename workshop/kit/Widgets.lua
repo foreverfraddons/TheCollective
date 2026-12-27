@@ -68,10 +68,11 @@ local shaped, clips, hosts, fresh = setmetatable({}, { __mode = "k" }), {}, {}, 
 local own, lines, round = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })          -- (round[bar] = the lines round it)
 local MOST, BIG = 30, { 12, 14, 16, 18, 20, 22, 26, 30 }          -- (the roundest corner there is a line for, and the ones past 12)
 local extra = setmetatable({}, { __mode = "k" })          -- (a second and third line further out)
+local fixed = setmetatable({}, { __mode = "k" })          -- (a drawing with a roundness of its own, 0 to 12)
 function U.Roundness() local r = tonumber(A.hub.round) or A.db and tonumber(A.db.round) or 5; return A.Clamp(math.floor(r + 0.5), 0, 12) end
 local function plainSize(o) local w, h = o:GetSize(); return A.Plain(w, 0) or 0, A.Plain(h, 0) or 0 end
 local function shape(t)
-  local w, h = plainSize(t); local r, m = U.Roundness(), math.min(w, h)
+  local w, h = plainSize(t); local r, m = fixed[t] or U.Roundness(), math.min(w, h)
   if m > 0 then r = math.min(r, math.max(0, math.floor(m / 2) - 1)) end          -- (never rounder than it is tall)
   local s = shaped[t]; local big
   local l = lines[t]; if l and own[l] then local a, b = plainSize(l); r = own[l] == 0 and 0 or math.min(MOST, math.floor(own[l] * math.min(a, b) / 16 + 1.5)); r = r + (extra[t] or 0); if r > 12 then for _, q in ipairs(BIG) do if math.abs(q - r) < math.abs((big or 99) - r) then big = q end end r, big = big, nil end end
@@ -102,6 +103,7 @@ U.onRound = {}
 A:Listen("SETTING", function(p) if p == "round" then soon() end end)
 for _, m in ipairs({ "PROFILE", "LOOK", "REFRESHED" }) do A:Listen(m, soon) end
 function U.Shape(t, kind) shaped[t] = kind; if kind then shape(t); soon() end return t end
+function U.RoundOf(t, r) if fixed[t] ~= r then fixed[t] = r; if shaped[t] then shape(t) end end end
 function U.Clip(t, host, size)
   host = host or t
   local c = clips[t]

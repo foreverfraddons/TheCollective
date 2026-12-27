@@ -230,6 +230,8 @@ function S.Open(id, page)
   win:Show()
   if S.PAGES[id] == nil and not hub.addons[id] and not id:find("^other:") then id = "home" end
   U.CloseMenu(); now = id; clicked = id
+  -- (an addon with a big editor gets a wider window)
+  local wide = hub.addons[id] and hub.addons[id].cfg.wide or 1040; win:SetWidth(math.max(1040, math.min(wide, UIParent:GetWidth() / win:GetScale() - 20)))
   local f = frames[id]
   if not f then
     f = CreateFrame("Frame", nil, body); f:SetAllPoints(); frames[id] = f

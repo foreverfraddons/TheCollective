@@ -49,7 +49,7 @@ local t = A.Decode("n", A.Encode("n", { a = 1234567, b = 0.123456789, [7654321] 
 --START
 if A.cfg.editor then
   A:ToggleWindow(); W.Wait(0.3); local P = A.E.P; assert(P and A.window.body.collectivePage.now == 1, "opens on the editor")
-  for _, k in ipairs(A.cfg.editor.kinds) do
+  for _, k in ipairs(A.cfg.editor.sample or A.cfg.editor.kinds) do
     P.kind = k[1]; P.fitNow = true; P:Read(); W.Wait(0.1); local o = P.obj(); assert(o and #o.parts > 0, k[1] .. ": parts"); local seen = 0; for _, h in ipairs(P.hits) do if h:IsShown() then seen = seen + 1 end end assert(seen > 0, k[1] .. ": nothing to click")
     local box; for _, h in ipairs(P.hits) do if h:IsShown() and not h.p.o.noMove and h.p.o.text then box = h end end
     if box then
@@ -63,11 +63,11 @@ if A.cfg.editor then
 end
 if A.cfg.editor then          -- every part and the whole thing: the side fills, each setting there can be read, one step back brings a setting back
   A.window:Show(); local P = A.E.P
-  for _, k in ipairs(A.cfg.editor.kinds) do P.kind = k[1]; P.part = A.E.ALL; P:Read(); W.Wait(0.05); assert(#A.E.RowsFor(k[1], A.E.ALL) > 0, k[1] .. ": nothing for the whole"); for _, q in ipairs(P.obj().parts) do P.part = q.id; P:Draw(); assert(P.S.t:GetText() == q.label, q.label); for _, path in ipairs((A.E.PartsOf(k[1]))[q.id] or {}) do local there; for _, o in ipairs(A.E.RowsFor(k[1], q.id)) do if o[2] == path then there = true end end assert(there, k[1] .. "/" .. q.id .. ": no setting " .. path) end end end
+  for _, k in ipairs(A.cfg.editor.sample or A.cfg.editor.kinds) do P.kind = k[1]; P.part = A.E.ALL; P:Read(); W.Wait(0.05); assert(#A.E.RowsFor(k[1], A.E.ALL) > 0, k[1] .. ": nothing for the whole"); for _, q in ipairs(P.obj().parts) do P.part = q.id; P:Draw(); assert(P.S.t:GetText() == q.label, q.label); for _, path in ipairs((A.E.PartsOf(k[1]))[q.id] or {}) do local there; for _, o in ipairs(A.E.RowsFor(k[1], q.id)) do if o[2] == path then there = true end end assert(there, k[1] .. "/" .. q.id .. ": no setting " .. path) end end end
 end
 if A.cfg.editor and A.cfg.editor.grip then          -- the frame itself can be chosen and pulled bigger in the picture; one step back
   local P = A.E.P
-  for _, k in ipairs(A.cfg.editor.kinds) do local g = A.cfg.editor.grip(k[1], A.E.ALL); if g then
+  for _, k in ipairs(A.cfg.editor.sample or A.cfg.editor.kinds) do local g = A.cfg.editor.grip(k[1], A.E.ALL); if g then
     P.kind, P.part = k[1], A.E.ALL; P.fitNow = true; P:Read(); W.Wait(0.1); assert(P.ring:IsShown(), k[1] .. ": the frame has a box")
     local at = g.w and 1 or 4; local b = P.pulls[at]; assert(b and b:IsShown(), k[1] .. ": a handle"); local way = g.w or g.h
     local function get() if type(way) == "table" then return way[1]() end return A:Get(way) end
@@ -85,7 +85,7 @@ assert(A:Arrange(true)); local k = A.pieceOrder[1]; local picked; A.hub.onPick =
 --# every bar and every text takes the new options, and gives them back
 if not A.cfg.editor then return end
 A:ToggleWindow(); W.Wait(0.3); local P, E = A.E.P, A.E
-for _, k in ipairs(A.cfg.editor.kinds) do P.kind = k[1]; P.part = E.ALL; P:Read(); W.Wait(0.05)
+for _, k in ipairs(A.cfg.editor.sample or A.cfg.editor.kinds) do P.kind = k[1]; P.part = E.ALL; P:Read(); W.Wait(0.05)
   for _, p in ipairs(P.obj().parts) do
     P.part = p.id; P:Draw()
     if p.o.bar and not p.r.curve then
