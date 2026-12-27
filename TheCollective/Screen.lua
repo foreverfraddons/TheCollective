@@ -221,8 +221,8 @@ local function buildEdit()
   bar.size = U.Slider(bar, 288, 8, 64, 4, function() return conf().size end, function(v) conf().size = v; drawGrid() end, function(v) return v .. " px" end); bar.size:SetPoint("TOPLEFT", 96, -151)
   local rl = U.Text(bar, 12); rl:SetPoint("TOPLEFT", 16, -188); rl:SetText("Group frames"); bar.rl = rl
   bar.group = U.Choice(bar, 130, { { "party", "Party" }, { "r10", "Raid of 10" }, { "r20", "Raid of 20" }, { "r40", "Raid of 40" } }, function() local x = hub.addons.everybodyin; return x and x.db.now or "party" end, function(v) local x = hub.addons.everybodyin; if x then x.db.now = v; x:Changed("now"); C_Timer.After(0.1, function() if S.editing then x:Arrange(false, true); x:Arrange(true, true) end end) end end); bar.group:SetPoint("TOPLEFT", 118, -182)
-  local un = U.Button(bar, "One step back", 122, function() local o = table.remove(undo); if o then S.quiet = true; put(o); S.quiet = nil; was.o, was.t = spots(), nil; side:Read() end end); un:SetPoint("TOPRIGHT", -14, -182); bar.undo = un
-  local re = U.Button(bar, "Reset positions and sizes", 196, S.ResetPlaces, 28); re:SetPoint("BOTTOMLEFT", 14, 14); U.Hint(re, "Reset positions and sizes", "Everything back to where your layout has it. One step back undoes it.")
+  local un = U.Button(bar, "Undo", 122, function() local o = table.remove(undo); if o then S.quiet = true; put(o); S.quiet = nil; was.o, was.t = spots(), nil; side:Read() end end); un:SetPoint("TOPRIGHT", -14, -182); bar.undo = un
+  local re = U.Button(bar, "Reset positions and sizes", 196, S.ResetPlaces, 28); re:SetPoint("BOTTOMLEFT", 14, 14); U.Hint(re, "Reset positions and sizes", "Everything back to where your layout has it. Undo brings it back.")
   local done = U.Button(bar, "Done", 166, function() S.Edit(false) end, 28); done:SetPoint("BOTTOMRIGHT", -14, 14)
   table.insert(UISpecialFrames, "TheCollectiveLayoutEditor")
   bar:Hide(); bar:SetScript("OnHide", function() U.CloseMenu(); if S.editing then S.Edit(false) end end)          -- (Escape is leaving too)
