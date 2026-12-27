@@ -3,7 +3,7 @@
 local _, A = ...
 local U, S, hub = A.UI, A.S, A.hub
 -- (a layout changes how it looks, never what it does)
-local NOT = { on = true, mini = true, miniAngle = true, errs = true, pos = true, ties = true, cast = true, gcd = true, show = true, cam = true, shake = true, calm = true }
+local NOT = { on = true, round = true, mini = true, miniAngle = true, errs = true, pos = true, ties = true, cast = true, gcd = true, show = true, cam = true, shake = true, calm = true }
 local WORDS = { "Trail behind the mouse", "Mouse cursor", "Circle for casts and channels", "Circle for the global cooldown", "Shake the mouse to find it", "Colour of the casting circle", "Laser pointer shape", "Ring size, thickness, opacity", "Dark outline", "Centre dot", "Calm: no extra motion" }
 function S.CatToy()
   local T = rawget(_G, "CatToy")
