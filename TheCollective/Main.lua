@@ -9,7 +9,7 @@ local pages = { { name = "Window and menu", { "slider", "round", "Roundness of e
 local function globals() local g = A.sv.global; for _, k in ipairs({ "copies", "layouts", "moments", "base", "flights" }) do if type(g[k]) ~= "table" then g[k] = {} end end return g end
 local editor = { kinds = { { "round", "Menu button" } }, parts = {}, part = function() return S.N.PANEL end, rows = function() return S.N.PANEL end, size = function() return A.db.buttons.size, A.db.buttons.size end, grip = function(_, id) return id == "*" and { w = "buttons.size", h = "buttons.size" } or nil end,
   make = function(h) local b = A.M.New(h, nil, true); b:SetPoint("CENTER"); A.M.Sign(b.v.pic, "menu"); U.Wear(b.v.pic, "accent", 1, "tint"); b.v.b = b; b.v.bg:Hide(); b.v.edge:Hide(); local o = U.Pic(b.v, "dot", 44, "bg", "BACKGROUND"); o:SetAllPoints(); local r = U.Pic(b.v, "ring", 44, "accent", "BORDER"); r:SetAllPoints(); return b.v end, draw = function(v) A.M.Size(v.b, A.db.buttons.size, A.db.buttons.size, 0.5); v.n:SetText("23"); A:Fit(v, "round") end }
-A:Setup({ editor = editor, name = "The Collective", slug = "thecollective", rev = 15, version = "0.5.0", slash = { "tc", "collective" }, words = "layout (and its name), profile (and its name), back, setup", defaults = defaults, looks = {}, pages = pages,
+A:Setup({ editor = editor, name = "The Collective", slug = "thecollective", rev = 16, version = "0.5.1", slash = { "tc", "collective" }, words = "layout (and its name), profile (and its name), back, setup", defaults = defaults, looks = {}, pages = pages,
   command = function(w, rest)
     if w == "layout" then for _, l in ipairs(S.LAYOUTS) do if l.name:lower() == rest:lower() or l.id == rest:lower() then return S.UseLayout(l.id) end end for n in pairs(A.sv.global.layouts) do if n:lower() == rest:lower() then return S.UseLayout(n) end end S.Open("layouts") return true
     elseif w == "profile" then for _, n in ipairs(A:Profiles()) do if n:lower() == rest:lower() then return S.Choose(n) end end S.Open("profiles") return true
@@ -19,7 +19,7 @@ A:Setup({ editor = editor, name = "The Collective", slug = "thecollective", rev 
   start = function() local g = globals(); S.CatToy(); S.Paint(); S.GameMenu(); S.GameXP(); S.N.Start(); if not g.streamSet then g.streamSet = true; local s = hub.addons.stagename; if s and s.db then if s.sv.global.used then A.db.stream = s.db.live or s.db.login == "always" elseif not A.db.stream then s:Set("login", "never"); s:Set("live", false) end end end A.Flight.Start(); C_Timer.After(3, function() S.Paint(); S.Moment(); if not A.sv.global.done and not InCombatLockdown() then S.Setup(true) end end) end })
 local arrange = A.Arrange
 function A:Arrange(on, quiet) if quiet then return arrange(A, on, true) end return S.Edit(on) end          -- (/tc move moves everything)
-function A.OnRefresh() globals(); A.Map.Refresh(); if S.window then S.window:SetScale(A.db.windowSize) end if not A.db.flight.on then A.Flight.Stop() end S.Moment(); S.N.Refresh() end
+function A.OnRefresh() globals(); A.Map.Refresh(); if S.window then S.window:SetScale(A.db.windowSize) end if not A.db.flight.on then A.Flight.Stop() end S.Moment(); S.GameXP(); S.N.Refresh() end
 function A.OnOff() S.GameXP(); S.N.Refresh(); A.Map.Refresh(); A.Flight.Stop() end
 function A.OnArrange(on) A.Flight.Example(on); S.N.Refresh() end
 A:Listen("PROFILE", function() S.Paint(); S.GameXP(); S.N.Refresh() end)

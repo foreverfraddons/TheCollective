@@ -116,7 +116,7 @@ local function panel(i)
   local q = "bars." .. i .. "."
   local function c() return A.db.bars[i] end
   local function fades() return c().fade or c().when == "mouse" end
-  local list = { { "button", A.AddBar, "Add an action bar", hint = "Up to ten.", show = function() return lastFree() ~= nil end }, { "button", function() K.Quick() end, "Quick keybinds", hint = "Everything but the bars fades away. Point at a button and press a key." },
+  local list = { top = 2, { "button", A.AddBar, "Add an action bar", hint = "Up to ten.", show = function() return lastFree() ~= nil end }, { "button", function() K.Quick() end, "Quick keybinds", hint = "Everything but the bars fades away. Point at a button and press a key." },
     { "head", i > 10 and NAMES_[i] or "Only bar " .. i }, { "slider", q .. "n", "How many buttons", 1, i > 10 and 10 or 12, 1 }, { "slider", { function() return anyway(i)[1]() end, function(v) anyway(i)[2](v) end }, "Rows", 1, i > 10 and 10 or 12, 1, show = function() return not c().keyboard and not c().tall end }, { "slider", { function() return anyway(i)[1]() end, function(v) anyway(i)[2](v) end }, "Columns", 1, i > 10 and 10 or 12, 1, show = function() return not c().keyboard and c().tall end },
     { "choice", { function() return c().tall and "v" or "h" end, function(v) if (v == "v") ~= c().tall then A:Set(q .. "tall", v == "v") end end }, "Lies", { { "h", "Across" }, { "v", "Up and down" } }, show = function() return not c().keyboard end }, { "choice", q .. "from", "Starts at", FROM, show = function() return not c().keyboard end },
     { "slider", q .. "size", "Size", 20, 90, 1 }, { "slider", q .. "gap", "Space between", 0, 30, 1 }, { "slider", q .. "gapR", "Space between rows", -1, 30, 1, function(v) return v < 0 and "same" or tostring(v) end, show = function() return not c().keyboard end },
@@ -207,7 +207,7 @@ local function barSize() local p = "bars." .. A.db.now .. ".size"; return { func
 local editor = { grip = function(_, id) if id == "*" then local g = barSize(); return { w = g, h = g } end end, parts = { key = { "keys", "range", "far" }, line = { "keys", "glow", "lit", "range", "far" }, n = { "numbers" }, word = { "words" }, up = { "ranks" }, halo = { "glow", "lit" } }, kinds = { { "button", "Button" } }, make = function(h) local f = CreateFrame("Frame", nil, h); f:SetPoint("CENTER"); K.Dress(f); return f end, size = function() return now().size, now().size * 1.35 end,
   draw = function(x) K.Size(x, now().size, now().size); x:SetSize(now().size, x.tall); x.icon:SetTexture(136048); x.icon:Show(); K.ShowKey(x, "SHIFT-1"); x.lit = true; K.Lit(x, true); x.up:Show(); x.n:SetText("12"); x.word:SetText("Macro") end,
   rows = function() return { { "choice", "shape", "Shape", { { "key", "Key" }, { "square", "Square" }, { "rounded", "Rounded" }, { "circle", "Circle" }, { "six", "Six sides" }, { "cut", "Cut corners" } } }, { "choice", "keys", "Keys", { { "line", "On a line" }, { "corner", "In the corner" }, { "none", "Not shown" } } }, { "slider", "bars.1.size", "Size of bar 1", 20, 90, 1 }, { "toggle", "ranks", "Star for a higher rank" } } end }
-A:Setup({ editor = editor, name = "Keyline", slug = "keyline", rev = 9, version = "0.4.4", rivals = { "EllesmereUIActionBars", "Bartender4", "Dominos", "ElvUI" }, slash = { "keyline", "kl" }, words = "keys", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, check = check,
+A:Setup({ editor = editor, name = "Keyline", slug = "keyline", rev = 10, version = "0.4.5", rivals = { "EllesmereUIActionBars", "Bartender4", "Dominos", "ElvUI" }, slash = { "keyline", "kl" }, words = "keys", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, check = check,
   command = function(word) if word == "keys" then if K.binding then K.Binding(false) else K.Quick() end; return true end end,
   start = function()
     A:Safe("build", function()
@@ -217,6 +217,6 @@ A:Setup({ editor = editor, name = "Keyline", slug = "keyline", rev = 9, version 
         A:Piece(key, B.Set(i), NAMES[i], at[1], at[2], { panel = function() return panel(i) end, size = "bars." .. i .. ".size", on = function() return B.Set(i).used end })
         A.limits["bars." .. i .. ".size"] = { 20, 90 }
       end
-      A:Piece("xp", B.xp, "Experience", 0, -526, { on = function() return A.db.xp end })
+      A:Piece("xp", B.xp, "Experience", 0, -526, { on = function() return A.db.xp end, size = "xpW", free = { "xpW", "xpH" }, keep = { "xp" }, resize = function(w, h) B.xp:SetSize(w, h) end })
     end)
   end })

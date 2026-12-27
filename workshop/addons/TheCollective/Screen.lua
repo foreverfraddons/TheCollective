@@ -6,7 +6,7 @@ function S.Each(fn) for _, slug in ipairs(S.ORDER) do local a = hub.addons[slug]
 -- ---------------------------------------------------------------- copies: before every big change, the last six
 function S.Copy(why)
   local c = { t = time(), why = why, who = A.char, a = {} }
-  local function one(a, slug) local v = {}; for path in pairs(a.lookKeys) do v[path] = A.Copy(a:Get(path)) end for _, l in ipairs(S.LAYOUTS) do local o = l.set[slug]; for path in pairs(o and o.v or {}) do v[path] = A.Copy(a:Get(path)) end end v.pos, v.ties = nil, nil; c.a[slug] = { v = v, pos = A.Copy(a.db.pos), ties = A.Copy(a.db.ties), look = a.db.look } end
+  local function one(a, slug) local v = {}; for path in pairs(a.lookKeys) do v[path] = A.Copy(a:Get(path)) end for path in pairs(a.keepKeys or {}) do v[path] = A.Copy(a:Get(path)) end for _, l in ipairs(S.LAYOUTS) do local o = l.set[slug]; for path in pairs(o and o.v or {}) do v[path] = A.Copy(a:Get(path)) end end v.pos, v.ties = nil, nil; c.a[slug] = { v = v, pos = A.Copy(a.db.pos), ties = A.Copy(a.db.ties), look = a.db.look } end
   S.Each(one); one(A, "thecollective")
   local l = A.sv.global.copies; table.insert(l, 1, c); l[13] = nil
 end
@@ -16,6 +16,7 @@ local function dress(a, x)
   for path, v in pairs(x.v or {}) do a:Set(path, A.Copy(v)) end
   a.db.pos, a.db.ties = A.Copy(x.pos or {}), A.Copy(x.ties or {}); a.db.look = x.look or "custom"; a.Tidy(a.db)
   if a.cfg.check then A.Try(a.cfg.check, a.db) end
+  for key, p in pairs(a.pieces or {}) do if p.o.back and not a.db.pos[key] then local knows; for _, k in ipairs(p.o.keep or {}) do if x.v and x.v[k] ~= nil then knows = true end end if not knows then p.o.back() end end end          -- (saved before a piece could stand on its own)
   a:PlaceAll(); a:Changed("look")
 end
 function S.Copies() local o = {}; for _, c in ipairs(A.sv.global.copies) do if c.who == A.char then o[#o + 1] = c end end return o end
@@ -58,7 +59,7 @@ function S.KeepLayout(name)
   name = strtrim(name or ""):sub(1, 32)
   if name == "" or S.Layout(name) then return false end
   local o = {}
-  S.Each(function(a, slug) local v = {}; for path in pairs(a.lookKeys) do if path ~= "pos" then v[path] = A.Copy(a:Get(path)) end end o[slug] = { v = v, pos = A.Copy(a.db.pos), ties = A.Copy(a.db.ties), look = a:Look(a.db.look) and a.db.look or "custom" } end)
+  S.Each(function(a, slug) local v = {}; for path in pairs(a.lookKeys) do if path ~= "pos" then v[path] = A.Copy(a:Get(path)) end end for path in pairs(a.keepKeys or {}) do v[path] = A.Copy(a:Get(path)) end o[slug] = { v = v, pos = A.Copy(a.db.pos), ties = A.Copy(a.db.ties), look = a:Look(a.db.look) and a.db.look or "custom" } end)
   o.thecollective = { v = {}, pos = A.Copy(A.db.pos), ties = A.Copy(A.db.ties), look = "custom" }
   A.sv.global.layouts[name] = o; A.db.layout = name; A:Changed("layout")
   return true
@@ -149,8 +150,9 @@ local bar, side, grid, undo, was, intro
 local LOGO = A.MEDIA .. "logo"
 local function conf() local g = A.sv.global; if type(g.layoutGrid) ~= "table" then g.layoutGrid = { on = true, snap = false, size = 32 } end local c = g.layoutGrid; c.size = A.Clamp(tonumber(c.size) or 32, 8, 64); return c end
 local function sizeOf(m) if m.addon.SizeOf then local v, d = m.addon:SizeOf(m); return v, d end end          -- (an addon can be one version behind)
-local function spots() local o = {}; for id, m in pairs(hub.movers) do if m.addon.db then o[id] = { A.Copy(m.addon.db.pos[m.key]), A.Copy(m.addon.db.ties[m.key]), sizeOf(m) } end end return o end
-local function put(o) for id, x in pairs(o) do local m = hub.movers[id]; if m then m.addon.db.pos[m.key], m.addon.db.ties[m.key] = A.Copy(x[1]), A.Copy(x[2]); if x[3] and sizeOf(m) ~= x[3] then m.addon:Set(m.o.size, x[3]) end end end S.Each(function(a) a:PlaceAll() end); A:PlaceAll(); A:FitBoxes(); C_Timer.After(0.05, function() A:FitBoxes(); if side then side:Read() end end) end
+local function extra(m) local o; for _, l in ipairs({ m.o.free or {}, m.o.keep or {} }) do for _, k in ipairs(l) do o = o or {}; o[k] = m.addon:Get(k) end end return o end
+local function spots() local o = {}; for id, m in pairs(hub.movers) do if m.addon.db then o[id] = { A.Copy(m.addon.db.pos[m.key]), A.Copy(m.addon.db.ties[m.key]), (sizeOf(m)), extra(m) } end end return o end
+local function put(o) for id, x in pairs(o) do local m = hub.movers[id]; if m then m.addon.db.pos[m.key], m.addon.db.ties[m.key] = A.Copy(x[1]), A.Copy(x[2]); if x[3] and sizeOf(m) ~= x[3] then m.addon:Set(m.o.size, x[3]) end for k, v in pairs(x[4] or {}) do if m.addon:Get(k) ~= v then m.addon:Set(k, v) end end end end S.Each(function(a) a:PlaceAll() end); A:PlaceAll(); A:FitBoxes(); C_Timer.After(0.05, function() S.Each(function(a) a:PlaceAll() end); A:FitBoxes(); if side then side:Read() end end) end
 local watched, noted = {}, nil
 local function watch(a)          -- (one step back = one drag, not each pixel of it)
   if watched[a] then return end
@@ -159,7 +161,7 @@ local function watch(a)          -- (one step back = one drag, not each pixel of
 end
 function noted() if not S.editing or S.quiet then return end local t = GetTime(); if not was.t or t - was.t > 0.6 then undo[#undo + 1] = was.o; if #undo > 40 then table.remove(undo, 1) end end was.o, was.t = spots(), t; if side then side:Read() end end
 -- a size changed at the side is a step of its own
-local function resized() if not S.editing or S.quiet then return end local now = spots(); for id, x in pairs(now) do local y = was.o[id]; if y and y[3] ~= x[3] then noted() return end end end
+local function resized() if not S.editing or S.quiet then return end local now = spots(); for id, x in pairs(now) do local y = was.o[id]; local diff = y and y[3] ~= x[3]; for k, v in pairs(y and x[4] or {}) do if not y[4] or y[4][k] ~= v then diff = true end end if diff then noted() return end end end
 local function drawGrid()
   local c = conf()
   hub.gridSnap = S.editing and c.snap and c.size or nil
@@ -202,6 +204,10 @@ function S.ResetPlaces()
     if m.addon.db then
       local at, tie, d = home(m); local v = sizeOf(m); if v and d and d ~= v then m.addon:Set(m.o.size, d) end
       m.addon.db.ties[m.key] = tie and A.Copy(tie) or nil; m.addon.db.pos[m.key] = at and { at[1], at[2] } or nil
+      local o = own and type(own[m.addon.cfg.slug]) == "table" and own[m.addon.cfg.slug].v; local knows
+      for k in pairs(extra(m) or {}) do if o and o[k] ~= nil then m.addon:Set(k, o[k]); knows = true end end
+      if not o then local s, look = l and l.set[m.addon.cfg.slug], nil; look = s and m.addon.Look and m.addon:Look(s[1]) or nil; for _, k in ipairs(m.o.free or {}) do if k ~= m.o.size then local v = s and s.v and s.v[k] or look and look.values and look.values[k]; if v == nil then v = m.addon.cfg.defaults[k] end if v ~= nil and m.addon:Get(k) ~= v then m.addon:Set(k, v) end end end end
+      if m.o.back and not at and not knows then m.o.back() end
     end
   end
   S.Each(function(a) a:PlaceAll() end); A:PlaceAll(); S.quiet = nil
@@ -244,9 +250,11 @@ local function buildEdit()
   b("Put back", 131, -67, function(q) q.addon:ResetPlace(q.key) end)
   side.h = U.Text(pb, 11, "soft"); side.h:SetPoint("TOPLEFT", 0, -98); side.h:SetWidth(256); side.h:SetWordWrap(true)
   side.s = U.Scroll(side); side.l = A.E.Lines(side.s, 256, function() C_Timer.After(0.05, function() A:FitBoxes(); if S.editing then resized(); side:Read() end end) end); side.l.fold = true
+  -- what a piece wants open at the top, above every category (list.top = how many lines)
+  side.up = U.Scroll(side); side.up:SetPoint("TOPLEFT", 12, -40); side.up:SetPoint("RIGHT", -8, 0); side.lu = A.E.Lines(side.up, 256, function() C_Timer.After(0.05, function() A:FitBoxes(); if S.editing then side:Read() end end) end)
   side.set = U.Button(side, "All settings of this addon", 256, function() local q = p(); if q then local slug = q.addon.cfg.slug; S.Edit(false); if S.Open then S.Open(slug == A.cfg.slug and "map" or slug) end end end, 26); side.set:SetPoint("BOTTOMLEFT", 12, 12)
   -- as high as what is open, never higher than the screen
-  local function size() local y = side.open and 206 or 72; pb:SetShown(side.open or false); ph.sign:SetText(side.open and "-" or "+"); side.s:ClearAllPoints(); side.s:SetPoint("TOPLEFT", 12, -y); side.s:SetPoint("BOTTOMRIGHT", -8, 46); side:SetHeight(math.min(y + (side.has and side.l.h + 4 or 0) + 46, UIParent:GetHeight() - 120)) end
+  local function size() local u = side.hasUp and side.lu.h + 6 or 0; side.up:SetShown(u > 0); side.up:SetHeight(math.max(u, 1)); ph:ClearAllPoints(); ph:SetPoint("TOPLEFT", 12, -40 - u); pb:ClearAllPoints(); pb:SetPoint("TOPLEFT", 12, -70 - u); local y = (side.open and 206 or 72) + u; pb:SetShown(side.open or false); ph.sign:SetText(side.open and "-" or "+"); side.s:ClearAllPoints(); side.s:SetPoint("TOPLEFT", 12, -y); side.s:SetPoint("BOTTOMRIGHT", -8, 46); side:SetHeight(math.min(y + (side.has and side.l.h + 4 or 0) + 46, UIParent:GetHeight() - 120)) end
   side.l.sized = function() if side.of then size() end end
   -- beside its box, on the side with room
   local function beside(q)
@@ -259,9 +267,11 @@ local function buildEdit()
     local q = p(); side:SetShown(S.editing and q ~= nil or false); if not q then side.of = nil return end
     if side.of ~= q.id then
       side.of = q.id; side.open = false; beside(q)          -- (another box: every category closed)
-      local list, a = A.E.PanelOf(q); side.has = list ~= nil and #list > 0; side.s:SetShown(side.has)
+      local list, a = A.E.PanelOf(q); local n = list and list.top or 0; side.hasUp = n > 0
+      if n > 0 then local up, rest = {}, {}; for i, o in ipairs(list) do table.insert(i <= n and up or rest, o) end side.lu:Fill(q.id, up, a); list = rest end
+      side.has = list ~= nil and #list > 0; side.s:SetShown(side.has)
       if side.has then if list[1][1] ~= "head" then list = A.Copy(list); table.insert(list, 1, { "head", "Settings" }) end side.l:Fill(q.id, list, a) end
-    elseif side.has then side.l:Read() end
+    else if side.has then side.l:Read() end if side.hasUp then side.lu:Read() end end
     size()
     side.t:SetText(q.label); if not side.x.box:HasFocus() then side.x.box:SetText(tostring(A.Round(q.nowx or 0))) end if not side.y.box:HasFocus() then side.y.box:SetText(tostring(A.Round(q.nowy or 0))) end
     side.tie.text:SetText(q.addon.db.ties[q.key] and "Untie" or "Tie to..."); if not hub.tying then side.h:SetText("Arrow keys move it one step, with Shift ten.") end

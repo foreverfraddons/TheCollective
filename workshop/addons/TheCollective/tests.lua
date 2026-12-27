@@ -333,3 +333,14 @@ W.Wait(3); local N, h = A.S.N, A.hub.addons; A.db.buttons.took = false; A.db.but
 N.Choose("menu", "bar"); W.Wait(0.4); local t = h.tidbits; local function word() for _, b in ipairs(t.db.bars) do for _, g in ipairs({ "left", "mid", "right" }) do for i, id in ipairs(b[g]) do if id == "menu" then return b[g], i end end end end end
 local g, i = word(); assert(g); table.remove(g, i); t:Changed("bars"); W.Wait(0.4); assert(not word()); A:Fire("SCREEN"); W.Wait(0.6); assert(word(), "back")
 assert(t.M.Ruled()); A:Set("on", false); W.Wait(0.3); assert(not t.M.Ruled() and not h.freshpaint.M.Ruled())
+
+--# the experience bar is gone right after the login too; the panel of a bar has its buttons open at the top; own layouts keep the chat's place and size
+--LOAD Keyline
+--LOAD BlahBlah
+CreateFrame("Frame", "StatusTrackingBarManager", UIParent)
+--START
+W.Wait(0.5); assert(A.db.hideXP and not StatusTrackingBarManager:IsVisible(), "hidden at login")
+W.Wait(3); local S, h = A.S, A.hub; local b = h.addons.blahblah; assert(S.Edit(true)); local k = h.movers["keyline:bar1"]; h.addons.keyline:PickBox(k); W.Wait(0.2)
+local side; for _, f in ipairs({ UIParent:GetChildren() }) do if f.ph and f.pb then side = f end end assert(side:IsVisible() and side.up:IsVisible() and side.hasUp); local n = 0; for _, r in ipairs(side.lu.now) do if r:IsShown() then n = n + 1; assert(r.o[1] == "button") end end assert(n == 2, n); for _, r in ipairs(side.l.now) do assert(r.o[2] ~= "Settings") end
+local _, _, _, _, y1 = side.up:GetPoint(1); local _, _, _, _, y2 = side.ph:GetPoint(1); assert(y1 > y2, "above Place"); h.addons.keyline:PickBox(h.movers["blahblah:box"]); W.Wait(0.2); assert(not side.up:IsShown())
+b:MoveTo("box", 100, 100); b:Set("h", 333); W.Wait(1); S.KeepLayout("mine"); b:MoveTo("box", -50, 0); b:Set("h", 200); W.Wait(0.3); S.ResetPlaces(); W.Wait(0.3); assert(b.db.pos.box[1] == 100 and b.db.h == 333, b.db.h); S.Edit(false); b:Set("follow", true); W.Wait(0.2); S.UseLayout("mine"); W.Wait(0.3); assert(not b.db.follow and b.db.h == 333 and b.db.pos.box[1] == 100)

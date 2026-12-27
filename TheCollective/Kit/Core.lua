@@ -208,6 +208,7 @@ function A:Default(path) local t, k = walk(A.cfg.defaults, path); return t and t
 
 -- ---------------------------------------------------------------- looks: ready-made ones, and your own on top
 A.lookKeys = {}
+A.keepKeys = {}          -- (sizes and such of the pieces: not part of a look, but of your own layout)
 function A:Look(id)
   for _, l in ipairs(A.cfg.looks) do if l.id == id then return l end end
 end
@@ -233,6 +234,7 @@ function A:KeepLayout(name)
   if name == "" or name == "custom" or A:Look(name) then return false end
   local values = {}
   for path in pairs(A.lookKeys) do values[path] = A.Copy(A:Get(path)) end
+  if next(A.keepKeys) then values.pos = A.Copy(A.db.pos); for path in pairs(A.keepKeys) do values[path] = A.Copy(A:Get(path)) end end          -- (a size or a stand without its place would jump)
   values.ties = values.pos and A.Copy(A.db.ties) or nil
   values.round, values.ed = A.db.round, A.Copy(A.db.ed)          -- (your own layouts keep the roundness and what you changed in the editor)
   A.sv.layouts[name] = values

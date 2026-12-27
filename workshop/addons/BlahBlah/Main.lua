@@ -119,7 +119,23 @@ local function build()
   end
   box:SetScript("OnEnter", A.Wake)
   box:SetSize(460, 240)
-  A:Piece("box", box, "Blah Blah", -690, -380, { size = "w", on = function() return not A.db.follow end, docked = function() local cf = rawget(_G, "ChatFrame1"); return A.db.follow and cf ~= nil and cf:GetRect() ~= nil end })
+  A:Piece("box", box, "Blah Blah", -690, -380, { size = "w", placed = function() if A.Typing then A.Typing() end end, free = { "w", "h" }, keep = { "follow" }, resize = function(w, h) box:SetSize(w, h) end, panel = function() return A.PANEL end,
+    undock = function() local x, y = A.Spot(box); local w, h = box:GetSize(); local d = A.db; d.w, d.h = A.Clamp(A.Round(w), 260, 1000), A.Clamp(A.Round(h), 100, 800); if x then d.pos.box = { A.Round(x), A.Round(y) } end box:ClearAllPoints(); box:SetSize(d.w, d.h); d.follow = false; A:Place("box"); A:Changed("follow") end, back = function() A:Set("follow", true); if A:Live() and A.Dress then A.Dress() end end, docked = function() local cf = rawget(_G, "ChatFrame1"); return A.db.follow and cf ~= nil and cf:GetRect() ~= nil end })
+end
+-- the typing box comes along when our box stands somewhere else than the game's chat, and goes home when it doesn't
+local homes = {}
+function A.Typing()
+  local mine = A:Live() and box and not A.db.follow and hush ~= "log"
+  for i = 1, 20 do
+    local e = rawget(_G, "ChatFrame" .. i .. "EditBox"); local f = rawget(_G, "ChatFrame" .. i)
+    if type(e) == "table" and e.GetNumPoints then
+      if mine and (i == 1 or type(f) == "table" and f.isDocked) then
+        if not homes[e] then local p = {}; for n = 1, e:GetNumPoints() do p[n] = { e:GetPoint(n) } end homes[e] = p end
+        local low = (P(box:GetBottom()) or 100) < 36; e:ClearAllPoints()
+        if low then e:SetPoint("BOTTOMLEFT", box, "TOPLEFT", 0, 0); e:SetPoint("BOTTOMRIGHT", box, "TOPRIGHT", 0, 0) else e:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, 0); e:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, 0) end
+      elseif homes[e] then e:ClearAllPoints(); for _, p in ipairs(homes[e]) do e:SetPoint(unpack(p)) end homes[e] = nil end
+    end
+  end
 end
 local function dress()
   local d = A.db
@@ -137,8 +153,9 @@ local function dress()
   m:SetFont(STANDARD_TEXT_FONT, d.font, d.style == "air" and "OUTLINE" or ""); m:SetSpacing(d.gap); m:SetFading(d.style == "air"); m:SetTimeVisible(60); m:SetFadeDuration(6); m:SetShadowOffset(1, -1)
   box.sideLine:SetShown(list); box.sideLine:ClearAllPoints(); box.sideLine:SetPoint("TOPLEFT", 108, -4); box.sideLine:SetPoint("BOTTOMLEFT", 108, 4); box.sideLine:SetWidth(1)
   for i, s in ipairs(box.side) do s:SetShown(d.side ~= "off"); s:ClearAllPoints(); s:SetPoint(d.side == "left" and "TOPLEFT" or "TOPRIGHT", d.side == "left" and 4 or -4, -topH - (i - 1) * 24) end
-  tabsDraw()
+  tabsDraw(); A.Typing()
 end
+A.Dress = dress
 -- the game's chat keeps working underneath; we only make it see-through (and its tabs deaf) while ours is up
 local veiled, watched, busy, boxes = {}, {}, {}, {}
 local function fade(n, on)
@@ -183,7 +200,7 @@ end
 -- the combat log looked at as a tab ("Keep the game's Combat Log tab"): then the game's own chat is there, with all its tabs, until you leave it
 local function logOpen() local f = rawget(_G, "ChatFrame2"); return A.db.log and type(f) == "table" and f.isDocked and f:IsShown() and true or false end
 local waiting
-local function sync() if not (A:Live() and box and hush) then return end local l = logOpen(); hush = not l and true or "log"; quiet(not l); box:SetShown(not l) end
+local function sync() if not (A:Live() and box and hush) then return end local l = logOpen(); hush = not l and true or "log"; quiet(not l); box:SetShown(not l); A.Typing() end
 local function soon() if waiting then return end waiting = true; C_Timer.After(0, function() waiting = nil; sync() end) end
 A:On("PLAYER_ENTERING_WORLD", function() soon() end)
 local function hook()
@@ -201,7 +218,7 @@ function A.OnRefresh()
   if not box then build(); L.Load(); refill() end
   hook(); hush = true; sync(); dress(); refill(); A.Wake()
 end
-function A.OnOff() job = A:Stop(job); if box then box:Hide() end if hush then hush = nil; quiet(false) end if copyWin then copyWin:Hide() end end
+function A.OnOff() job = A:Stop(job); if box then box:Hide() end if hush then hush = nil; quiet(false) end if copyWin then copyWin:Hide() end A.Typing() end
 function A.OnArrange() end
 A:Always("PLAYER_LOGOUT", function() if A.db and A:Live() then L.Save() end end)
 A.hub.onStage = A.hub.onStage or {}; A.hub.onStage.blahblah = function() if A:Live() and box then refill() end end
@@ -226,12 +243,13 @@ local function tabsPage(row)
 end
 local pct = function(v) return ("%d%%"):format(v * 100 + 0.5) end
 local pages = {
-  { name = "The box", { "text", function() return "The game's own chat keeps running underneath, and you type where you always type." end }, { "toggle", "follow", "Sit where the game's chat is", hint = "Move and size it in the game's own edit mode. The typing box stays where it belongs." }, { "slider", "w", "Width", 260, 1000, 10, show = function() return not A.db.follow end }, { "slider", "h", "Height", 100, 800, 10, show = function() return not A.db.follow end }, { "slider", "back", "Background", 0, 1, 0.05, pct }, { "slider", "font", "Letters", 9, 24, 1 }, { "slider", "gap", "Space between lines", 0, 12, 1 }, { "choice", "side", "Bar with buttons", { { "right", "Right" }, { "left", "Left" }, { "off", "None" } } }, { "toggle", "tabsUp", "Tabs above the lines", show = function() return A.db.style ~= "list" end }, { "toggle", "log", "Keep the game's Combat Log tab", hint = "Drag that tab out and the combat log gets a window of its own. Then you can switch this off again: the window stays." } },
+  { name = "The box", { "text", function() return "The game's own chat keeps running underneath, and you type where you always type." end }, { "toggle", "follow", "Sit where the game's chat is", hint = "Each character has its own place for that one. Drag or pull our box in the Layout Editor and it has a place of its own, kept in your profile. The typing box comes along." }, { "slider", "w", "Width", 260, 1000, 10, show = function() return not A.db.follow end }, { "slider", "h", "Height", 100, 800, 10, show = function() return not A.db.follow end }, { "slider", "back", "Background", 0, 1, 0.05, pct }, { "slider", "font", "Letters", 9, 24, 1 }, { "slider", "gap", "Space between lines", 0, 12, 1 }, { "choice", "side", "Bar with buttons", { { "right", "Right" }, { "left", "Left" }, { "off", "None" } } }, { "toggle", "tabsUp", "Tabs above the lines", show = function() return A.db.style ~= "list" end }, { "toggle", "log", "Keep the game's Combat Log tab", hint = "Drag that tab out and the combat log gets a window of its own. Then you can switch this off again: the window stays." } },
   { name = "Tabs", { "text", "What each tab shows. New lines are counted on a tab until you look." }, { "custom", 200, tabsPage }, { "button", function() if #A.db.tabs < 8 then table.insert(A.db.tabs, tab("New", "say")); A:Changed("tabs") end end, "Another tab", "Add" } },
   { name = "Lines", { "choice", "stamp", "Time", { { "24", "18:05" }, { "12", "06:05" }, { "off", "None" } } }, { "choice", "short", "Channel names", { { "full", "As the game writes them" }, { "short", "Short" }, { "one", "Only the number or letter" } } }, { "toggle", "links", "Web links you can click", hint = "A click opens a small box to copy from." }, { "toggle", "fold", "Fold loot and money into one line" },
     { "toggle", "mark", "Mark where I left off", hint = "When you go away, a line is drawn. Back again, one click takes you there." }, { "toggle", "alert", "Light up lines with my name" }, { "custom", 44, function(row) local t = U.Text(row, 13); t:SetPoint("LEFT", 14, 0); t:SetText("Also with these words"); local e = U.Edit(row, 330, "words, with commas, then Enter", function(v) A:Set("words", v) end); e:SetPoint("RIGHT", -14, 0); function e:Read() if not e.box:HasFocus() then e.box:SetText(A.db.words) end end return e end, show = function() return A.db.alert end }, { "toggle", "alertSound", "With a sound", show = function() return A.db.alert end } },
   { name = "Quiet and kept", { "toggle", "fade", "Fade when nobody talks" }, { "slider", "delay", "After", 5, 120, 5, function(v) return v .. " s" end, show = function() return A.db.fade end }, { "slider", "faint", "What stays of it", 0, 0.9, 0.05, pct, show = function() return A.db.fade end }, { "slider", "keep", "Lines kept over a reload", 0, 1000, 50 }, { "toggle", "keepWhispers", "Whispers too" }, { "button", function() wipe(L.all); A.sv.global.hist = nil; A:Changed("hist") end, "Forget every line", "Forget" } },
 }
+A.PANEL = {}; for i = 2, 9 do A.PANEL[i - 1] = pages[1][i] end
 local function preview(parent)
   local f = CreateFrame("Frame", nil, parent); f.bg = U.Round(f, "bg", 0.85); f.bg:SetAllPoints(); f.edge = U.Round(f, "line", 1, "BORDER", "edge"); f.edge:SetAllPoints(); f:SetPoint("CENTER"); f.t, f.l = {}, {}
   local EX = { { "|cff7d766c18:05|r  |cffaaaaff[Party] |cfff48cbaTamsin|r: ready when you are|r" }, { "|cff7d766c18:05|r  |cff40ff40[Guild] |cffaad372Oswin|r: anyone for Scarlet Monastery?|r" }, { "|cff7d766c18:06|r  |cfff0c060[Party] |cffc69b6dBorin|r: Fatedfr, can you pull?|r" }, { "|cff7d766c18:06|r  Loot and money: 5 items, 1|cfff0c060g|r 12|cffc7c7cfs|r  |cffe0a87f[Show]|r" }, { "|cff7d766c18:07|r  |cffffc0c0[2. Trade] Hollis: |cff7fb8e0[www.example.com]|r|r" } }
@@ -245,5 +263,5 @@ local function preview(parent)
       f.l[i]:SetFont(STANDARD_TEXT_FONT, math.min(d.font, 15), d.style == "air" and "OUTLINE" or ""); f.l[i]:SetText(s); f.l[i]:ClearAllPoints(); f.l[i]:SetPoint("TOPLEFT", list and 118 or 12, (d.tabsUp and not list and -30 or -10) - (i - 1) * (math.min(d.font, 15) + 5 + math.min(d.gap, 5))); f.l[i]:SetPoint("RIGHT", -10, 0); f.l[i]:SetAlpha(d.style == "air" and 0.4 + i * 0.12 or 1) end
   end
 end
-A:Setup({ name = "Blah Blah", slug = "blahblah", rev = 7, version = "0.2.4", rivals = { "EllesmereUIChat", "Chattynator", "Prat-3.0", "Glass", "PavChat", "BazChat", "ElvUI" }, slash = { "blah", "blahblah" }, words = "copy, find", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 160, open = { tabs = true }, check = check, quiet = { PLAYER_LOGOUT = true },
+A:Setup({ name = "Blah Blah", slug = "blahblah", rev = 8, version = "0.2.5", rivals = { "EllesmereUIChat", "Chattynator", "Prat-3.0", "Glass", "PavChat", "BazChat", "ElvUI" }, slash = { "blah", "blahblah" }, words = "copy, find", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 160, open = { tabs = true }, check = check, quiet = { PLAYER_LOGOUT = true },
   command = function(w, rest) if not A:Live() then return end if w == "copy" then A.Copy_("") return true elseif w == "find" then A.Copy_(rest) return true end end })
