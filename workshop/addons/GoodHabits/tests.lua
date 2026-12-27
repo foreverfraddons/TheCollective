@@ -59,7 +59,7 @@ for i, n in ipairs({ "Tamsin", "Borin", "Flagged", "Mate" }) do W.units["namepla
 W.keys = {}; ClearOverrideBindings = function() assert(not W.combat, "blocked"); W.keys = {} end; SetOverrideBindingClick = function(_, _, k, b) assert(not W.combat); W.keys[k] = b end; C_ChatInfo = C_ChatInfo or {}; C_ChatInfo.PerformEmote = function(e, n) W.said = (W.said or "") .. e .. ">" .. n .. " " end
 --START
 W.auras.nameplate1 = { { name = "Fortitude", spellId = 1243 } }; A:Set("courtKey", "F8"); A:Set("h.giveBuff", true); W.Wait(0.6); local box, btn, rows = A.N.view()
-assert(btn:IsShown() and btn.who == "Tamsin" and btn:GetAttribute("macrotext"):find("Fortitude%(Rank 3%)") and btn:GetAttribute("macrotext"):find("/cleartarget"), tostring(btn:GetAttribute("macrotext"))); assert(W.keys.F8 == "GoodHabitsGive" and btn.why:GetText():find("lower rank"))
+assert(btn:IsShown() and btn.who == "Tamsin" and btn:GetAttribute("macrotext"):find("Fortitude\n") and btn:GetAttribute("macrotext"):find("/cleartarget"), tostring(btn:GetAttribute("macrotext"))); assert(W.keys.F8 == "GoodHabitsGive" and btn.why:GetText():find("lower rank"))
 W.auras.nameplate1 = { { name = "Fortitude", spellId = 1245 } }; W.Wait(0.6); assert(btn.who == "Borin" and btn:GetAttribute("macrotext"):find("Rank 2"), "a rank they can take"); W.auras.nameplate2 = { { name = "Prayer", spellId = 21562 } }; W.Wait(0.6); assert(not btn:IsShown() and W.keys.F8 == nil, "nobody left: flagged and group don't count")
 A:Set("h.buffBack", true); A:Set("h.thank", true); W.auras.nameplate1, W.auras.nameplate2 = {}, {}; W.Wait(0.2); W.Event("UNIT_AURA", "player", { isFullUpdate = false, addedAuras = { { isHelpful = true, duration = 1800, sourceUnit = "nameplate2" }, { isHelpful = true, duration = 12, sourceUnit = "nameplate1" } } }); W.Event("UNIT_AURA", "player", { isFullUpdate = false, addedAuras = { { isHelpful = true, duration = 1800, sourceUnit = "nameplate2" } } })
 W.Wait(2.5); assert(btn.who == "Borin" and btn.why:GetText():find("buffed you"), "back first"); assert(W.said == "THANK>Borin ", tostring(W.said)); W.Run(btn, "PostClick", "LeftButton", false); W.Wait(0.6); assert(btn.who == "Tamsin", "then the next")
@@ -69,3 +69,24 @@ assert(btn:GetAttribute("macrotext"):find("^/cleartarget\n/targetexact Tamsin\n"
 W.keys = {}; W.known[7731] = true; W.spells[7731] = { name = "Fishing" }; ClearOverrideBindings = function() W.keys = {} end; SetOverrideBinding = function(_, _, k, a) W.keys[k] = a end; SetOverrideBindingClick = function(_, _, k, b) W.keys[k] = b end
 --START
 A:Set("fishBtn", true); A:Set("h.fish", true); W.Wait(0.3); assert(GoodHabitsFish:IsShown() and GoodHabitsFish:GetAttribute("type") == "spell" and GoodHabitsFish.t:GetText() == "Cast"); A:Set("fishKey", "F"); W.Wait(0.2); W.Event("UNIT_SPELLCAST_CHANNEL_START", "player", "x", 7731); assert(GoodHabitsFish.t:GetText() == "Reel in: F" and GoodHabitsFish:GetAttribute("type") == nil); W.Event("UNIT_SPELLCAST_CHANNEL_STOP", "player", "x", 7731); assert(GoodHabitsFish:GetAttribute("type") == "spell"); W.Fight(true); assert(not GoodHabitsFish:IsShown()); W.Fight(false); assert(GoodHabitsFish:IsShown()); A:Set("fishBtn", false); W.Wait(0.2); assert(not GoodHabitsFish:IsShown())
+--# thanks: each person has a rest of five minutes of their own
+do
+  A:Set("on", true); A:Set("h.thank", true); W.units.nameplate1 = { name = "Tamsin", class = "MAGE", level = 40, hp = 100, hpMax = 100, player = true }; W.units.nameplate2 = { name = "Borin", class = "PRIEST", level = 40, hp = 100, hpMax = 100, player = true }; W.Wait(0.3)
+  UnitInParty = function() return false end; UnitInRaid = function() return false end; C_ChatInfo = C_ChatInfo or {}; local n, real = {}, C_ChatInfo.PerformEmote or function() end; C_ChatInfo.PerformEmote = function(e, who) n[who] = (n[who] or 0) + 1; return real(e, who) end
+  local function buff(u) W.Event("UNIT_AURA", "player", { isFullUpdate = false, addedAuras = { { isHelpful = true, duration = 1800, sourceUnit = u } } }); W.Wait(2.5) end
+  buff("nameplate1"); buff("nameplate1"); buff("nameplate2"); assert(n.Tamsin == 1 and n.Borin == 1, "each once " .. tostring(n.Tamsin) .. tostring(n.Borin))
+  W.Wait(280); buff("nameplate1"); assert(n.Tamsin == 1, "still resting"); W.Wait(20); buff("nameplate1"); assert(n.Tamsin == 2, "again after five minutes"); C_ChatInfo.PerformEmote = real
+end
+--# courtesies aim at both names, see people by themselves, and put the game's switch back
+do
+  W.player.class = "PRIEST"; W.player.level = 40; W.spells[1243] = { name = "Fortitude", rank = "Rank 1", lvl = 1 }; W.known[1243] = true; C_Spell.GetSpellLevelLearned = function(id) return W.spells[id] and W.spells[id].lvl or 0 end
+  UnitIsPVP = function() return false end; UnitInParty = function() return false end; UnitInRaid = function() return false end; UnitCanAssist = function(_, u) return UnitIsFriend("player", u) end
+  W.units.nameplate1 = { name = "Tamsin", second = "Greyhollow", class = "WARRIOR", level = 40, hp = 100, hpMax = 100 }; W.auras.nameplate1 = {}
+  W.cvars.nameplateShowFriendlyPlayers = "0"; W.cvars.nameplateShowOnlyNameForFriendlyPlayerUnits = "0"
+  A:Set("on", true); A:Set("h.giveBuff", true); W.Wait(1); local b = GoodHabitsGive
+  assert(W.cvars.nameplateShowFriendlyPlayers == "1" and W.cvars.nameplateShowOnlyNameForFriendlyPlayerUnits == "1", "names on")
+  assert(b.who == "Tamsin Greyhollow", tostring(b.who)); assert(b:GetAttribute("macrotext"):find("/targetexact Tamsin Greyhollow\n/cast [@target,help,nodead] Fortitude\n", 1, true), b:GetAttribute("macrotext")); assert(b.name:GetText() == "Tamsin")
+  assert(A:Arrange(true)); W.Wait(0.2); assert(A.pieces.courtesy.box:IsShown(), "in layout mode"); assert(A.E.PanelOf(A.pieces.courtesy)); A:Arrange(false)
+  A:Set("court.size", 60); W.Wait(0.3); assert(b:GetWidth() == 60)
+  A:Set("h.giveBuff", false); W.Wait(0.5); assert(W.cvars.nameplateShowFriendlyPlayers == "0" and W.cvars.nameplateShowOnlyNameForFriendlyPlayerUnits == "0", "put back")
+end

@@ -387,7 +387,7 @@ function E.Page(row)
   -- is this part switched on: by its own setting (o.on), and not hidden here
   local function isOn(p) return not get(P.kind, p.id, "hide") and (not p.o.on or p.o.on.get(P.kind) and true or false) end
   local pick = U.Choice(strip, 190, function() local o = { { ALL, "The whole thing" } }; for _, p in ipairs(obj() and obj().parts or {}) do o[#o + 1] = { p.id, p.label .. (isOn(p) and "" or " (off)") } end return o end, function() return P.part end, function(v) P.part = v; P:Draw() end); pick:SetPoint("LEFT")
-  local tip = U.Text(strip, 11, "soft"); tip:SetPoint("LEFT", pick, "RIGHT", 10, 0); tip:SetPoint("RIGHT"); tip:SetWordWrap(false); tip:SetText("Click a part, or beside them for the frame. Pull the gold handles to size it.")
+  local tip = U.Text(strip, 11, "soft"); tip:SetPoint("LEFT", pick, "RIGHT", 10, 0); tip:SetPoint("RIGHT"); tip:SetWordWrap(false); tip:SetText("Click a part, or beside it for the whole frame.")
   -- the side: everything about the chosen part. Its own settings first, then its place and look
   local S, IN = { was = {} }, SIDE - 16
   S.t = U.Text(side, 15, "accent", true); S.t:SetPoint("TOPLEFT", 0, -4); S.t:SetPoint("RIGHT", -50, 0); S.t:SetWordWrap(false)

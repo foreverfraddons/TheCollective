@@ -170,10 +170,16 @@ local function preview(box)
   local b, pics = {}, { 136048, 135826, 132333, 136026, 135990, 132179, 136105, 136075, 136052, 135963, 132316, 132337 }
   for i = 1, 24 do b[i] = CreateFrame("Frame", nil, box); K.Dress(b[i]) end
   local KEY = { "1", "2", "3", "4", "5", "6", "SHIFT-1", "SHIFT-2", "SHIFT-3", "Q", "E", "BUTTON4" }
+  local none = U.Text(box, 13, "soft"); none:SetPoint("CENTER")
   return function()
     local c = A.db.bars[A.db.now]
-    local n, per = c.n, math.min(c.per, c.n)
-    local rows = math.ceil(n / per)
+    -- the stance bar and the pet bar: what is really on them now
+    local real = A.db.now == 11 and {} or A.db.now == 12 and {} or nil
+    if A.db.now == 11 then for i = 1, GetNumShapeshiftForms() or 0 do local pic, on = GetShapeshiftFormInfo(i); real[i] = { pic, A.Plain(on) == true, (GetBindingKey("SHAPESHIFTBUTTON" .. i)) } end
+    elseif A.db.now == 12 and UnitExists("pet") then for i = 1, 10 do local name, pic, token, on, _, auto = GetPetActionInfo(i); if type(name) ~= "nil" then real[#real + 1] = { A.Plain(token) and A.Plain(pic) and rawget(_G, pic) or pic, A.Plain(on) == true, (GetBindingKey("BONUSACTIONBUTTON" .. i)), A.Plain(auto) == true } end end end
+    none:SetShown(real ~= nil and #real == 0); none:SetText(A.db.now == 11 and "This character has no stances or forms." or "You have no pet out. Its bar shows here as soon as you do.")
+    local n = real and #real or c.n; local per = math.max(1, math.min(c.per, n))
+    local rows = math.max(1, math.ceil(n / per))
     local tall = c.size * (A.db.keys == "line" and 1.3 or 1) + c.gap
     if per < 4 then per = math.min(n, 12); rows = 1 end                    -- (a tall bar lies down in the picture)
     local k = math.min(1.2, ((box:GetWidth() or 700) - 40) / (per * (c.size + c.gap)), ((box:GetHeight() or 130) - 16) / (rows * tall))
@@ -188,6 +194,9 @@ local function preview(box)
         K.Lit(x, i == 5); x.icon:SetVertexColor(U.Hex(i == 3 and A.db.wash and A.db.far or i == 7 and A.db.wash and "6f8fd8" or "ffffff"))
         if i == 4 then x.cd:SetCooldown(GetTime() - 3, 11) else x.cd:Clear() end
         x.icon:SetDesaturated(i == 4 and A.db.grey); x.up:SetShown(i == 6 and A.db.ranks); x.n:SetText(i == 8 and "12" or "")
+        if real then          -- (nothing made up here)
+          local r = real[i]; x.icon:SetTexture(r[1]); K.ShowKey(x, r[3]); x.far, x.lit, x.on = nil, nil, r[2] or nil; K.Lit(x, r[4] == true); K.Line(x); x.icon:SetVertexColor(1, 1, 1); x.icon:SetDesaturated(false); x.cd:Clear(); x.up:Hide(); x.n:SetText("")
+        end
       end
     end
   end
@@ -197,7 +206,7 @@ local function barSize() local p = "bars." .. A.db.now .. ".size"; return { func
 local editor = { grip = function(_, id) if id == "*" then local g = barSize(); return { w = g, h = g } end end, parts = { key = { "keys", "range", "far" }, line = { "keys", "glow", "lit", "range", "far" }, n = { "numbers" }, word = { "words" }, up = { "ranks" }, halo = { "glow", "lit" } }, kinds = { { "button", "Button" } }, make = function(h) local f = CreateFrame("Frame", nil, h); f:SetPoint("CENTER"); K.Dress(f); return f end, size = function() return now().size, now().size * 1.35 end,
   draw = function(x) K.Size(x, now().size, now().size); x:SetSize(now().size, x.tall); x.icon:SetTexture(136048); x.icon:Show(); K.ShowKey(x, "SHIFT-1"); x.lit = true; K.Lit(x, true); x.up:Show(); x.n:SetText("12"); x.word:SetText("Macro") end,
   rows = function() return { { "choice", "shape", "Shape", { { "key", "Key" }, { "square", "Square" }, { "rounded", "Rounded" }, { "circle", "Circle" }, { "six", "Six sides" }, { "cut", "Cut corners" } } }, { "choice", "keys", "Keys", { { "line", "On a line" }, { "corner", "In the corner" }, { "none", "Not shown" } } }, { "slider", "bars.1.size", "Size of bar 1", 20, 90, 1 }, { "toggle", "ranks", "Star for a higher rank" } } end }
-A:Setup({ editor = editor, name = "Keyline", slug = "keyline", rev = 6, version = "0.4.1", rivals = { "EllesmereUIActionBars", "Bartender4", "Dominos", "ElvUI" }, slash = { "keyline", "kl" }, words = "keys", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, check = check,
+A:Setup({ editor = editor, name = "Keyline", slug = "keyline", rev = 7, version = "0.4.2", rivals = { "EllesmereUIActionBars", "Bartender4", "Dominos", "ElvUI" }, slash = { "keyline", "kl" }, words = "keys", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, check = check,
   command = function(word) if word == "keys" then if K.binding then K.Binding(false) else K.Quick() end; return true end end,
   start = function()
     A:Safe("build", function()

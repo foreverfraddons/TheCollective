@@ -419,7 +419,7 @@ function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a or 1, GetRG
 W.player = { name = "Fatedfr", realm = "Emberfall", class = "SHAMAN", level = 42, money = 1234567, hp = 1800, hpMax = 2400, power = { [0] = 1500 }, powerMax = { [0] = 3000 }, ptype = 0, ptoken = "MANA" }
 W.units = {}
 local function U(u) if u == "player" then return W.player end return W.units[u] end
-function UnitName(u) local x = U(u); if x then return x.name, x.realm ~= W.player.realm and x.realm or nil end end
+function UnitName(u) local x = U(u); if x then return x.name, x.second or x.realm ~= W.player.realm and x.realm or nil end end
 UnitNameUnmodified = UnitName
 function GetRealmName() return W.player.realm end
 function UnitExists(u) return U(u) ~= nil end

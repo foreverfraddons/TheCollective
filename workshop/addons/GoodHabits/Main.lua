@@ -1,7 +1,7 @@
 -- Good Habits: settings. The switches can be read as a list, as tiles or as sentences.
 local _, A = ...
 local U, H = A.UI, A.H
-local defaults = { h = {}, keep = 0, guildBank = false, stock = {}, view = "moment", feedLook = "receipt", feedRows = 5, feedStay = 12, feedFoot = true, fishKey = "", fishBtn = false, courtKey = "", courtBtn = true, giveExtra = {}, healSpell = 0, healAt = 50, noPvp = true, thankHow = "THANK", crossSize = 26, crossThick = 2, crossColour = "e0a87f", crossFight = true,
+local defaults = { h = {}, keep = 0, guildBank = false, stock = {}, view = "moment", feedLook = "receipt", feedRows = 5, feedStay = 12, feedFoot = true, fishKey = "", fishBtn = false, courtKey = "", courtBtn = true, courtSee = true, court = { size = 44, font = 13, words = "right", w = 190, h = 24 }, giveExtra = {}, healSpell = 0, healAt = 50, noPvp = true, thankHow = "THANK", crossSize = 26, crossThick = 2, crossColour = "e0a87f", crossFight = true,
   textSize = 18, inviteGuild = false }
 for _, h in ipairs(H.list) do defaults.h[h.id] = false end
 local LOOKS = { { "receipt", "Receipt" }, { "tags", "Tags" }, { "plain", "Plain text" } }
@@ -152,12 +152,6 @@ local function on(id) return function() return A.db.h[id] end end
 local function gives() return A.db.h.giveBuff or A.db.h.buffBack end
 local function kind() return gives() or A.db.h.heal end
 local THANKS2 = { { "THANK", "Thank" }, { "BOW", "Bow" }, { "SALUTE", "Salute" }, { "CHEER", "Cheer" }, { "WAVE", "Wave" }, { "HUG", "Hug" } }
--- it sees people by their name bars: the game's own switch for those
-local function plates(row)
-  local t = U.Text(row, 13); t:SetPoint("LEFT", 14, 8); t:SetText("Name bars over friendly players")
-  local h = U.Text(row, 11, "soft"); h:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -2); h:SetText("The game's own setting. Off, it only sees your target and whom you point at.")
-  local c = U.Check(row, function() return C_CVar.GetCVar("nameplateShowFriendlyPlayers") == "1" end, function(v) if InCombatLockdown() then A:Print("after the fight.") else C_CVar.SetCVar("nameplateShowFriendlyPlayers", v and "1" or "0") end end); c:SetPoint("RIGHT", -14, 0); return c
-end
 local pages = {
   { name = "Habits", { "choice", "view", "Show them as", { { "moment", "A list, by moment" }, { "tiles", "Tiles" }, { "say", "Sentences" } } }, { "custom", 400, views },
     { "button", function() for _, h in ipairs(H.list) do A.db.h[h.id] = false end A:Changed("h") end, "Everything off, as on the first day", "Switch all off" } },
@@ -175,7 +169,7 @@ local pages = {
     { "text", function() local id = A.N.Healing(); return id and "Heals with " .. C_Spell.GetSpellName(id) .. "." or "Your class has no heal for others." end, show = on("heal") }, { "slider", "healAt", "Heal strangers under", 10, 90, 5, function(v) return v .. "%" end, show = on("heal") },
     { "edit", function(v) local i = C_Spell.GetSpellInfo(tonumber(v) or v); if i then A:Set("healSpell", i.spellID) else A:Print("you don't know a spell with that name.") end end, "Heal with another spell", "Name, then Enter", show = on("heal") },
     { "toggle", "noPvp", "Leave people alone who are flagged for PvP", hint = "Helping them would flag you as well.", show = kind }, { "choice", "thankHow", "Say thanks with", THANKS2, show = on("thank") },
-    { "custom", 48, plates, show = kind },
+    { "toggle", "courtSee", "Show the names of friendly players as name bars", hint = "The game lets an addon see only people whose names it draws that way. It is put back when you switch the habit off. Without it only your target and whom you point at count.", show = function() return A.db.h.giveBuff or A.db.h.heal end },
     { "head", "In a fight", show = function() return A.db.h.cross or A.db.h.text end }, { "toggle", "crossFight", "Crosshair only in a fight", show = on("cross") }, { "slider", "crossSize", "Crosshair size", 8, 80, 2, show = on("cross") }, { "slider", "crossThick", "Crosshair thickness", 1, 8, 1, show = on("cross") }, { "colour", "crossColour", "Crosshair colour", show = on("cross") },
     { "slider", "textSize", "Combat text size", 12, 36, 1, show = on("text") },
     { "head", "Friends", show = on("invite") }, { "toggle", "inviteGuild", "Guildmates count as friends", show = on("invite") } },
@@ -204,7 +198,12 @@ end
 function A.OnRefresh() H.Sync(true); H.Cross(); H.FeedDraw(); if H.on.fish then A:Safe("fish", H.SetKey) end A.N.Refresh() end
 function A.OnOff() H.Sync(false) end
 function A.OnArrange(on) A.N.Refresh(); if on and A.db.h.feed then H.Add("Silk Cloth", 132905, "ffffff", "x1", 7); H.Add("Cinderwake Blade", 135349, "a94bf2", "x2", 1) end H.FeedDraw() end
-local editor = { parts = { icon = { "feedLook" }, text = { "feedLook", "feedStay", "feedRows" } }, kinds = { { "line", "A line of the loot feed" } }, make = function(h) local x = H.Row(h); x:SetPoint("CENTER"); return x end, size = function() return 228, 22 end,
-  draw = function(x) x.icon:SetTexture(135349); x.icon:SetShown(A.db.feedLook ~= "plain"); x.text:SetText("Cinderwake Blade"); x.text:SetTextColor(U.Hex("a94bf2")); x.text:ClearAllPoints(); x.text:SetPoint("LEFT", A.db.feedLook ~= "plain" and 24 or 4, 0); x.bg:SetShown(A.db.feedLook == "tags"); A:Fit(x, "line") end,
-  rows = function() return { { "toggle", "h.feed", "Show what came in" }, { "toggle", "feedFoot", "What you make an hour" } } end }
-A:Setup({ editor = editor, name = "Good Habits", slug = "goodhabits", rev = 5, version = "0.4.1", mine = { ["h.restock"] = true, stock = true, keep = true, fishKey = true, courtKey = true }, slash = { "habits", "goodhabits" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 134, open = { stock = true, giveExtra = true }, check = function(db) for i = #db.giveExtra, 1, -1 do local v = db.giveExtra[i]; if type(v) ~= "number" or v < 1 or v > 2147483647 or v ~= math.floor(v) or i > 10 then table.remove(db.giveExtra, i) end end if db.healSpell < 0 or db.healSpell > 2147483647 or db.healSpell ~= math.floor(db.healSpell) then db.healSpell = 0 end db.thankHow = tostring(db.thankHow):match("^%u+$") or "THANK" end })
+local WORDS = { { "right", "Right of it" }, { "left", "Left of it" }, { "under", "Under it" }, { "none", "None" } }
+-- the courtesy button and a row of somebody hurt, in the editor and in the layout
+local COURT = { { "slider", "court.size", "Size of the button", 24, 96, 1 }, { "slider", "court.font", "Letters", 9, 24, 1 }, { "choice", "court.words", "Name and reason", WORDS }, { "toggle", "courtBtn", "Show the button", hint = "Off: only the key does it." }, { "toggle", "courtSee", "See people by their name bars" }, { "slider", "court.w", "Width of a row", 90, 400, 2, show = function() return A.db.h.heal end }, { "slider", "court.h", "Height of a row", 16, 48, 1, show = function() return A.db.h.heal end } }
+local HURT = { { "slider", "court.w", "Width", 90, 400, 2 }, { "slider", "court.h", "Height", 16, 48, 1 }, { "slider", "healAt", "Heal strangers under", 10, 90, 5, function(v) return v .. "%" end } }
+local function own(k) return k == "courtesy" and COURT or k == "hurt" and HURT or nil end
+local editor = { grip = function(k, id) if id ~= "*" then return end if k == "courtesy" then return { w = "court.size", h = "court.size" } elseif k == "hurt" then return { w = "court.w", h = "court.h" } end end, part = function(k) return own(k) end, parts = function(k) return k == "line" and { icon = { "feedLook" }, text = { "feedLook", "feedStay", "feedRows" } } or {} end, kinds = { { "line", "A line of the loot feed" }, { "courtesy", "Courtesy button" }, { "hurt", "Somebody hurt" } }, make = function(h, k) if k ~= "line" then return A.N.Make(h, k) end local x = H.Row(h); x:SetPoint("CENTER"); return x end, size = function(k) local c = A.db.court; if k == "courtesy" then return c.size + 8 + c.font * 10.5, c.size + 30 elseif k == "hurt" then return c.w, c.h end return 228, 22 end,
+  draw = function(x, k) if k ~= "line" then return A.N.Draw(x, k) end x.icon:SetTexture(135349); x.icon:SetShown(A.db.feedLook ~= "plain"); x.text:SetText("Cinderwake Blade"); x.text:SetTextColor(U.Hex("a94bf2")); x.text:ClearAllPoints(); x.text:SetPoint("LEFT", A.db.feedLook ~= "plain" and 24 or 4, 0); x.bg:SetShown(A.db.feedLook == "tags"); A:Fit(x, "line") end,
+  rows = function(k) return own(k) or { { "toggle", "h.feed", "Show what came in" }, { "toggle", "feedFoot", "What you make an hour" } } end }
+A:Setup({ editor = editor, name = "Good Habits", slug = "goodhabits", rev = 6, version = "0.4.2", mine = { ["h.restock"] = true, stock = true, keep = true, fishKey = true, courtKey = true }, slash = { "habits", "goodhabits" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 134, open = { stock = true, giveExtra = true }, check = function(db) local c = db.court; for n, q in pairs({ size = { 24, 96, 44 }, font = { 9, 24, 13 }, w = { 90, 400, 190 }, h = { 16, 48, 24 } }) do c[n] = type(c[n]) == "number" and c[n] == c[n] and A.Clamp(c[n], q[1], q[2]) or q[3] end if not ({ right = 1, left = 1, under = 1, none = 1 })[c.words] then c.words = "right" end for i = #db.giveExtra, 1, -1 do local v = db.giveExtra[i]; if type(v) ~= "number" or v < 1 or v > 2147483647 or v ~= math.floor(v) or i > 10 then table.remove(db.giveExtra, i) end end if db.healSpell < 0 or db.healSpell > 2147483647 or db.healSpell ~= math.floor(db.healSpell) then db.healSpell = 0 end db.thankHow = tostring(db.thankHow):match("^%u+$") or "THANK" end })

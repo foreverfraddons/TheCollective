@@ -55,3 +55,9 @@ local e = B.bars[1].b[3]; W.slots[e.slot] = nil; K.Paint(e); assert(e, "an empty
 W.held = { "spell", 1, "spell", 403 }; W.Event("CURSOR_CHANGED"); W.Wait(1); assert(K.holding and e:GetAlpha() == 1 and e.free:IsShown() and e.freeEdge:IsShown()); assert(B.bars[1]:GetAlpha() == 1, B.bars[1]:GetAlpha())
 W.held = nil; W.Event("CURSOR_CHANGED"); W.Wait(3); assert(not K.holding and e:GetAlpha() == 0 and not e.free:IsShown() and B.bars[1]:GetAlpha() < 0.1)
 W.held = { "money", 5 }; W.Event("CURSOR_CHANGED"); assert(not K.holding, "money can not"); W.held = { "macro", 1 }; W.Event("ACTIONBAR_SHOWGRID"); assert(K.holding, "grid"); W.Fight(true); assert(not K.holding, "fight"); assert(W.blocked == 0, "blocked"); W.Event("CURSOR_CHANGED"); assert(not K.holding); W.Fight(false); W.Wait(0.1); assert(K.holding, "again"); A:Set("on", false); W.Wait(0.2); assert(not K.holding, "off"); W.held = nil
+
+--# the pictures of the stance bar and the pet bar show what is really on them
+W.forms = { { 132349, true, true, 2457 }, { 132341, false, true, 71 } }; A:ToggleWindow(); W.Wait(0.3); local page = A.window.body.collectivePage
+local function shown() local n, pics = 0, {}; local function walk(f) for _, k in ipairs({ f:GetChildren() }) do if k.icon and k.up and k:IsVisible() then n = n + 1; pics[n] = k.icon:GetTexture() end walk(k) end end walk(A.window); return n, pics end
+for i, t in ipairs(page.tabs) do page:Open(i); W.Wait(0.1); if A.window:IsShown() then A.db.now = 11; A:Changed("now"); W.Wait(0.3); local n, p = shown(); if n > 0 and n ~= 1 then assert(n == 2 and p[1] == 132349, "stances " .. n .. " " .. tostring(p[1])); A.db.now = 12; A:Changed("now"); W.Wait(0.3); assert(shown() == 0, "no pet, no pet bar"); A.db.now = 1; A:Changed("now"); W.Wait(0.2); break end end end
+A:ToggleWindow()

@@ -39,13 +39,21 @@ function N.Healing()
   for _, id in ipairs(N.HEAL[class()] or {}) do if ranks(id) then return id end end
 end
 -- a person outside your group you can help right now: their full name, or nil
+-- (on Forever everybody has two names, and the game wants both with its own sign between them: "First Second")
+local function full(u)
+  local n, second = UnitName(u); n, second = P(n), P(second)
+  if not n or n == "" then return end
+  local C = rawget(_G, "Constants"); local sign = C and C.CharacterNameSeparatorConsts and C.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR or " "
+  return second and second ~= "" and n .. sign .. second or n, n
+end
+N.Full = full
+local calls = {}          -- (the full name -> what to call them on the button)
 local function person(u)
   if not UnitExists(u) or P(UnitIsPlayer(u)) ~= true or P(UnitIsUnit(u, "player"), true) or not P(UnitCanAssist("player", u), false) then return end
   if P(UnitIsDeadOrGhost(u), true) or P(UnitIsConnected(u), true) == false or P(UnitInParty(u), false) or P(UnitInRaid(u), false) then return end
   if A.db.noPvp and P(UnitIsPVP(u), false) and not P(UnitIsPVP("player"), false) then return end          -- (helping them would make you a target too)
-  local n, realm = UnitName(u); n, realm = P(n), P(realm)
-  if not n or n == "" then return end
-  return realm and realm ~= "" and n .. "-" .. realm or n
+  local who, n = full(u); if who then calls[who] = n end
+  return who
 end
 N.Person = person
 local function near(id, u) return P(C_Spell.IsSpellInRange(id, u)) == true end
@@ -75,7 +83,7 @@ function N.Wants(u, who)
       if best and near(best.id, u) and P(C_Spell.IsSpellUsable(best.id)) ~= false then
         have = have or auras(u); if not have then return end
         local theirs, whole = have[n], g[2] and have[C_Spell.GetSpellName(g[2]) or ""]
-        if not whole and (not theirs or P(C_Spell.GetSpellLevelLearned(theirs), 99) < best.level) then return best.id, n, best.rank, theirs ~= nil end
+        if not whole and (not theirs or P(C_Spell.GetSpellLevelLearned(theirs), 99) < best.level) then return best.id, n, best ~= l[#l] and best.rank or nil, theirs ~= nil end          -- (your highest needs no rank in the line)
       end
     end
   end
@@ -91,25 +99,72 @@ local function macro(u, who, spell, rank)
 end
 local STEP = {}
 local function hurt() local at = A.db.healAt; if not STEP[at] then local c = C_CurveUtil.CreateCurve(); c:SetType(Enum.LuaCurveType.Step); c:AddPoint(0, 1); c:AddPoint(at / 100, 0); STEP[at] = c end return STEP[at] end
+-- how the button and a row look: the same here and in the editor
+local function face(b)
+  b.glow = b:CreateTexture(nil, "BACKGROUND"); b.glow:SetTexture(U.M .. "glow"); b.glow:SetBlendMode("ADD"); U.Wear(b.glow, "gold", 0.8, "tint")
+  b.pic = U.Icon(b, 44); b.pic:SetPoint("CENTER"); b.edge = U.Edge(b, "gold", 1)
+  b.name = U.NameText(b, 13); b.name:SetWordWrap(false); b.why = U.WorldText(b, 11, "soft"); b.why:SetWordWrap(false)
+  A:Part(b, "pic", "Icon", b.pic, { noSize = true, noMove = true }); A:Part(b, "glow", "Glow", b.glow, { noMove = true }); A:Part(b, "name", "Name", b.name, { text = true }); A:Part(b, "why", "Why them", b.why, { text = true })
+end
+local function hurtFace(r)
+  -- (always there, faintly, so you never click on something you can't see; bright when they are hurt)
+  r.back = U.Round(r, "bg", 0.55); r.dim = U.NameText(r, 12); r.dim:SetWordWrap(false); r.dim:SetAlpha(0.45)
+  r.in_ = CreateFrame("Frame", nil, r); r.in_:SetAllPoints(); r.in_:EnableMouse(false)
+  r.bar = U.Bar(r.in_, "4fb85a", 0.9); r.line = U.Edge(r.bar, "bad", 1)
+  r.pic = U.Icon(r.in_, 22); r.name = U.NameText(r.bar, 12); r.name:SetWordWrap(false)
+  A:Part(r, "pic", "Icon", r.pic); A:Part(r, "bar", "Health bar", r.bar, { noSize = true }); A:Part(r, "name", "Name", r.name, { text = true })
+end
+function N.Dress(b, kind)
+  local d = A.db.court
+  if kind == "courtesy" then
+    local s, right = d.size, d.words ~= "left"
+    b:SetSize(s, s); b.pic:SetSize(s, s); b.glow:ClearAllPoints(); b.glow:SetPoint("TOPLEFT", -s * 0.41, s * 0.41); b.glow:SetPoint("BOTTOMRIGHT", s * 0.41, -s * 0.41)
+    b.name:SetFont(STANDARD_TEXT_FONT, d.font, "OUTLINE"); b.why:SetFont(U.FONT, math.max(8, d.font - 2), "OUTLINE"); b.name:SetWidth(d.font * 10.5); b.why:SetWidth(d.font * 10.5)
+    b.name:ClearAllPoints(); b.why:ClearAllPoints()
+    if d.words == "under" then b.name:SetPoint("TOP", b, "BOTTOM", 0, -4); b.why:SetPoint("TOP", b.name, "BOTTOM", 0, -2) else local a, z = right and "LEFT" or "RIGHT", right and "RIGHT" or "LEFT"; b.name:SetPoint("BOTTOM" .. a, b, z, right and 8 or -8, 1); b.why:SetPoint("TOP" .. a, b, z, right and 8 or -8, -2) end
+    local j = d.words == "under" and "CENTER" or right and "LEFT" or "RIGHT"; b.name:SetJustifyH(j); b.why:SetJustifyH(j)
+    b.name:SetShown(d.words ~= "none"); b.why:SetShown(d.words ~= "none")
+  else
+    local w, h = d.w, d.h
+    b:SetSize(w, h); b.pic:SetSize(h - 2, h - 2); b.pic:ClearAllPoints(); b.pic:SetPoint("LEFT")
+    b.back:ClearAllPoints(); b.back:SetPoint("TOPLEFT", h + 1, 0); b.back:SetPoint("BOTTOMRIGHT"); b.bar:ClearAllPoints(); b.bar:SetPoint("TOPLEFT", h + 1, 0); b.bar:SetPoint("BOTTOMRIGHT")
+    local f = math.max(8, math.floor(h / 2)); b.name:SetFont(STANDARD_TEXT_FONT, f, "OUTLINE"); b.dim:SetFont(STANDARD_TEXT_FONT, f, "")
+    b.dim:ClearAllPoints(); b.dim:SetPoint("LEFT", h + 7, 0); b.dim:SetPoint("RIGHT", -6, 0); b.name:ClearAllPoints(); b.name:SetPoint("LEFT", 6, 0); b.name:SetPoint("RIGHT", -6, 0)
+  end
+  A:Fit(b, kind)
+end
+-- for the editor: the same thing without the click
+function N.Make(h, kind) local f = CreateFrame("Frame", nil, h); f:SetPoint("CENTER"); if kind == "courtesy" then face(f) else hurtFace(f) end return f end
+function N.Draw(f, kind)
+  N.Dress(f, kind)
+  if kind == "courtesy" then f.pic:SetTexture(135932); f.name:SetText("Tamsin"); f.why:SetText("walks by") else f.pic:SetTexture(136048); f.name:SetText("Hurt stranger"); f.dim:SetText(""); f.bar:SetMinMaxValues(0, 1); f.bar:SetValue(0.35) end
+end
+function N.Lay()          -- (out of a fight only: these are buttons that cast)
+  if not box then return end
+  local d = A.db.court; N.Dress(btn, "courtesy")
+  local under = d.words == "under" and d.font * 2 + 12 or 0
+  for i, r in ipairs(rows) do N.Dress(r, "hurt"); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -d.size - 6 - under - (i - 1) * (d.h + 3)) end
+  box:SetSize(math.max((d.words == "right" or d.words == "left") and d.size + 8 + d.font * 10.5 or d.size, H.on.heal and d.w or 0), d.size + under + (H.on.heal and 5 * (d.h + 3) + 6 or 0))
+end
+-- ---------------------------------------------------------------- the game only shows an addon people whose names it draws as name bars. While you want to help people passing by, those are on for friendly players (their names only)
+local BARS, ONLY = "nameplateShowFriendlyPlayers", "nameplateShowOnlyNameForFriendlyPlayerUnits"
+function N.Names(on)
+  A:Safe("names", function()
+    local g = A.sv.global; g.names = type(g.names) == "table" and g.names or {}; local was = g.names[A.char]          -- (how this character had them)
+    if on and A.db.courtSee then
+      if C_CVar.GetCVar(BARS) ~= "1" then g.names[A.char] = C_CVar.GetCVar(ONLY) or "0"; C_CVar.SetCVar(ONLY, "1"); C_CVar.SetCVar(BARS, "1") end
+    elseif was then g.names[A.char] = nil; C_CVar.SetCVar(BARS, "0"); C_CVar.SetCVar(ONLY, was) end
+  end)
+end
 local function build()
   if box then return end
   box = CreateFrame("Frame", "GoodHabitsCourtesy", UIParent, "SecureHandlerStateTemplate"); box:SetSize(190, 60); box:SetFrameStrata("MEDIUM"); box:EnableMouse(false)
-  btn = secure("GoodHabitsGive", box); btn:SetSize(44, 44); btn:SetPoint("TOPLEFT")
-  btn.glow = btn:CreateTexture(nil, "BACKGROUND"); btn.glow:SetTexture(U.M .. "glow"); btn.glow:SetBlendMode("ADD"); btn.glow:SetPoint("TOPLEFT", -18, 18); btn.glow:SetPoint("BOTTOMRIGHT", 18, -18); U.Wear(btn.glow, "gold", 0.8, "tint")
-  btn.pic = U.Icon(btn, 44); btn.pic:SetPoint("CENTER"); btn.edge = U.Edge(btn, "gold", 1)
-  btn.name = U.NameText(btn, 13); btn.name:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE"); btn.name:SetPoint("TOPLEFT", btn, "TOPRIGHT", 8, -5); btn.name:SetWidth(136); btn.name:SetWordWrap(false)
-  btn.why = U.WorldText(btn, 11, "soft"); btn.why:SetPoint("TOPLEFT", btn.name, "BOTTOMLEFT", 0, -3)
-  btn:HookScript("PostClick", function() if btn.who then N.given[btn.who .. btn.spell] = GetTime() + 20; N.back[btn.who] = nil; C_Timer.After(0.2, N.Look) end end)          -- (then the next one gets a turn)
+  btn = secure("GoodHabitsGive", box); btn:SetPoint("TOPLEFT"); face(btn)
+  btn:HookScript("PostClick", function() if btn.who then N.given[btn.who .. btn.spell] = GetTime() + 3; N.asked = { btn.who, btn.spell, GetTime() + 5 }; C_Timer.After(0.2, N.Look) end end)          -- (then the next one gets a turn; when the spell really went off, for longer)
   U.Hint(btn, "Courtesy", "One click casts it on the person it names, and gives you your own target back.")
   rows = {}
   for i = 1, 5 do
-    local r = secure("GoodHabitsHeal" .. i, box); rows[i] = r; r:SetSize(190, 24); r:SetPoint("TOPLEFT", 0, -50 - (i - 1) * 27)
-    -- (always there, faintly, so you never click on something you can't see; bright when they are hurt)
-    r.back = U.Round(r, "bg", 0.55); r.back:SetPoint("TOPLEFT", 25, 0); r.back:SetPoint("BOTTOMRIGHT"); r.dim = U.NameText(r, 12); r.dim:SetPoint("LEFT", 31, 0); r.dim:SetPoint("RIGHT", -6, 0); r.dim:SetWordWrap(false); r.dim:SetAlpha(0.45)
-    r.in_ = CreateFrame("Frame", nil, r); r.in_:SetAllPoints(); r.in_:EnableMouse(false)
-    r.bar = U.Bar(r.in_, "4fb85a", 0.9); r.bar:SetPoint("TOPLEFT", 25, 0); r.bar:SetPoint("BOTTOMRIGHT"); r.line = U.Edge(r.bar, "bad", 1)
-    r.pic = U.Icon(r.in_, 22); r.pic:SetPoint("LEFT"); r.name = U.NameText(r.bar, 12); r.name:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE"); r.name:SetPoint("LEFT", 6, 0); r.name:SetPoint("RIGHT", -6, 0); r.name:SetWordWrap(false)
-    r:Hide()
+    local r = secure("GoodHabitsHeal" .. i, box); rows[i] = r; hurtFace(r); r:Hide()
   end
   RegisterStateDriver(box, "visibility", "[combat]hide;show")
   A:Piece("courtesy", box, "Courtesy button", 300, -60, { on = function() return N.Cast() end })
@@ -123,7 +178,7 @@ end
 local function show(u, who, id, n, rank, better)
   btn.who, btn.spell = who, n
   btn:SetAttribute("macrotext", macro(u, who, n, rank))
-  btn.pic:SetTexture(C_Spell.GetSpellTexture(id)); btn.name:SetText(who:match("^[^%-]+")); btn.why:SetText((N.back[who] and "buffed you" or better and "has a lower rank" or "walks by") .. (A.db.courtKey ~= "" and "  [" .. A.db.courtKey .. "]" or ""))
+  btn.pic:SetTexture(C_Spell.GetSpellTexture(id)); btn.name:SetText(calls[who] or who); btn.why:SetText((N.back[who] and "buffed you" or better and "has a lower rank" or "walks by") .. (A.db.courtKey ~= "" and "  [" .. A.db.courtKey .. "]" or ""))
   btn:SetShown(A.db.courtBtn); keys()
 end
 local TOKENS = { "target", "mouseover" }; for i = 1, 40 do TOKENS[#TOKENS + 1] = "nameplate" .. i end
@@ -155,7 +210,7 @@ function N.Look()
     local w = weak[i]
     if w then
       local _, n = ranks(heal)
-      local short = w[2]:match("^[^%-]+")
+      local short = calls[w[2]] or w[2]
       r.who = w[2]; r:SetAttribute("macrotext", macro(w[1], w[2], n)); r.pic:SetTexture(C_Spell.GetSpellTexture(heal)); r.name:SetText(short); r.dim:SetText(short)
       if w[1] then r.bar:SetMinMaxValues(0, UnitHealthMax(w[1])); r.bar:SetValue(UnitHealth(w[1])); r.in_:SetAlpha(UnitHealthPercent(w[1], false, hurt())) end
       r:Show()
@@ -168,8 +223,9 @@ local function sample()
 end
 function N.Refresh()
   local want = A:Live() and N.Cast()
+  N.Names(A:Live() and (H.on.giveBuff or H.on.heal))
   if want then
-    A:Safe("courtesy", function() build(); btn.is = nil; if A.arranging then sample() else N.Look() end end)
+    A:Safe("courtesy", function() build(); N.Lay(); btn.is = nil; if A.arranging then sample() else N.Look() end end)
     job = job or A:Every(0.4, N.Look)
   else
     job = A:Stop(job)
@@ -184,17 +240,21 @@ local function buffed(fn) return function(unit, info)
   for _, a in ipairs(list) do
     if not A.Secret(a) and P(a.isHelpful) == true and P(a.duration, 0) >= 60 then          -- (a real buff, not a heal that ticks)
       local u = P(a.sourceUnit)
-      if u and P(UnitIsPlayer(u)) == true and not mineToo(u) then local n, realm = UnitName(u); n, realm = P(n), P(realm); if n then fn(realm and realm ~= "" and n .. "-" .. realm or n, u) end end
+      if u and P(UnitIsPlayer(u)) == true and not mineToo(u) then local who = full(u); if who then fn(who, u) end end
     end
   end
 end end
 local off = function() N.Refresh() end
+A:OnUnit("UNIT_SPELLCAST_SUCCEEDED", "player", function(_, _, id)
+  local q = N.asked; if not q or q[3] < GetTime() then return end
+  local n = A.Plain(id) and C_Spell.GetSpellName(id); if n == q[2] then N.given[q[1] .. q[2]] = GetTime() + 20; N.back[q[1]] = nil; N.asked = nil end
+end)
 H.Habit({ id = "giveBuff", moment = "Courtesies", name = "Buff people walking by", about = "A button lights up when somebody near lacks your buff, or has a lower rank. One press each.", On = off, Off = off, courtesy = true })
 H.Habit({ id = "buffBack", moment = "Courtesies", name = "Buff people back", about = "Who buffs you comes first on the same button.", On = off, Off = off, ev = { UNIT_AURA = buffed(function(who) N.back[who] = GetTime() + 60 end) }, courtesy = true })
 H.Habit({ id = "heal", moment = "Courtesies", name = "Heal strangers in trouble", about = "People near you stand in a faint row. It lights up when they are badly hurt: click it.", On = off, Off = off, courtesy = true })
-H.Habit({ id = "thank", moment = "Courtesies", name = "Thank who buffs me", about = "By itself, with an emote. Everybody once in ten minutes, never in a fight.", ev = { UNIT_AURA = buffed(function(who)
+H.Habit({ id = "thank", moment = "Courtesies", name = "Thank who buffs me", about = "By itself, with an emote aimed at that person. The same person at most once in 5 minutes, never in a fight.", ev = { UNIT_AURA = buffed(function(who)
   if (N.thanked[who] or 0) > GetTime() then return end
-  N.thanked[who] = GetTime() + 600
+  N.thanked[who] = GetTime() + 300          -- (each person has a rest of their own)
   C_Timer.After(1 + math.random(), function() if H.on.thank and not InCombatLockdown() and not P(UnitIsDeadOrGhost("player"), false) then A.Try(C_ChatInfo.PerformEmote, A.db.thankHow, who) end end)
 end) } })
 A:On("SPELLS_CHANGED", N.Forget) A:On("SPELL_TEXT_UPDATE", N.Forget)

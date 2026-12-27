@@ -204,9 +204,14 @@ local function screen()          -- the map's middle on the screen, and the scre
 end
 -- how round the corners are, 0 to 10; every look keeps its own
 function M.Round() local m = A.db.map; if m.style == "corner" then return 0 end return A.Clamp(math.floor((tonumber(m.r[m.style]) or 0) + 0.5), 0, 10) end
+-- the looks with bars round the map: there the outside of the whole is rounded, never the map in it. In steps of 4.4; the look with your five has its icons in the corners, so it goes less far
+local PANEL = { five = 6, framed = 10, rail = 10 }
+function M.Shell() local s = A.db.map.style; return PANEL[s] and math.floor(M.Round() * PANEL[s] / 10 + 0.5) or 0 end
+function M.Turn() return PANEL[A.db.map.style] and 0 or M.Round() end          -- (how round the map itself is)
+local function inset(y) local r = M.Shell() * 4.4; if y >= r then return 0 end return math.ceil(r - math.sqrt(r * r - (r - y) ^ 2)) end          -- (how far the corner reaches in, so high above its end)
 local function rim(a)          -- from the middle of the map to its edge, in this direction
   local h, c, s = (Minimap:GetWidth() or 198) / 2, math.abs(math.cos(a)), math.abs(math.sin(a))
-  local d, q = h / math.max(c, s), h - h * M.Round() / 10
+  local d, q = h / math.max(c, s), h - h * M.Turn() / 10
   if d * c > q and d * s > q then local b = q * (c + s); d = b + math.sqrt(math.max(0, b * b - 2 * q * q + (h - q) ^ 2)) end
   return d
 end
@@ -417,21 +422,30 @@ end
 -- ---------------------------------------------------------------- one look
 local function at(f, ...) f:ClearAllPoints(); f:SetPoint(...) end
 local ROUND = "ui-hud-minimap-frame-generic-mask"          -- (the game's own round shape, for when we leave)
-local function mask() local r = M.Round(); Minimap:SetMaskTexture(A.db.map.style == "corner" and A.MEDIA .. "corner" or r > 0 and A.MEDIA .. "mask" .. r or "Interface\\Buttons\\WHITE8X8") end
+local CUT = { five = "t", framed = "f", rail = "s" }
+local function mask()
+  local r, k, s = M.Turn(), M.Shell(), A.db.map.style
+  Minimap:SetMaskTexture(s == "corner" and A.MEDIA .. "corner" or r > 0 and A.MEDIA .. "mask" .. r or k > (s == "rail" and 0 or 5) and A.MEDIA .. "cut" .. CUT[s] .. k or "Interface\\Buttons\\WHITE8X8")
+end
 local function dress()
   local m = A.db.map
   local s = m.style
   W = Minimap:GetWidth() or 198
   local round, corner, bare, rail, fiveS = s == "round", s == "corner", s == "bare", s == "rail", s == "five"
   mask()
-  local turn, alone = M.Round(), round or bare
+  local turn, shell = M.Turn(), M.Shell()
   if turn > 0 then edge.ring:SetTexture(A.MEDIA .. "edge" .. turn) end
   edge.ring:SetShown(turn > 0); U.Wear(edge.ring, m.accent and "accent" or "line", 1, "tint")
   -- (between the bars a rounded map stands on a dark ground, so that the whole stays one piece)
-  M.back:SetShown(turn > 0 and not alone)
-  for i = 1, 4 do edge.sq[i]:SetShown(not corner and not (alone and turn > 0)) end edge.sq:Key(m.accent and "accent" or "line")
+  M.back:SetShown(shell > 0); edge.out:SetShown(shell > 0)
+  if shell > 0 then
+    local lead = rail and 28 or 0; local g = shell * 4.4 + 1; M.back:ClearAllPoints(); M.back:SetPoint("TOPLEFT", Minimap, -lead, rail and 0 or BAR); M.back:SetPoint("BOTTOMRIGHT", Minimap, 0, -(fiveS and 18 + TILE + 10 or BAR))
+    M.back.t:SetTexture(A.MEDIA .. "shell" .. shell); M.back.t:SetTextureSliceMargins(g, g, g, g); edge.out:SetTexture(A.MEDIA .. "line" .. shell); edge.out:SetTextureSliceMargins(g, g, g, g)
+    edge.out:ClearAllPoints(); edge.out:SetPoint("TOPLEFT", M.back, -1, 1); edge.out:SetPoint("BOTTOMRIGHT", M.back, 1, -1); U.Wear(edge.out, m.accent and "accent" or "line", 1, "tint")
+  end
+  for i = 1, 4 do edge.sq[i]:SetShown(not corner and turn == 0 and shell == 0) end edge.sq:Key(m.accent and "accent" or "line")
   top:SetAlpha(1); foot:SetAlpha(1); top:ClearAllPoints(); foot:ClearAllPoints()
-  U.Wear(top.bg, "head", (corner or round) and 0 or bare and 0.82 or 1); U.Wear(foot.bg, "head", corner and 0 or bare and 0.82 or 1); foot.edge:SetShown(round); foot.line:SetShown(false)
+  U.Wear(top.bg, "head", (corner or round) and 0 or bare and 0.82 or 1); U.Wear(foot.bg, "head", corner and 0 or bare and 0.82 or 1); if shell > 0 then U.Wear(top.bg, "head", 0); U.Wear(foot.bg, "head", 0) end foot.edge:SetShown(round); foot.line:SetShown(false)
   top:SetShown(not (round or corner)); top:SetHeight(BAR); foot:SetHeight(BAR)
   local lead = rail and 28 or 0
   if bare then top:SetPoint("TOPLEFT", edge); top:SetPoint("TOPRIGHT", edge); foot:SetPoint("BOTTOMLEFT", edge); foot:SetPoint("BOTTOMRIGHT", edge)
@@ -450,22 +464,23 @@ local function dress()
   zone:ClearAllPoints(); xy:ClearAllPoints(); clk:ClearAllPoints(); zone:SetWordWrap(false); zone:SetJustifyH("CENTER")
   for _, f in ipairs({ mail, find, night, pull, clk }) do f:SetParent(edge); f:SetFrameLevel(edge:GetFrameLevel() + 6) end
   zoneF:SetParent(bare and top or edge); zoneF:SetFrameLevel(edge:GetFrameLevel() + 6)
+  local p, low = inset(BAR / 2 + 3), inset(4)          -- (the words stay out of the rounded corners)
   if s == "framed" or bare then
     if bare then for _, f in ipairs({ mail, find, pull }) do f:SetParent(top) end for _, f in ipairs({ night, clk }) do f:SetParent(foot) end end
-    at(find, "LEFT", top, 6, 0); at(mail, "LEFT", find, "RIGHT", 6, 0); at(pull, "RIGHT", top, -6, 0); zone:SetPoint("CENTER", top); zone:SetWidth(W - 92)
-    xy:SetPoint("LEFT", foot, 7, 0); at(night, "RIGHT", foot, -6, 0); clk:SetPoint("RIGHT", night, "LEFT", -5, 0)
+    at(find, "LEFT", top, 6 + p, 0); at(mail, "LEFT", find, "RIGHT", 6, 0); at(pull, "RIGHT", top, -6 - p, 0); zone:SetPoint("CENTER", top); zone:SetWidth(W - 92 - 2 * p)
+    xy:SetPoint("LEFT", foot, 7 + p, 0); at(night, "RIGHT", foot, -6 - p, 0); clk:SetPoint("RIGHT", night, "LEFT", -5, 0)
   elseif fiveS then
-    zone:SetJustifyH("LEFT"); zone:SetPoint("LEFT", top, 7, 0); zone:SetWidth(W - 74); at(night, "RIGHT", top, -6, 0); at(find, "RIGHT", night, "LEFT", -5, 0); at(mail, "RIGHT", find, "LEFT", -5, 0)
+    zone:SetJustifyH("LEFT"); zone:SetPoint("LEFT", top, 7 + p, 0); zone:SetWidth(W - 74 - 2 * p); at(night, "RIGHT", top, -6 - p, 0); at(find, "RIGHT", night, "LEFT", -5, 0); at(mail, "RIGHT", find, "LEFT", -5, 0)
     xy:SetPoint("LEFT", foot, "TOPLEFT", 7, -10); clk:SetPoint("RIGHT", foot, "TOPRIGHT", -7, -10)
-    local gap = (W - 12 - 6 * TILE) / 5
-    for i = 1, 5 do at(quick[i], "BOTTOMLEFT", foot, 6 + (i - 1) * (TILE + gap), 5) end
-    at(pull, "BOTTOMRIGHT", foot, -6 - (TILE - 16) / 2, 5 + (TILE - 16) / 2)
+    local side = math.max(6, low); local gap = (W - 2 * side - 6 * TILE) / 5
+    for i = 1, 5 do at(quick[i], "BOTTOMLEFT", foot, side + (i - 1) * (TILE + gap), 5) end
+    at(pull, "BOTTOMRIGHT", foot, -side - (TILE - 16) / 2, 5 + (TILE - 16) / 2)
   elseif round then
     zone:SetPoint("TOP", foot, 0, -5); zone:SetWidth(foot:GetWidth() - 54); at(night, "LEFT", foot, 6, 8); at(find, "LEFT", foot, 6, -8); at(mail, "RIGHT", foot, -6, 8); at(pull, "RIGHT", foot, -6, -8)
     xy:SetPoint("RIGHT", foot, "BOTTOM", 10, 11); clk:SetPoint("LEFT", xy, "RIGHT", 6, 0)
   elseif rail then
-    at(night, "TOP", top, 0, -8); at(find, "TOP", night, "BOTTOM", 0, -12); at(mail, "TOP", find, "BOTTOM", 0, -12); at(pull, "BOTTOM", top, 0, 8)
-    zone:SetJustifyH("LEFT"); zone:SetPoint("LEFT", foot, 7, 0); zone:SetWidth(W + lead - 112); clk:SetPoint("RIGHT", foot, -7, 0); xy:SetPoint("RIGHT", clk, "LEFT", -9, 0)
+    at(night, "TOP", top, 0, -math.max(8, inset(6))); at(find, "TOP", night, "BOTTOM", 0, -12); at(mail, "TOP", find, "BOTTOM", 0, -12); at(pull, "BOTTOM", top, 0, 8)
+    zone:SetJustifyH("LEFT"); zone:SetPoint("LEFT", foot, 7 + p, 0); zone:SetWidth(W + lead - 112 - 2 * p); clk:SetPoint("RIGHT", foot, -7 - p, 0); xy:SetPoint("RIGHT", clk, "LEFT", -9, 0)
   else
     zone:SetJustifyH("RIGHT"); zone:SetPoint("TOPRIGHT", foot, -8, -2); zone:SetWidth(W)
     at(pull, "BOTTOMRIGHT", foot, -8, 4); at(night, "RIGHT", pull, "LEFT", -6, 0); at(find, "RIGHT", night, "LEFT", -6, 0); clk:SetPoint("RIGHT", find, "LEFT", -8, 0); xy:SetPoint("RIGHT", clk, "LEFT", -8, 0); at(mail, "RIGHT", xy, "LEFT", -8, 0)
@@ -475,8 +490,8 @@ local function dress()
   if m.night then daytime() end
 end
 local function build()
-  edge = CreateFrame("Frame", nil, Minimap); edge:SetAllPoints(); edge:SetFrameLevel(Minimap:GetFrameLevel() + 3); edge.sq = U.Edge(edge, "line", 1, 1, true); edge.ring = edge:CreateTexture(nil, "OVERLAY"); edge.ring:SetAllPoints()
-  M.back = CreateFrame("Frame", nil, edge); M.back:SetAllPoints(Minimap); M.back:SetFrameLevel(math.max(0, Minimap:GetFrameLevel() - 1)); local g = U.Flat(M.back, "head", 1, "BACKGROUND"); g:SetAllPoints()
+  edge = CreateFrame("Frame", nil, Minimap); edge:SetAllPoints(); edge:SetFrameLevel(Minimap:GetFrameLevel() + 3); edge.sq = U.Edge(edge, "line", 1, 1, true); edge.ring = edge:CreateTexture(nil, "OVERLAY"); edge.ring:SetAllPoints(); edge.out = edge:CreateTexture(nil, "OVERLAY"); edge.out:Hide()
+  M.back = CreateFrame("Frame", nil, edge); M.back:SetAllPoints(Minimap); M.back:SetFrameLevel(math.max(0, Minimap:GetFrameLevel() - 1)); M.back.t = M.back:CreateTexture(nil, "BACKGROUND"); M.back.t:SetAllPoints(); U.Wear(M.back.t, "head", 1, "tint")
   local function bar() local f = CreateFrame("Frame", nil, edge); f:SetFrameLevel(edge:GetFrameLevel() + 4); f.bg = U.Round(f, "head"); f.bg:SetAllPoints(); f.edge = U.Round(f, "accent", 1, "BORDER", "edge"); f.edge:SetAllPoints(); f.edge:Hide(); f.line = U.Flat(f, "line", 1, "BORDER"); f.words = CreateFrame("Frame", nil, f); f.words:SetAllPoints(); f.words:SetFrameLevel(f:GetFrameLevel() + 1) return f end
   top, foot = bar(), bar()
   zoneF = CreateFrame("Frame", nil, edge); zoneF:SetSize(1, 1); zoneF:SetPoint("CENTER"); zone = U.WorldText(zoneF, 12, "text", true); xy = U.Text(foot.words, 11, "text")
@@ -489,7 +504,7 @@ local function build()
   D = CreateFrame("Frame", nil, edge); D:SetFrameStrata("HIGH"); D.bg = U.Round(D, "panel", 0.97); D.bg:SetAllPoints(); D.edge = U.Round(D, "accent", 1, "BORDER", "edge"); D.edge:SetAllPoints(); D:Hide()
   D.none = U.Text(D, 11, "soft"); D.none:SetPoint("TOPLEFT", 8, -8); D.none:SetWidth(120); D.none:SetWordWrap(true)
   holder = CreateFrame("Frame", nil, UIParent); holder:SetSize(140, 140); local x, y = A.Spot(Minimap); A:Piece("map", holder, "Minimap", x or 860, y or 440, { on = function() return on == true end, placed = function(px, py, mine) if edge then place(px, py, mine or M.Corner()) end end })
-  local old = rawget(_G, "GetMinimapShape"); function GetMinimapShape() if on then return M.Round() >= 7 and "ROUND" or "SQUARE" end return old and old() or "ROUND" end
+  local old = rawget(_G, "GetMinimapShape"); function GetMinimapShape() if on then return M.Turn() >= 7 and "ROUND" or "SQUARE" end return old and old() or "ROUND" end
   M.gameWheel = Minimap:GetScript("OnMouseWheel") ~= nil          -- (the game zooms by itself: then we only zoom back)
   local function wheel(_, d) if not (on and A.db.map.wheel) then return end if not M.gameWheel then Minimap:SetZoom(A.Clamp((Minimap:GetZoom() or 0) + (d > 0 and 1 or -1), 0, (Minimap:GetZoomLevels() or 6) - 1)) end back = A.db.map.back > 0 and GetTime() + A.db.map.back or nil end
   if M.gameWheel then Minimap:HookScript("OnMouseWheel", wheel) else Minimap:SetScript("OnMouseWheel", wheel) end

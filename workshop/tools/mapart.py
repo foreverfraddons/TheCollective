@@ -29,3 +29,17 @@ def shape(k, line):
     if line: t = 2.6 * S2; d.rounded_rectangle((a + t, a + t, w * S2 - a - 1 - t, w * S2 - a - 1 - t), max(0, r - t), fill=0)
     i = Image.new("RGBA", (w, w), (255, 255, 255, 0)); i.putalpha(m.resize((w, w), Image.LANCZOS)); i.save(f"{out}/{'edge' if line else 'mask'}{k}.tga")
 for k in range(1, 11): shape(k, False); shape(k, True)
+# the looks with bars round the map are rounded at their outside, the whole of it: shellN is that shape, lineN the line on it (radius 4.4 a step).
+# cutXN: what of the map lies inside it when a corner reaches past a bar of 22 (f: at the top and the bottom, t: only at the top, s: with a strip of 28 at its left)
+def outer(k, line):
+    r = 4.4 * k; w = 64 if r <= 29 else 128; m = Image.new("L", (w * S, w * S), 0); d = ImageDraw.Draw(m)
+    d.rounded_rectangle((0, 0, w * S - 1, w * S - 1), r * S, fill=None if line else 255, outline=255 if line else None, width=S)
+    i = Image.new("RGBA", (w, w), (255, 255, 255, 0)); i.putalpha(m.resize((w, w), Image.LANCZOS)); i.save(f"{out}/{'line' if line else 'shell'}{k}.tga")
+def cut(name, k, left, up, down):
+    w, q, side = 128, 6, 198.0; m = Image.new("L", (w * q, w * q), 0); f = w * q / side; r = (4.4 * k + .6) * f
+    ImageDraw.Draw(m).rounded_rectangle((-left * f, -up * f, w * q - 1, w * q - 1 + down * f), r, fill=255)
+    i = Image.new("RGBA", (w, w), (255, 255, 255, 0)); i.putalpha(m.resize((w, w), Image.LANCZOS)); i.save(f"{out}/cut{name}{k}.tga")
+for k in range(1, 11):
+    outer(k, False); outer(k, True); cut("s", k, 28, 0, 22)
+    if k > 5: cut("f", k, 0, 22, 22)
+    if k == 6: cut("t", k, 0, 22, 54)

@@ -76,3 +76,8 @@ if A.cfg.editor and A.cfg.editor.grip then          -- the frame itself can be c
   end end
 end
 for _, r in ipairs({ 0, 3, 12 }) do A:Set("round", r); W.Wait(0.2) end
+--# a box of another addon that knows less than ours does not stop a click in the layout
+if #A.pieceOrder == 0 then return end
+local b = CreateFrame("Button", nil, UIParent); b.edge = { Key = function() end }; function b:Fit() end
+A.hub.movers["other:one"] = { id = "other:one", key = "one", label = "Other", box = b, frame = b, o = {}, addon = A }
+assert(A:Arrange(true)); local k = A.pieceOrder[1]; local picked; A.hub.onPick = function(p) picked = p end; A:PickBox(A.pieces[k]); assert(picked == A.pieces[k], "the panel hears of the click"); A.hub.onPick = nil; A:Arrange(false)
