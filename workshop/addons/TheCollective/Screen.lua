@@ -150,9 +150,9 @@ local bar, side, grid, undo, was, intro
 local LOGO = A.MEDIA .. "logo"
 local function conf() local g = A.sv.global; if type(g.layoutGrid) ~= "table" then g.layoutGrid = { on = true, snap = false, size = 32 } end local c = g.layoutGrid; c.size = A.Clamp(tonumber(c.size) or 32, 8, 64); return c end
 local function sizeOf(m) if m.addon.SizeOf then local v, d = m.addon:SizeOf(m); return v, d end end          -- (an addon can be one version behind)
-local function extra(m) local o; for _, l in ipairs({ m.o.free or {}, m.o.keep or {} }) do for _, k in ipairs(l) do o = o or {}; o[k] = m.addon:Get(k) end end return o end
+local function extra(m) local o; local q = m.o or {}; if not m.addon.Get then return end for _, l in ipairs({ q.free or {}, q.keep or {} }) do for _, k in ipairs(l) do o = o or {}; o[k] = m.addon:Get(k) end end return o end
 local function spots() local o = {}; for id, m in pairs(hub.movers) do if m.addon.db then o[id] = { A.Copy(m.addon.db.pos[m.key]), A.Copy(m.addon.db.ties[m.key]), (sizeOf(m)), extra(m) } end end return o end
-local function put(o) for id, x in pairs(o) do local m = hub.movers[id]; if m then m.addon.db.pos[m.key], m.addon.db.ties[m.key] = A.Copy(x[1]), A.Copy(x[2]); if x[3] and sizeOf(m) ~= x[3] then m.addon:Set(m.o.size, x[3]) end for k, v in pairs(x[4] or {}) do if m.addon:Get(k) ~= v then m.addon:Set(k, v) end end end end S.Each(function(a) a:PlaceAll() end); A:PlaceAll(); A:FitBoxes(); C_Timer.After(0.05, function() S.Each(function(a) a:PlaceAll() end); A:FitBoxes(); if side then side:Read() end end) end
+local function put(o) for id, x in pairs(o) do local m = hub.movers[id]; if m then m.addon.db.pos[m.key], m.addon.db.ties[m.key] = A.Copy(x[1]), A.Copy(x[2]); if x[3] and sizeOf(m) ~= x[3] then m.addon:Set(m.o.size, x[3]) end for k, v in pairs(x[4] or {}) do if m.addon:Get(k) ~= v then m.addon:Set(k, v) end end end end S.Each(function(a) a:PlaceAll() end); A:PlaceAll(); for id in pairs(o) do local m = hub.movers[id]; if m and not m.addon.cfg and m.addon.PlaceAll then A.Try(m.addon.PlaceAll, m.addon) end end A:FitBoxes(); C_Timer.After(0.05, function() S.Each(function(a) a:PlaceAll() end); A:FitBoxes(); if side then side:Read() end end) end
 local watched, noted = {}, nil
 local function watch(a)          -- (one step back = one drag, not each pixel of it)
   if watched[a] then return end
@@ -305,7 +305,7 @@ function S.Edit(on)
   if on == (S.editing == true) then return true end
   if on and not bar then buildEdit() end
   if on then S.Copy("Before the Layout Editor"); undo, was = {}, { o = spots() } end
-  S.editing = on
+  S.editing = on; hub.Moved = on and function() noted() end or nil          -- (for addons outside the shared base: "I was moved", one step back)
   hub.picked = nil
   S.Each(function(a) watch(a); if on and a:Live() then a:Arrange(true, true) elseif a.arranging then a:Arrange(false, true) end end)
   watch(A); if on or A.arranging then A:Arrange(on, true) end

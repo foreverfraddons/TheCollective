@@ -172,6 +172,7 @@ function Texture:SetDesaturated(v) self._grey = peek(v) and true or false end
 function Texture:SetDesaturation(v) self._grey = peek(v) ~= 0 end
 function Texture:SetTextureSliceMargins(l, t, r, b) self._slice = { l, t, r, b } end
 function Texture:SetTextureSliceMode() end
+function Region:AdjustPointsOffset(x, y) for _, p in ipairs(self._pts or {}) do p[4] = (p[4] or 0) + x; p[5] = (p[5] or 0) + y end if W.dirty then W.dirty(self) end end
 function Texture:SetRotation(r) self._rot = num(r, "SetRotation") end
 function Texture:SetGradient(dir, a, b) self._grad = { dir, a, b } end
 function Texture:AddMaskTexture(m) if m == nil or m._kind ~= "MaskTexture" then error("AddMaskTexture needs a mask", 2) end self._masks = self._masks or {}; for _, q in ipairs(self._masks) do if q == m then error("mask twice", 2) end end self._masks[#self._masks + 1] = m end
@@ -281,6 +282,7 @@ function Button:LockHighlight() end function Button:UnlockHighlight() end functi
 function Button:Click(btn, down) if self._enabled == false then return end if self._hooks and self._hooks.PreClick then for _, fn in ipairs(self._hooks.PreClick) do W.call(fn, self, btn or "LeftButton", down) end end W.Run(self, "OnClick", btn or "LeftButton", down or false) end
 inherit(Button, Frame)
 function EditBox:SetFont(f, s, fl) return FontString.SetFont(self, f, s, fl) end function EditBox:SetTextColor() end function EditBox:SetAutoFocus() end function EditBox:SetMaxLetters() end function EditBox:SetNumeric() end function EditBox:SetMultiLine() end function EditBox:SetTextInsets() end function EditBox:SetJustifyH() end
+function EditBox:GetTextColor() return 1, 1, 1, 1 end
 function EditBox:GetText() return self._text or "" end function EditBox:SetText(t) self._text = rawtostring(peek(t) or ""); W.Run(self, "OnTextChanged", false) end function EditBox:GetNumber() return tonumber(self._text) or 0 end
 function EditBox:SetFocus() self._focus = true; W.Run(self, "OnEditFocusGained") end function EditBox:ClearFocus() self._focus = false; W.Run(self, "OnEditFocusLost") end function EditBox:HasFocus() return self._focus == true end function EditBox:HighlightText() end function EditBox:SetCursorPosition() end function EditBox:SetFontObject() self._font, self._size = "Fonts\\FRIZQT__.TTF", 12 end
 inherit(EditBox, Frame)

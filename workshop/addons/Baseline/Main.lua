@@ -6,7 +6,7 @@ local home, list, raid, busy, checking = nil, nil, nil, false, false
 local MOST = 16
 local WHERES = { { "world", "World" }, { "dungeon", "Dungeon" }, { "raid", "Raid" } }
 local KINDS = { { "own", "Your own buffs" }, { "weapon", "Oils, stones, poisons" }, { "food", "Food" }, { "elixir", "Elixirs" }, { "flask", "Flasks" } }
-local defaults = { style = "line", marks = true, names = false, size = 40, w = 320, soon = 5, low = 5, group = true, pet = true, quiet = true, raidList = true, green = 2, lane = { on = true, help = true, word = true, bar = true, calm = false, left = false, when = "target", size = 34, time = 0.9, lineH = 3, lineR = 0, lineOwn = false, lineColour = "e0a87f", glow = 0, glowSize = 10, glowColour = "f0c060" }, own = {}, spells = {}, items = {}, skip = {}, order = {},
+local defaults = { style = "line", marks = true, names = false, size = 40, w = 320, soon = 5, low = 5, group = true, pet = true, quiet = true, raidList = true, green = 2, lane = { on = true, help = true, word = true, bar = true, calm = false, left = false, when = "target", size = 34, time = 0.9, lineH = 3, lineR = -1, lineRound = false, lineOwn = false, lineColour = "e0a87f", glow = 0, glowSize = 10, glowColour = "f0c060" }, own = {}, spells = {}, items = {}, skip = {}, order = {},
   where = { own = { world = true, dungeon = true, raid = true }, weapon = { world = true, dungeon = true, raid = true }, food = { world = true, dungeon = true, raid = true }, elixir = { world = false, dungeon = true, raid = true }, flask = { world = false, dungeon = false, raid = true } } }
 local function look(id, name, about, style, marks, names, size) return { id = id, name = name, about = about, values = { style = style, marks = marks, names = names, size = size } } end
 local looks = {
@@ -15,6 +15,7 @@ local looks = {
 }
 local function check(db)
   A.H.Check(db)
+  if not db.lane.lineRound then db.lane.lineRound = true; if db.lane.lineR == 0 then db.lane.lineR = -1 end end          -- (0.4.2 and before: square unless you chose; now as round as everything else)
   local o = {}
   for _, t in ipairs(db.items) do if type(t) == "table" and type(t.id) == "number" and (t.kind == "food" or t.kind == "elixir" or t.kind == "flask" or t.kind == "weapon") then o[#o + 1] = { id = t.id, kind = t.kind, hand = t.hand == 17 and 17 or t.kind == "weapon" and 16 or nil } end end
   db.items = o
@@ -243,7 +244,7 @@ local pages = {
   { name = "Casting line", { "toggle", "lane.on", "Show what you cast on the line", hint = "The icon moves while you cast, then it is shot down the line." }, { "toggle", "lane.help", "Rotation helper", hint = "Loads what to press next at the start of the line, from your list on the page Rotation." },
     { "text", function() return "Rotation helper: " .. says() end, show = function() return A.db.lane.help end },
     { "choice", "lane.when", "Show it", { { "target", "With an enemy targeted, and in fights" }, { "fight", "In fights and while casting" }, { "always", "Always" } } }, { "slider", "lane.size", "Size of the icons", 18, 64, 1 }, { "slider", "lane.time", "Time down the line", 0.4, 2.5, 0.1, function(v) return ("%.1f s"):format(v) end }, { "slider", "w", "Length of the line", 120, 700, 10 },
-    { "head", "The line" }, { "slider", "lane.lineH", "Thickness", 1, 24, 1 }, { "slider", "lane.lineR", "Roundness", 0, 11, 1, function(v) return v == 0 and "Square" or tostring(v) end, show = function() return A.db.lane.lineH >= 4 end }, { "toggle", "lane.lineOwn", "A colour of its own" }, { "colour", "lane.lineColour", "Colour", show = function() return A.db.lane.lineOwn end },
+    { "head", "The line" }, { "slider", "lane.lineH", "Thickness", 1, 24, 1 }, { "slider", "lane.lineR", "Roundness", -1, 12, 1, function(v) return v < 0 and "As all" or v == 0 and "Square" or tostring(v) end, show = function() return A.db.lane.lineH >= 2 end }, { "toggle", "lane.lineOwn", "A colour of its own" }, { "colour", "lane.lineColour", "Colour", show = function() return A.db.lane.lineOwn end },
     { "slider", "lane.glow", "Glow", 0, 100, 5, function(v) return v == 0 and "none" or v .. "%" end }, { "slider", "lane.glowSize", "Size of the glow", 2, 24, 1, show = function() return A.db.lane.glow > 0 end }, { "colour", "lane.glowColour", "Colour of the glow", show = function() return A.db.lane.glow > 0 end }, { "head", "While you cast" },
     { "toggle", "lane.left", "Shoot to the left" }, { "toggle", "lane.bar", "Thin bar with the cast's time" }, { "toggle", "lane.word", "The word Next" }, { "toggle", "lane.calm", "Calm", hint = "No shaking, growing or glowing tails." } },
   { name = "Rotation", { "toggle", "lane.help", "Rotation helper", hint = "Shows the next spell at the start of the casting line." }, { "text", function() return says() .. " It takes the first spell from the top that is ready, that you can pay for, that reaches, and that isn't running already." end }, { "head", "Your spells, the most important first" }, { "custom", 40, function(row) return A.H.Rows(row) end },
@@ -269,7 +270,7 @@ end
 local editor = { grip = function(k, id) if k == "cell" then return id == "*" and { w = "size", h = "size" } or nil end return (id == "*" or id == "slot") and { w = id == "*" and "w" or "lane.size", h = "lane.size" } or id == "line" and { w = "w", h = "lane.lineH" } or nil end, parts = function(k) return k == "cell" and { n = { "group" }, name = { "names" }, t = { "soon" } } or { word = { "lane.word", "lane.help" }, bar = { "lane.bar" }, line = { "w", "lane.lineH", "lane.lineR", "lane.lineOwn", "lane.lineColour", "lane.glow", "lane.glowSize", "lane.glowColour" }, slot = { "lane.size", "lane.help", "lane.time", "lane.left", "lane.calm" } } end, kinds = { { "cell", "Buff icon" }, { "lane", "Casting line" } }, make = function(h, k) local f = k == "cell" and newCell(h, false, 0) or A.L.New(h); f:SetPoint("CENTER"); return f end, size = function(k) return k == "cell" and A.db.size or A.db.w + A.db.lane.size, k == "cell" and A.db.size + 34 or 80 end,
   draw = function(f, k) if k == "cell" then dressCell(f, { name = "Food", icon = 134062, state = "soon", left = 184, n = 3, have = 5 }, A.db.size, A.db.size, true) else A.L.Shape(f); f.how = nil; A.L.Load(f, "cast", 136048, "ed"); f.word:SetText("Next"); f.bar:Show(); f.bar:SetValue(0.6) end end,
   rows = function(k) return k == "cell" and { { "slider", "size", "Size", 20, 72, 1 }, { "toggle", "names", "Names" } } or { { "toggle", "lane.on", "Show it" }, { "slider", "lane.size", "Size of the icons", 18, 64, 1 }, { "slider", "w", "Length of the line", 120, 700, 10 }, { "toggle", "lane.bar", "Thin bar with the time" }, { "toggle", "lane.word", "The word Next" }, { "toggle", "lane.left", "Shoot to the left" } } end }
-A:Setup({ editor = editor, name = "Baseline", slug = "baseline", rev = 6, version = "0.4.2", rivals = { "EllesmereUIAuraBuffReminders" }, slash = { "baseline" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 170, open = { own = true, spells = true, items = true, skip = true, order = true }, check = check,
+A:Setup({ editor = editor, name = "Baseline", slug = "baseline", rev = 7, version = "0.4.3", rivals = { "EllesmereUIAuraBuffReminders" }, slash = { "baseline" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 170, open = { own = true, spells = true, items = true, skip = true, order = true }, check = check,
   start = function()
     A:Safe("build", function()
       list = CreateFrame("Frame", "BaselineHolder", UIParent, "SecureHandlerStateTemplate"); list:SetAllPoints(UIParent); list:EnableMouse(false); list:SetFrameStrata("MEDIUM")
@@ -279,3 +280,4 @@ A:Setup({ editor = editor, name = "Baseline", slug = "baseline", rev = 6, versio
       A:Piece("home", home, "Baseline", 0, -215, { size = "size" })
     end)
   end })
+A:Listen("PROFILE", function() check(A.db) end)          -- (a new or an older profile gets the same care as at login)

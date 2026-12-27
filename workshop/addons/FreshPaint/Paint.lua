@@ -11,7 +11,7 @@ B.GROUPS = { "You", "Trade", "Quests and people", "Crafts", "Groups and battle",
 B.WINDOWS = {
   { "character", "Character", { "CharacterFrame", "PaperDollFrame", "ReputationFrame", "SkillsFrame", "TokenFrame", "PVPRankFrame" }, "You" }, { "spells", "Spells and talents", { "PlayerSpellsFrame", "HeroTalentsSelectionDialog", "ClassTalentLoadoutCreateDialog", "ClassTalentLoadoutEditDialog", "ClassTalentLoadoutImportDialog" }, "You", careful = true, paper = true }, { "dress", "Dressing room", { "DressUpFrame" }, "You" }, { "inspect", "Inspecting", { "InspectFrame" }, "You" },
   { "currency", "Moving currency", { "CurrencyTransferMenu" }, "You", new = true }, { "legacy", "Legacy", { "LegacySystemFrame", "GenericTraitFrame" }, "You", new = true }, { "transmog", "Transmogrifier", { "TransmogFrame", "WardrobeCustomSetEditFrame" }, "You", new = true }, { "collections", "Collections", { "CollectionsJournal" }, "You", new = true }, { "achieve", "Achievements", { "AchievementFrame" }, "You", new = true }, { "stable", "Pet stable", { "PetStableFrame" }, "You", new = true },
-  { "merchant", "Vendor", { "MerchantFrame" }, "Trade" }, { "mail", "Mail", { "MailFrame", "OpenMailFrame", "InboxFrame", "SendMailFrame" }, "Trade" }, { "trade", "Trading", { "TradeFrame" }, "Trade" }, { "auction", "Auction house", { "AuctionHouseFrame" }, "Trade", careful = true }, { "loot", "Loot", { "LootFrame" }, "Trade" },
+  { "merchant", "Vendor", { "MerchantFrame" }, "Trade" }, { "mail", "Mail", { "MailFrame", "OpenMailFrame", "InboxFrame", "SendMailFrame" }, "Trade", paper = true }, { "trade", "Trading", { "TradeFrame" }, "Trade" }, { "auction", "Auction house", { "AuctionHouseFrame" }, "Trade", careful = true }, { "loot", "Loot", { "LootFrame" }, "Trade" },
   { "rolls", "Loot rolls", { "GroupLootFrame1", "GroupLootFrame2", "GroupLootFrame3", "GroupLootFrame4" }, "Trade", new = true }, { "lootlog", "Loot history", { "GroupLootHistoryFrame" }, "Trade", new = true }, { "blackmarket", "Black market", { "BlackMarketFrame" }, "Trade", new = true },
   { "quest", "Quest text", { "QuestFrame", "QuestFrameGreetingPanel", "QuestFrameDetailPanel", "QuestFrameProgressPanel", "QuestFrameRewardPanel" }, "Quests and people", paper = true }, { "questlog", "Quest details", { "QuestLogPopupDetailFrame" }, "Quests and people", paper = true, new = true }, { "map", "World map and quest log", { "WorldMapFrame" }, "Quests and people", paper = true, new = true, big = true }, { "gossip", "Talking to people", { "GossipFrame" }, "Quests and people", paper = true }, { "book", "Books and letters", { "ItemTextFrame" }, "Quests and people", paper = true },
   { "talking", "Talking head", { "TalkingHeadFrame" }, "Quests and people", new = true }, { "social", "Friends", { "FriendsFrame", "SocialUIFrame", "BattleNetInviteFrame", "AddFriendFrame", "FriendsFriendsFrame", "RecruitAFriendRecruitmentFrame" }, "Quests and people", careful = true }, { "guild", "Guild and communities", { "CommunitiesFrame", "CommunitiesSettingsDialog", "CommunitiesAvatarPickerDialog", "CommunitiesTicketManagerDialog", "CommunitiesGuildTextEditFrame", "CommunitiesGuildLogFrame", "CommunitiesGuildNewsFiltersFrame" }, "Quests and people", careful = true }, { "guildtools", "Guild ranks, name and charter", { "GuildControlUI", "GuildRenameFrame", "GuildRegistrarFrame", "PetitionFrame", "GuildInviteFrame" }, "Quests and people", careful = true, new = true }, { "tabard", "Tabard designer", { "TabardFrame" }, "Quests and people", new = true }, { "channels", "Chat channels", { "ChannelFrame", "CreateChannelPopup" }, "Quests and people", new = true }, { "choice", "Making a choice", { "PlayerChoiceFrame" }, "Quests and people", new = true },
@@ -24,7 +24,7 @@ B.WINDOWS = {
 -- ---------------------------------------------------------------- the paint
 -- Nothing is ever written into the game's windows: their drawings are made see-through, ours lie in the same place, and switched off all of it comes back.
 -- "map" windows hold a map or a book: that picture stays, only what is round it is ours.
-local KEEP = { map = true, book = true, flight = true, zonemap = true }
+local KEEP = { map = true, flight = true, zonemap = true }
 local SKINS = {
   quiet = { back = 1, line = "line", lineA = 1, box = "panel", boxA = 1, press = "panel", pressA = 1, head = 1 },
   glass = { back = 0.74, line = "text", lineA = 0, box = "text", boxA = 0.07, press = "text", pressA = 0.13, head = 0.35 },
@@ -33,18 +33,30 @@ local SKINS = {
 function B.Skin() return SKINS[A.db.skin] or SKINS.quiet end
 -- drawings that are only there to look rich, by the names the game gives them
 local ORNATE = { "^ui%-character%-info%-title", "^ui%-character%-info%-line", "^ui%-character%-info%-gearslot", "^ui%-character%-info%-general%-bg", "^ui%-character%-info%-stat%-", "^ui%-character%-info%-stattab$", "^ui%-character%-info%-scrollline", "^ui%-character%-info%-itemlevel", "^ui%-character%-info%-outfitcard$", "^common%-insideframe", "^common%-framedivider", "^_?ui%-frame", "^!?ui%-frame", "^_?uiframe", "frame%-metal", "nineslice", "^_?!?128%-", "^dialogbox", "^ui%-dialogbox", "background%-rock", "background%-marble", "innertoptile", "^questbg", "parchment", "^gossip.*bg", "^questlog.*background", "^spellbook%-background", "^talents%-background%-top", "woodenframe", "goldframe", "ornate" }
-local FILES = { "ui%-background%-rock", "ui%-background%-marble", "dialogframe", "char%-paperdoll", "ui%-panel%-", "framegeneral", "questframe", "auctionframe%-", "ui%-frame", "common%-input%-border" }
+-- paper: the sheet something is written on. It goes, with light letters, or stays, with the game's dark ones (keepPaper)
+local PAPER = { "^questbg", "parchment", "^gossip.*bg", "^questlog.*background" }
+local FILES = { "mailitemborder", "ui%-mailframebg", "horizontalbar", "ui%-background%-rock", "ui%-background%-marble", "dialogframe", "char%-paperdoll", "ui%-panel%-", "framegeneral", "questframe", "auctionframe%-", "ui%-frame", "common%-input%-border" }
+-- frames whose own drawings are all there to look rich, whatever their files are called (the client doesn't always tell). Their children are looked at as usual
+local BARE = { InboxFrame = true, SendMailFrame = true, OpenMailFrame = true, ItemTextFrame = true, SendMailMoneyBg = true }
+local NOTBARE = { SendMailErrorCoin = true }
+-- text on a sheet: a field of ours lies where the sheet was
+local PAGE = { SendMailScrollFrame = true, OpenMailScrollFrame = true }
 local function shut(o) return type(o) ~= "table" or not o.GetObjectType or o.IsForbidden and o:IsForbidden() end
 local function textAt(o, get) local ok, v = pcall(o[get], o); v = ok and A.Plain(v) or nil; return type(v) == "string" and v:lower() or nil end
+local function paper(t) local a = t.GetAtlas and textAt(t, "GetAtlas"); if a then for _, p in ipairs(PAPER) do if a:find(p) then return true end end end return false end
 local function ornate(t)
+  local p = t.GetTextureFilePath and textAt(t, "GetTextureFilePath"); if p and p:find("ui%-dialog%-icon") then return false end          -- (a warning sign)
   local a = t.GetAtlas and textAt(t, "GetAtlas")
   if a then for _, p in ipairs(ORNATE) do if a:find(p) then return true end end return false end
   local f = t.GetTextureFilePath and textAt(t, "GetTextureFilePath") or textAt(t, "GetTexture"); if f then for _, p in ipairs(FILES) do if f:find(p) then return true end end end
   return false
 end
 -- everything we did to one window: st.old[region] = its strength before; st.ours = our own drawings; st.seen[frame] = done; st.words = letters we made light
-function B.State(f) local s = B.known[f]; if not s then s = { old = {}, ours = {}, seen = {}, words = {}, again = {}, fonts = {}, has = {}, live = {} }; B.known[f] = s end return s end
-local function fade(st, r) if shut(r) or not r.SetAlpha or st.mine and st.mine[r] then return end if st.old[r] == nil then st.old[r] = A.Plain(r:GetAlpha(), 1) or 1 end r:SetAlpha(0) end
+function B.State(f) local s = B.known[f]; if not s then s = { old = {}, ours = {}, seen = {}, words = {}, again = {}, fonts = {}, has = {}, live = {}, sheet = {}, html = {} }; B.known[f] = s end return s end
+local was0 = setmetatable({}, { __mode = "k" })          -- (how strong the game had it: a drawing can belong to more than one of our windows)
+local function strength(r) if was0[r] == nil then was0[r] = A.Plain(r:GetAlpha(), 1) or 1 end return was0[r] end
+local function sheet(st, r) st.sheet[r] = strength(r) end          -- (a sheet is only ever ours to dim)
+local function fade(st, r) if shut(r) or not r.SetAlpha or st.mine and st.mine[r] then return end if st.old[r] == nil then local other; for _, o in pairs(B.known) do if o ~= st and o.on and (o.old[r] ~= nil or o.sheet[r] ~= nil) then other = true break end end if not other then was0[r] = nil end st.old[r] = strength(r) end r:SetAlpha(0) end
 local function own(st, r, how) st.ours[#st.ours + 1] = r; st.mine = st.mine or {}; st.mine[r] = true; if how then st.again[#st.again + 1] = how; how() end return r end
 -- a box of ours behind something: filled, with a thin line. how(fill, line) colours it, again whenever the settings change
 -- part: which part of a window it is (Style.lua); on(): is it the chosen one; base: which fill it starts from
@@ -92,17 +104,29 @@ function KIND.check(st, f)
   for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture" }) do local t = f[g] and f[g](f); if t then fade(st, t) end end
   hover(f, st, box(st, f, 4, 4, 4, 4, "button"))
 end
+-- the arrows that turn a page, and those of a scroll bar
+local function arrow(st, f, size, file, turn, part)
+  local x = f:CreateTexture(nil, "OVERLAY"); x:SetTexture(U.M .. file); x:SetSize(size, size); x:SetPoint("CENTER"); x:SetRotation(turn)
+  own(st, x, function() U.Wear(x, B.S.Get(st.id, part, part == "scroll" and "col" or "lc") or part == "scroll" and "accent" or "button", 1, "tint") end)
+  st.live[x] = function() x:SetAlpha(part == "scroll" and B.S.Get(st.id, "scroll", "hide") and 0 or f.IsEnabled and A.Plain(f:IsEnabled()) == false and 0.3 or 1) end
+end
+function KIND.turn(st, f, back) for _, r in ipairs({ f:GetRegions() }) do if r:GetObjectType() == "Texture" then fade(st, r) end end states(st, f); hover(f, st, box(st, f, 4, 4, 4, 4, "button")); arrow(st, f, 14, "point", back and math.pi or 0, "button") end
 function KIND.scroll(st, f)
   local t, th = f.Track, f.Track.Thumb; st.has.scroll = true
   for _, p in ipairs({ t, th }) do for _, k in ipairs({ "Begin", "Middle", "End" }) do if type(p[k]) == "table" then fade(st, p[k]) end end end
   local function o(key, def) local v = B.S.Get(st.id, "scroll", key); if v == nil then return def end return v end
   local g = t:CreateTexture(nil, "BACKGROUND"); g:SetPoint("TOP"); g:SetPoint("BOTTOM"); own(st, g, function() local w = o("w", 5); g:SetWidth(math.max(1, w - 2)); U.Wear(g, "line", o("hide") and 0 or 0.8, "flat") end)
   local b = th:CreateTexture(nil, "ARTWORK"); b:SetPoint("TOP"); b:SetPoint("BOTTOM"); U.Shape(b, "r"); own(st, b, function() b:SetWidth(o("w", 5)); U.Wear(b, o("col", "accent"), o("hide") and 0 or 0.9, "tint") end)
+  for k, turn in pairs({ Back = math.pi, Forward = 0 }) do local q = f[k]; if type(q) == "table" and q.GetRegions then
+    for _, r in ipairs({ q:GetRegions() }) do if r:GetObjectType() == "Texture" then fade(st, r) end end
+    arrow(st, q, 11, "down", turn, "scroll")
+  end end
 end
 function KIND.slot(st, f)          -- a place for a thing: its picture with round corners, and an edge in the colour of its quality
   local icon, rim = f.icon or f.Icon, f.IconBorder
-  local n = f.GetNormalTexture and f:GetNormalTexture(); if n then fade(st, n) end
+  local n = f.GetNormalTexture and f:GetNormalTexture(); if n and icon then fade(st, n) end          -- (without a picture of its own the thing itself is shown there)
   if type(f.BorderFrame) == "table" then for _, r in ipairs({ f.BorderFrame:GetRegions() }) do fade(st, r) end end
+  if st.id == "mail" then for _, r in ipairs({ f:GetRegions() }) do if r:GetObjectType() == "Texture" and r:GetDrawLayer() == "BACKGROUND" and r ~= icon then fade(st, r) end end end          -- (the game's empty place)
   local q = box(st, f, 0, 0, 0, 0, "slot", nil, "slot")
   if icon then U.Clip(icon, f); U.NoClip(icon, false); st.clips[icon] = true end
   local function edge()
@@ -120,7 +144,41 @@ function KIND.heading(st, f)          -- "General", "Attributes"
   if type(t) == "table" and t.SetTextColor then local function go() st.words[t] = st.words[t] or { t:GetTextColor() }; t:SetTextColor(U.Hex(U.c.accent)); B.S.Letters(st.fonts, t, st.id, "heading", "accent") end st.again[#st.again + 1] = go; go() end
 end
 function KIND.inset(st, f) for _, r in ipairs({ f:GetRegions() }) do if r:GetObjectType() == "Texture" then fade(st, r) end end if type(f.NineSlice) == "table" then fade(st, f.NineSlice) end
-  box(st, f, 0, 0, 0, 0, "field", nil, "inset") end
+  local q = box(st, f, 0, 0, 0, 0, "field", nil, "inset")
+  if st.paper and st.id ~= "mail" then local how = q.how; st.live[f] = function() if A.db.keepPaper then q.a:SetAlpha(0); q.e:SetAlpha(0) else how() end end end          -- (it would lie over the paper)
+end
+-- a letter in the inbox: one row
+function KIND.row(st, f) for _, r in ipairs({ f:GetRegions() }) do if r:GetObjectType() == "Texture" then fade(st, r) end end box(st, f, 0, 0, 0, 1, "field", nil, "inset") end
+-- the place of the thing in a letter, there also when the row is empty (its button is hidden then)
+function KIND.letterRow(st, f)
+  KIND.row(st, f); local h = CreateFrame("Frame", nil, f); h:EnableMouse(false); h:SetFrameLevel(f:GetFrameLevel()); h:SetPoint("TOPLEFT", 4, -4); h:SetSize(36, 36); own(st, h); box(st, h, 0, 0, 0, 0, "slot", nil, "slot")
+end
+-- the line above the sum of a bill: made for paper
+function KIND.sum(st, f, t)
+  local l = f:CreateTexture(nil, "OVERLAY"); l:SetPoint("LEFT", t, "LEFT"); l:SetPoint("RIGHT", t, "RIGHT"); l:SetHeight(1); own(st, l, function() U.Wear(l, "accent", 0.7, "flat") end)
+  st.sheet[t] = strength(t); st.live[t] = function() l:SetAlpha(not A.db.keepPaper and t:IsShown() and 0.7 or 0) end
+end
+-- a list that opens over the window (names while you type): never see-through, or nobody can read it
+local overs = setmetatable({}, { __mode = "k" })
+function KIND.over(st, f)
+  if overs[f] then return end overs[f] = st          -- (one list for all windows: painted once)
+  if type(f.NineSlice) == "table" then for _, r in ipairs({ f.NineSlice:GetRegions() }) do if r:GetObjectType() == "Texture" then fade(st, r) end end end
+  local a, e = f:CreateTexture(nil, "BACKGROUND", nil, -7), f:CreateTexture(nil, "BORDER", nil, 7); a:SetAllPoints(); e:SetAllPoints(); U.Shape(a, "r"); U.Shape(e, "e")
+  own(st, a, function() U.Wear(a, B.S.Get(st.id, "back", "col") or "bg", 1, "tint") end); own(st, e, function() U.Wear(e, "accent", 1, "tint") end)
+end
+function KIND.page(st, f) local q = box(st, f, -1, -1, -1, -1, "field", nil, "edit"); local how = q.how; st.live[f] = function() if A.db.keepPaper then q.a:SetAlpha(0); q.e:SetAlpha(0) else how() end end end
+-- the strip under the title of the inbox and of a letter is empty here (the game keeps it for its round picture): the title gets all of it
+local function strip(st, f)
+  local t, inbox = st.titleText, rawget(_G, "InboxFrame"); if not t or not t.AdjustPointsOffset then return end
+  local function shown(n) local o = rawget(_G, n); return type(o) == "table" and o:IsShown() end
+  local on
+  if f == rawget(_G, "MailFrame") then on = shown("InboxFrame") and not shown("InboxTooMuchMail")
+    if inbox and not st.inbox then st.inbox = true; for _, h in ipairs({ "OnShow", "OnHide" }) do inbox:HookScript(h, function() if st.on then A.Try(strip, st, f) end end) end end
+  elseif f == rawget(_G, "ItemTextFrame") then on = not (shown("ItemTextCurrentPage") or shown("ItemTextPrevPageButton") or shown("ItemTextNextPageButton")) end
+  if not st.on or not A.db.head or B.S.Get(st.id, "head", "hide") or B.S.Get(st.id, "head", "h") then on = false end
+  if (on or false) ~= (st.low or false) then st.low = on; t:AdjustPointsOffset(0, on and -17 or 17) end
+  if st.coat then st.coat.head:SetHeight(on and 56 or B.S.Get(st.id, "head", "h") or 22) end
+end
 local function tex(v) return type(v) == "table" and v.GetObjectType ~= nil and v:GetObjectType() == "Texture" end
 local function what(f, kind)
   local press_ = kind == "Button" or kind == "CheckButton" or kind == "DropdownButton" or kind == "ItemButton" or kind == "EventButton"
@@ -142,43 +200,63 @@ local function what(f, kind)
 end
 local BIG = { BACKGROUND = true, BORDER = true }
 -- dark letters were meant for paper: light ones where the paper is gone
+local function dark(x, y, z) return x and y and z and x * 0.3 + y * 0.6 + z * 0.1 < 0.42 and math.max(x, y, z) < 0.62 end
+-- a page of a book or a letter: four kinds of letters, each with its own colour
+local TAGS = { "P", "H1", "H2", "H3" }
+local function html(st, f)
+  if not f.SetTextColor then return end
+  local was = st.html[f] or {}; st.html[f] = was
+  for _, t in ipairs(TAGS) do local ok, x, y, z = pcall(f.GetTextColor, f, t); x, y, z = ok and A.Plain(x), ok and A.Plain(y), ok and A.Plain(z); if x and y and z and dark(x, y, z) then was[t] = { x, y, z }; if t == "P" then f:SetTextColor(t, 0.93, 0.9, 0.84) else f:SetTextColor(t, U.Hex(U.c.gold)) end end end
+end
+local function htmlBack(st) for f, was in pairs(st.html) do if was.text then if A.Plain(f:GetText()) == was.now then f:SetText(was.text) end else for t, c in pairs(was) do f:SetTextColor(t, c[1], c[2], c[3]) end end end wipe(st.html) end
 local function letters(st, r)
   if st.fonts[r] then return end          -- (these have a colour of your choice)
   local c = st.words[r]
   local x, y, z = r:GetTextColor(); x, y, z = A.Plain(x), A.Plain(y), A.Plain(z)
-  if x and y and z and x * 0.3 + y * 0.6 + z * 0.1 < 0.42 and math.max(x, y, z) < 0.62 then if not c then st.words[r] = { x, y, z } end if x > y + 0.12 then r:SetTextColor(U.Hex(U.c.gold)) else r:SetTextColor(0.93, 0.9, 0.84) end end
-  local t = A.Plain(r:GetText()); if type(t) == "string" and t:find("|c[fF][fF]000000") then r:SetText((t:gsub("|c[fF][fF]000000", "|cffeee6d6"))) end
+  if dark(x, y, z) then if not c then st.words[r] = { x, y, z } end if x > y + 0.12 then r:SetTextColor(U.Hex(U.c.gold)) else r:SetTextColor(0.93, 0.9, 0.84) end end
+  if r:GetObjectType() ~= "FontString" then return end          -- (what you typed stays as you typed it)
+  local t = A.Plain(r:GetText()); if type(t) == "string" and t:find("|c[fF][fF]000000") then local n = t:gsub("|c[fF][fF]000000", "|cffeee6d6"); st.html[r] = { text = t, now = n }; r:SetText(n) end
 end
--- letters keep their paper: the sheet a mail is written on is never taken away
-local SHEETS = { "OpenStationeryBackgroundLeft", "OpenStationeryBackgroundRight", "SendStationeryBackgroundLeft", "SendStationeryBackgroundRight" }
+-- the sheets a mail or a book is written on
+local SHEETS = { "ItemTextFramePageBg", "ItemTextMaterialTopLeft", "ItemTextMaterialTopRight", "ItemTextMaterialBotLeft", "ItemTextMaterialBotRight", "OpenStationeryBackgroundLeft", "OpenStationeryBackgroundRight", "SendStationeryBackgroundLeft", "SendStationeryBackgroundRight" }
 -- only the letters, also in a fight: the game writes its dark colours anew each time, and the paper under them is gone
 local function lighten(st, f, depth)
   for _, r in ipairs({ f:GetRegions() }) do if not shut(r) and r:GetObjectType() == "FontString" then letters(st, r) end end
-  if depth < 10 then for _, c in ipairs({ f:GetChildren() }) do if not shut(c) and c:IsShown() then lighten(st, c, depth + 1) end end end
+  if depth < 10 then for _, c in ipairs({ f:GetChildren() }) do if not shut(c) and c:IsShown() then local k = c:GetObjectType(); if k == "SimpleHTML" then html(st, c) elseif k == "EditBox" then letters(st, c) end lighten(st, c, depth + 1) end end end
 end
 local function walk(st, f, w, depth, W, H)
   local kind = f:GetObjectType()
-  if kind == "ModelScene" or kind == "PlayerModel" or kind == "DressUpModel" or kind == "ScrollingMessageFrame" or kind == "Cooldown" or kind == "SimpleHTML" then return end
+  if kind == "ModelScene" or kind == "PlayerModel" or kind == "DressUpModel" or kind == "ScrollingMessageFrame" or kind == "Cooldown" then return end
+  local light = w.paper and not w.paperStays
+  if kind == "SimpleHTML" then if light then html(st, f) end return end
+  if w[1] == "mail" and not st.sums then local a, c = rawget(_G, "OpenMailArithmeticLine"), rawget(_G, "ConsortiumMailFrame"); c = type(c) == "table" and c.CommissionPaidDisplay; if st.root == rawget(_G, "OpenMailFrame") then st.sums = true; for _, t in ipairs({ a or false, type(c) == "table" and c.Separator or false }) do if t then A.Try(KIND.sum, st, t:GetParent(), t) end end end end
+  if kind == "EditBox" and light then letters(st, f) end
+  local name = f.GetName and A.Plain(f:GetName()) or nil; local bare = name and BARE[name]
+  if name == "AutoCompleteBox" then A.Try(KIND.over, st, f) return end
   if not st.seen[f] then
     st.seen[f] = true
     local k = depth > 0 and what(f, kind) or nil
-    if depth > 0 and not k and (f == st.root.Inset or f == st.root.InsetFrame) and not w.paperStays then k = "inset" end
-    if k then A.Try(KIND[k], st, f) end
+    if depth > 0 and not k and (f == st.root.Inset or f == st.root.InsetFrame) and not KEEP[w[1]] then k = "inset" end
+    if name and depth > 0 then if name:find("^MailItem%d+$") then k = "letterRow" elseif name:find("^SendMailAttachment%d+$") then k = "slot" elseif kind == "Button" and not name:find("^Gamepad") and (name:find("PrevPageButton$") or name:find("NextPageButton$")) then k = "turn" elseif PAGE[name] then k = "page" elseif name == "SendMailMoneyBg" then k = "row" end end
+    local up, back = depth > 0 and f:GetParent(), name and name:find("Prev") ~= nil; if type(up) == "table" and up == rawget(_G, "InboxFrame") and (f == up.PrevPageButton or f == up.NextPageButton) then k, back = "turn", f == up.PrevPageButton end
+    if k then A.Try(KIND[k], st, f, back) end
     if k == "scroll" or k == "close" or k == "check" then return end
   end
   for _, r in ipairs({ f:GetRegions() }) do
     if not shut(r) and not (st.mine and st.mine[r]) then
       local t = r:GetObjectType()
       if t == "Texture" then
-        if st.old[r] == nil and not st.fine[r] then
-          local no = ornate(r)
-          if not no and BIG[(r:GetDrawLayer())] and depth < 5 and not w.paperStays then local rw, rh = r:GetSize(); rw, rh = A.Plain(rw, 0), A.Plain(rh, 0); no = rw > W * 0.45 and rh > H * 0.35 end          -- (a big picture behind everything)
-          if no then fade(st, r) else st.fine[r] = true end
+        if w.paper and not KEEP[w[1]] and st.sheet[r] == nil and st.old[r] == nil and paper(r) then sheet(st, r) end
+        if st.sheet[r] == nil and bare and not KEEP[w[1]] and st.old[r] == nil then local n = r.GetName and A.Plain(r:GetName()) or nil; if not (n and NOTBARE[n]) then fade(st, r) end end
+        if st.sheet[r] == nil and st.old[r] == nil and not st.fine[r] then
+          local no, big = ornate(r), false
+          if not no and BIG[(r:GetDrawLayer())] and depth < 5 and not KEEP[w[1]] then local rw, rh = r:GetSize(); rw, rh = A.Plain(rw, 0), A.Plain(rh, 0); no = rw > W * 0.45 and rh > H * 0.35; big = no end          -- (a big picture behind everything)
+          if no and w.paper and not KEEP[w[1]] and big then sheet(st, r) elseif no then fade(st, r) else st.fine[r] = true end
         end
       elseif t == "FontString" and w.paper and not w.paperStays then letters(st, r) end
     end
   end
-  if depth < 10 then for _, c in ipairs({ f:GetChildren() }) do if not shut(c) and not (st.mine and st.mine[c]) and c:IsShown() then walk(st, c, w, depth + 1, W, H) end end end
+  if depth < 10 then for _, c in ipairs({ f:GetChildren() }) do if not shut(c) and not (st.mine and st.mine[c]) and c:IsShown() and not (w[1] == "mail" and (c == rawget(_G, "InboxFrame") or c == rawget(_G, "SendMailFrame"))) then walk(st, c, w, depth + 1, W, H) end end end
 end
 local function coat(f, st)
   if st.coat then return end
@@ -188,11 +266,13 @@ local function coat(f, st)
 end
 function B.On(w) return A:Live() and A.db.w[w[1]] ~= false end
 local DECOR = { "NineSlice", "Bg", "Border", "TopTileStreaks", "TitleBg", "TopBorder", "PortraitContainer", "Header", "portrait" }
+local closed
 local function dress(f, w, st)
-  w.paperStays = w.paper and KEEP[w[1]] or nil
-  st.id = w[1]
+  w.paperStays = w.paper and (KEEP[w[1]] or A.db.keepPaper) or nil
+  if st.stays ~= nil and st.stays ~= (w.paperStays or false) then closed(f) end st.stays = w.paperStays or false          -- (paper or no paper: the letters go back to the game's colours first)
+  st.id, st.paper = w[1], w.paper
   st.root, st.live, st.fine, st.clips = f, st.live or {}, st.fine or {}, st.clips or {}
-  coat(f, st); if w[1] == "mail" then for _, n in ipairs(SHEETS) do local t = rawget(_G, n); if t then st.fine[t] = true end end end
+  coat(f, st); if w[1] == "mail" and type(rawget(_G, "AutoCompleteBox")) == "table" then A.Try(KIND.over, st, AutoCompleteBox) end if w[1] == "mail" or w[1] == "book" then for _, n in ipairs(SHEETS) do local t = rawget(_G, n); if t and (n:find("^ItemText") ~= nil) == (w[1] == "book") and st.sheet[t] == nil then sheet(st, t) end end end
   local main = f:GetParent() == UIParent or f:GetParent() == nil or w.tip
   local c = st.coat
   c:SetShown(main and true or false); B.S.Coat(c, w[1], w.tip)
@@ -202,8 +282,10 @@ local function dress(f, w, st)
   if w.tip then return end
   local W, H = f:GetSize(); W, H = A.Plain(W, 300), A.Plain(H, 300)
   walk(st, f, w, 0, W > 0 and W or 300, H > 0 and H or 300)
+  for q, a in pairs(st.sheet) do q:SetAlpha(w.paperStays and a or 0) end
   local t = f.TitleText or f.TitleContainer and f.TitleContainer.TitleText or f.GetName and f:GetName() and rawget(_G, f:GetName() .. "TitleText")
   if type(t) == "table" and t.SetTextColor and main then st.words[t] = st.words[t] or { t:GetTextColor() }; t:SetTextColor(U.Hex(U.c.accent)); B.S.Letters(st.fonts, t, w[1], "title", "accent") end
+  st.titleText = type(t) == "table" and t or nil; if f:GetName() == "MailFrame" or f:GetName() == "ItemTextFrame" then strip(st, f) end
   B.Note(w[1], st)
 end
 -- which parts a window turned out to have: the editor shows those too
@@ -211,7 +293,7 @@ function B.Note(id, st) local g = A.sv.global; g.parts = type(g.parts) == "table
 local open, job = {}, nil
 -- windows fill themselves bit by bit (rows while you scroll, pages when you open them): while one is open, look at it again twice a second
 local function look()
-  if InCombatLockdown() then for f, w in pairs(open) do local st = B.known[f]; if w.paper and not w.paperStays and st and st.on and f:IsShown() then A.Try(lighten, st, f, 0) end end return end
+  if InCombatLockdown() then for f, w in pairs(open) do local st = B.known[f]; if w.paper and not w.paperStays and st and st.on and f:IsShown() then A.Try(lighten, st, f, 0) end if st and st.on and st.titleText and f:IsShown() then A.Try(strip, st, f) end end return end
   for f, w in pairs(open) do
     local st = B.known[f]
     if not (st and st.on and f:IsShown()) then open[f] = nil else
@@ -236,16 +318,17 @@ end
 function B.Strip(f)          -- back to the game's own look
   local st = B.known[f]
   if not st or not st.on then return end
-  st.on = nil; open[f] = nil
+  st.on = nil; open[f] = nil; if st.low then strip(st, f) end
   if st.coat then st.coat:Hide() end
-  for r, a in pairs(st.old) do r:SetAlpha(a) end
+  for r, a in pairs(st.old) do r:SetAlpha(a) end for r, a in pairs(st.sheet) do r:SetAlpha(a) end
+  htmlBack(st)
   for _, r in ipairs(st.ours) do r:Hide() end
   for i in pairs(st.clips or {}) do U.NoClip(i, true) end
   for t in pairs(st.fonts) do B.S.LettersBack(st.fonts, t) end
   for t, c in pairs(st.words) do if type(c[1]) == "number" then t:SetTextColor(c[1], c[2], c[3]) end end wipe(st.words)
 end
 -- (the game uses the same letters in several windows: they go back to its own colour when ours closes)
-local function closed(f) local st = B.known[f]; if not st then return end for t in pairs(st.fonts) do B.S.LettersBack(st.fonts, t) end for t, c in pairs(st.words) do if type(c[1]) == "number" then t:SetTextColor(c[1], c[2], c[3]) end end wipe(st.words) end
+function closed(f) local st = B.known[f]; if not st then return end htmlBack(st); for t in pairs(st.fonts) do B.S.LettersBack(st.fonts, t) end for t, c in pairs(st.words) do if type(c[1]) == "number" then t:SetTextColor(c[1], c[2], c[3]) end end wipe(st.words) end
 local hooked = setmetatable({}, { __mode = "k" })
 function B.Window(w)
   for _, n in ipairs(w[3]) do
@@ -263,3 +346,7 @@ function B.All()
   for _, w in ipairs(B.WINDOWS) do B.Window(w) end
   if not said and rawget(_G, "QuestInfo_Display") then said = true; hooksecurefunc("QuestInfo_Display", function() if A:Live() then look() end end) end          -- (the next page of a quest)
 end
+-- the game writes its dark letters anew when another letter comes into an open window: ours come back at once
+local function again(n) local f = rawget(_G, n); local st = f and B.known[f]; if st and st.on and f:IsShown() and st.paper and not A.db.keepPaper then A.Try(lighten, st, f, 0); if st.titleText then A.Try(strip, st, f) end end end
+A:On("ITEM_TEXT_READY", function() again("ItemTextFrame"); C_Timer.After(0, function() again("ItemTextFrame") end) end)
+A:Listen("SHOWN", function(id) local f = id == "mail" and rawget(_G, "OpenMailFrame"); if type(f) == "table" and type(f.Update) == "function" and not B.mailHook then B.mailHook = true; hooksecurefunc(f, "Update", function() again("OpenMailFrame") end) end end)

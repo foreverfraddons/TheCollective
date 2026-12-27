@@ -49,6 +49,11 @@ W.cds[17364] = { W.now, 1.5, true }; W.Event("SPELL_UPDATE_COOLDOWN"); assert(H.
 assert(H.Add("Lightning Bolt") and not H.Add("Nonsense")); H.Change(function(l) table.insert(l, 1, table.remove(l, 5)) end); assert(H.Next() == 915, "your order"); H.Reset(); assert(H.Next() == 17364)
 A.db.order.SHAMAN = { 5, { id = "x" }, { id = 403, how = "zz" } }; H.Check(A.db); assert(#A.db.order.SHAMAN == 1 and A.db.order.SHAMAN[1].how == "ready")
 W.units.target = nil; W.Event("PLAYER_TARGET_CHANGED"); local id, why = H.Next(); assert(id == nil and why:find("Target an enemy")); W.Fight(false)
+--# the line is as round as everything else until it has a roundness of its own; what 0.4.2 kept is carried over
+local l = A.laneView(); local function is(n) return tostring(l.line:GetTexture()):find(n .. "$") end
+A:Set("lane.lineH", 10); A:Set("lane.lineR", -1); A:Set("round", 3); W.Wait(0.2); assert(is("r3")); A:Set("round", 12); W.Wait(0.2); assert(is("r5"), l.line:GetTexture()); A:Set("lane.lineR", 0); W.Wait(0.2); assert(is("WHITE8X8")); A:Set("lane.lineR", 2); W.Wait(0.2); assert(is("r2")); A:Set("lane.lineH", 3); W.Wait(0.2); assert(is("r1"))
+local d = A.db; d.lane.lineR = 0; d.lane.lineRound = false; A.cfg.check(d); assert(d.lane.lineR == -1); d.lane.lineR = 0; A.cfg.check(d); assert(d.lane.lineR == 0, "his own square stays")
+A:ResetProfile(); assert(A.db.lane.lineRound and A.db.lane.lineR == -1); A:Set("lane.lineR", 0); A.cfg.check(A.db); assert(A.db.lane.lineR == 0, "square after a reset")
 --# the line is a part of its own: thickness, colour, roundness, glow
 local l = A.laneView(); A:Set("lane.lineH", 10); A:Set("lane.lineR", 8); A:Set("lane.lineOwn", true); A:Set("lane.lineColour", "ff0000"); A:Set("lane.glow", 50); W.Wait(0.2)
-assert(l.track:GetHeight() == 10 and l.shine[1]:IsShown() and tostring(l.line:GetTexture()):find("r4") and l.parts.line and l.parts.slot); A.E.Put("lane", "line", "hide", true); A.L.Shape(l); assert(l.track:GetAlpha() == 0); A.db.ed = {}; A:Set("lane.glow", 0); W.Wait(0.2); assert(not l.shine[1]:IsShown())
+assert(l.track:GetHeight() == 10 and l.shine[1]:IsShown() and tostring(l.line:GetTexture()):find("r5") and l.parts.line and l.parts.slot); A.E.Put("lane", "line", "hide", true); A.L.Shape(l); assert(l.track:GetAlpha() == 0); A.db.ed = {}; A:Set("lane.glow", 0); W.Wait(0.2); assert(not l.shine[1]:IsShown())

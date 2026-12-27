@@ -30,8 +30,9 @@ function L.New(parent)
 end
 -- corners as round as you like, for something h high
 local function round(t, r, h)
-  r = math.min(A.Clamp(math.floor(r + 0.5), 0, 12), math.max(0, math.floor(h / 2) - 1))
-  t:SetTexture(r > 0 and U.M .. "r" .. r or "Interface\\Buttons\\WHITE8X8"); local g = r > 0 and math.min(r + 3, 15) or 0; if t.SetTextureSliceMargins then t:SetTextureSliceMargins(g, g, g, g) end
+  if not r or r < 0 then r = U.Roundness() end          -- (-1: as round as everything else)
+  r = math.min(A.Clamp(math.floor(r + 0.5), 0, 12), math.max(0, math.floor(h / 2)))
+  t:SetTexture(r > 0 and U.M .. "r" .. r or "Interface\\Buttons\\WHITE8X8"); local g = r > 0 and math.min(r + 1, 13, math.floor(h / 2)) or 0; if t.SetTextureSliceMargins then t:SetTextureSliceMargins(g, g, g, g) end
 end
 -- the look of the line, for the casting line and for the line that says what is missing. key: a colour that says something (green: all is ready)
 function L.Line(t, key, alpha)
@@ -44,7 +45,7 @@ local function shape(f)
   local d = A.db.lane
   f:SetSize(A.db.w, d.size); L.Line(f.line, nil, 0.9); f.track:SetHeight(d.lineH)
   for i, t in ipairs(f.shine) do          -- (the glow: five soft edges round each other)
-    local o = d.glowSize * i / 5; t:SetShown(d.glow > 0); t:ClearAllPoints(); t:SetPoint("TOPLEFT", -o, o); t:SetPoint("BOTTOMRIGHT", o, -o); round(t, d.lineR + o, d.lineH + 2 * o); U.Wear(t, d.glowColour, d.glow / 100 * 0.3, "tint")
+    local o = d.glowSize * i / 5; t:SetShown(d.glow > 0); t:ClearAllPoints(); t:SetPoint("TOPLEFT", -o, o); t:SetPoint("BOTTOMRIGHT", o, -o); round(t, (d.lineR < 0 and U.Roundness() or d.lineR) + o, d.lineH + 2 * o); U.Wear(t, d.glowColour, d.glow / 100 * 0.3, "tint")
   end
   fit(f.slot, d.size); f.slot:ClearAllPoints(); f.slot:SetPoint("CENTER", f, d.left and "RIGHT" or "LEFT", 0, 0)
   f.slot.tail:Hide()

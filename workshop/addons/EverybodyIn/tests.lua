@@ -25,3 +25,6 @@ W.group = 2; W.units.party1 = { name = "Borin", class = "WARRIOR" }; W.ready = {
 W.Event("READY_CHECK", "Borin", 30); local _, fav, _, bar, fakes = A.head(); assert(bar:IsShown() and bar.n:GetText():find("1 ready") and bar.n:GetText():find("1 no")); W.Event("READY_CHECK_FINISHED"); W.Wait(4.5); assert(not bar:IsShown())
 for _, k in ipairs({ "party", "r10", "r20", "r40" }) do A.SetPretend(k); W.Wait(0.2) end; assert(#fakes == 40 and fakes[40]:IsShown()); A.SetPretend("r40"); W.Wait(0.2); assert(not fakes[1]:IsShown())
 A.db.fav = { "Borin" }; A:Set("favOn", true); W.Wait(0.2); assert(fav:IsShown() and fav:GetAttribute("nameList") == "Borin")
+--# the game's own role icons, white, and none for somebody without a role
+--START
+local t = UIParent:CreateTexture(); for r, n in pairs({ TANK = "Tank", HEALER = "Healer", DAMAGER = "DPS" }) do assert(A.F.Role(t, r) and t._atlas == "UI-LFG-RoleIcon-" .. n .. "-Micro-GroupFinder", tostring(t._atlas)) end assert(t._color[1] == 1 and not A.F.Role(t, "NONE"))

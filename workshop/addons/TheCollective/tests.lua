@@ -254,6 +254,11 @@ local J = W.junk(0); J.all = { { key = "plug:ldb:Foo", label = "Foo", owner = "F
 local S, h = A.S, A.hub
 for _, g in ipairs(S.GROUPS) do for _, x in ipairs(g[2]) do assert(S.ROLES[type(x) == "string" and x or x[1]], "no role: " .. tostring(type(x) == "string" and x or x[1])) end end
 S.Open("badidea"); W.Wait(0.2); local win = S.window; local found; for _, b in ipairs({ win.nav.child:GetChildren() }) do if b.id == "badidea" then found = b end end; assert(found and found.t:GetText() == "Threat meter" and found.s:IsShown() and found.s:GetText():find("Bad Idea") and found:GetHeight() > 35)
+--# an addon outside the shared base (Psst!): its drag is one step back too
+local hub = A.hub; local n = 0; local ad = { db = { pos = { heads = { 10, 20 } }, ties = {} }, PlaceAll = function() n = n + 1 end, FitBoxes = function() end, Place = function() end }
+local holder = CreateFrame("Frame", nil, UIParent); holder:SetSize(50, 50); holder:SetPoint("CENTER"); assert(hub.Moved == nil); local bx = CreateFrame("Frame", nil, holder); bx.Fit = function() end; bx.edge = { Key = function() end }; hub.movers["psst:heads"] = { addon = ad, key = "heads", id = "psst:heads", name = "Heads", holder = holder, f = holder, box = bx, o = {} }
+A.S.Edit(true); W.Wait(0.3); assert(type(hub.Moved) == "function"); ad.db.pos.heads = { 90, 90 }; hub.Moved("psst:heads"); W.Wait(1); TheCollectiveLayoutEditor.undo:Click(); W.Wait(0.2); assert(ad.db.pos.heads[1] == 10 and n > 0, "undone")
+A.S.Edit(false); assert(hub.Moved == nil); hub.movers["psst:heads"] = nil
 --# the Layout Editor: grid, snapping, sizes, undo, reset, closed categories
 --LOAD AnySecond
 --LOAD BadIdea

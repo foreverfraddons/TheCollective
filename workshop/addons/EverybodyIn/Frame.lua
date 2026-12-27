@@ -4,14 +4,16 @@ local U = A.UI
 local P = A.Plain
 local F = { all = {}, by = {} }
 A.F = F
-local ROLE = { TANK = { "round", "4f8fe8" }, HEALER = { "diamond", "4fb85a" }, DAMAGER = { "point", "d8705c" } }
+-- the game's own role icons, the same ones its party frames show
+local ROLE = { TANK = "UI-LFG-RoleIcon-Tank-Micro-GroupFinder", HEALER = "UI-LFG-RoleIcon-Healer-Micro-GroupFinder", DAMAGER = "UI-LFG-RoleIcon-DPS-Micro-GroupFinder" }
+function F.Role(t, r) local a = ROLE[r]; if not a then return false end local own = rawget(_G, "GetMicroIconForRole"); a = type(own) == "function" and A.Try(own, r) or a; t:SetAtlas(a); U.Wear(t, "ffffff", 1, "tint"); return true end
 local function raise(b) b.top:SetFrameLevel(b.hp:GetFrameLevel() + 8) end
 function F.Dress(b)
   b.hp = U.Bar(b, "4fb85a", 0.85); b.pp = U.Bar(b, "4f8fe8", 0.85); b.line = U.Edge(b, "foot", 1); b.hp:Within(b); b.pp:Within(b)
   b.top = CreateFrame("Frame", nil, b); b.top:SetAllPoints()
   b.name = U.NameText(b.top, 12); b.name:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE"); b.name:SetWordWrap(false)
   b.pct = U.WorldText(b.top, 11, "text"); b.state = U.WorldText(b.top, 11, "text", true)
-  b.role = U.Pic(b.top, "round", 9, "text", "OVERLAY"); b.lead = U.Pic(b.top, "star", 10, "gold", "OVERLAY")
+  b.role = b.top:CreateTexture(nil, "OVERLAY"); b.role:SetSize(14, 14); b.lead = U.Pic(b.top, "star", 10, "gold", "OVERLAY")
   b.mark = b.top:CreateTexture(nil, "OVERLAY"); b.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons"); b.mark:Hide()
   b.sign = U.Pic(b.top, "tick", 20, "good", "OVERLAY"); b.sign:SetPoint("CENTER"); b.sign:Hide()
   b.red = CreateFrame("Frame", nil, b.top); b.red:SetAllPoints(); b.red.e = U.Edge(b.red, "bad", 2); b.red:Hide()
@@ -32,16 +34,17 @@ function F.Shape(b, c, k)
   local fs = math.max(8, math.floor(c.font * k))
   b.name:SetFont(STANDARD_TEXT_FONT, fs, "OUTLINE"); b.pct:SetFont(U.FONT, math.max(8, fs - 1), "OUTLINE"); b.state:SetFont(U.BOLD, math.max(8, fs - 1), "OUTLINE")
   b.name:ClearAllPoints(); b.pct:ClearAllPoints(); b.state:ClearAllPoints(); b.role:ClearAllPoints(); b.lead:ClearAllPoints(); b.mark:ClearAllPoints()
+  local rs = c.look == "seats" and A.Clamp(h * 0.3, 10 * k, 13 * k) or A.Clamp(h * 0.42, 10 * k, 15 * k)
   if c.look == "seats" then
-    b.name:SetPoint("LEFT", b.hp, 3, 5 * k); b.name:SetPoint("RIGHT", b.hp, -3, 5 * k); b.name:SetJustifyH("CENTER")
+    b.name:SetPoint("LEFT", b.hp, c.role and h < 48 * k and rs + 3 or 3, 5 * k); b.name:SetPoint("RIGHT", b.hp, -3, 5 * k); b.name:SetJustifyH("CENTER")
     b.pct:SetPoint("BOTTOM", b.hp, 0, 3 * k); b.state:SetPoint("BOTTOM", b.hp, 0, 3 * k)
     b.role:SetPoint("TOPLEFT", 2, -2); b.lead:SetPoint("TOPRIGHT", -2, -2); b.mark:SetPoint("TOP", 0, 5)
   else
-    b.name:SetPoint("LEFT", b.hp, c.role and 16 * k or 6, 0); b.name:SetPoint("RIGHT", b.hp, -46 * k, 0); b.name:SetJustifyH("LEFT")
+    b.name:SetPoint("LEFT", b.hp, c.role and 20 * k or 6, 0); b.name:SetPoint("RIGHT", b.hp, -46 * k, 0); b.name:SetJustifyH("LEFT")
     b.pct:SetPoint("RIGHT", b.hp, -5, 0); b.state:SetPoint("RIGHT", b.hp, -5, 0)
     b.role:SetPoint("LEFT", 4, pw / 2); b.lead:SetPoint("TOPLEFT", -3, 5); b.mark:SetPoint("CENTER", b.hp, 0, 0)
   end
-  b.role:SetSize(9 * k, 9 * k); b.mark:SetSize(math.min(18, h * 0.6), math.min(18, h * 0.6)); b.sign:SetSize(math.min(24, h * 0.7), math.min(24, h * 0.7))
+  b.role:SetSize(rs, rs); b.mark:SetSize(math.min(18, h * 0.6), math.min(18, h * 0.6)); b.sign:SetSize(math.min(24, h * 0.7), math.min(24, h * 0.7))
   U.Wear(b.hp.back, c.look == "calm" and "7a2a26" or "foot", c.look == "calm" and 0.95 or 0.85, "flat")
   for n, q in pairs(A.db.s) do if q == c then A:Fit(b, n, k) end end
 end
@@ -98,7 +101,7 @@ function F.Signs(b)
   local u, c = b.unit, b.c
   if not (u and c) then return end
   local r = P(UnitGroupRolesAssigned(u), "NONE")
-  b.role:SetShown(c.role and ROLE[r] ~= nil); if ROLE[r] then b.role:SetTexture(U.M .. ROLE[r][1]); U.Wear(b.role, ROLE[r][2]) end
+  b.role:SetShown(c.role and F.Role(b.role, r) or false)
   b.lead:SetShown(P(UnitIsGroupLeader(u), false) == true)
   local m = GetRaidTargetIndex(u)
   if m == nil then b.mark:Hide() elseif A.Secret(m) then if SetRaidTargetIconTexture and pcall(SetRaidTargetIconTexture, b.mark, m) then b.mark:Show() else b.mark:Hide() end

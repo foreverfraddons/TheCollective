@@ -22,6 +22,7 @@ class Client:
     def __init__(self, sv=None):
         self.lua = L.LuaRuntime(unpack_returned_tuples=True)
         self.lua.execute(open(f"{ROOT}/tools/client.lua").read())
+        self.lua.execute(open(f"{ROOT}/tools/mail.lua").read())
         self.g = self.lua.globals()
         self.lua.eval("function(f) W.measure = f end")(measure)
         self.names = []
