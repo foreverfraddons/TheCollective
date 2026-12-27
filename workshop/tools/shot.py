@@ -30,6 +30,7 @@ def tint(im, col, alpha):
     m = lambda ch, v: ch.point(lambda x: int(x * max(0, min(1, v))))
     return Image.merge("RGBA", (m(r, col[0]), m(g, col[1]), m(b, col[2]), m(a, col[3] * alpha)))
 def draw(c, out, box=None, back=(24, 30, 34), addon_root=None):
+    c.lua.execute("W.asTool = true")          # (the picture may know what an addon may not)
     lua = c.lua; addon_root = addon_root or f"{ROOT}/dist"
     l0, b0, w0, h0 = box or (0, 0, 1920, 1080)
     img = Image.new("RGBA", (int(w0), int(h0)), back + (255,))
@@ -150,7 +151,7 @@ def draw(c, out, box=None, back=(24, 30, 34), addon_root=None):
                 if f["_orient"] == "VERTICAL": ww, hh = w, h * fr; xx, yb = l, b + (h - hh if f["_rev"] else 0)
                 else: ww, hh = w * fr, h; xx, yb = l + (w - ww if f["_rev"] else 0), b
                 if ww >= 1 and hh >= 1:
-                    im = tint(tex(f["_bartex"]["_tex"], addon_root).resize((round(ww), round(hh))), col, a * f["_bartex"]["_alpha"]); px, py = round(xx - l0), round(h0 - (yb + hh - b0)); place(masked(im, f["_bartex"], px, py), px, py, clips)
+                    full = tex(f["_bartex"]["_tex"], addon_root); full = (full.rotate(90, expand=True) if f["_orient"] == "VERTICAL" and not f["curve"] else full).resize((max(round(w), 1), max(round(h), 1))); ox, oy = round(xx - l), round((b + h) - (yb + hh)); im = tint(full.crop((ox, oy, ox + round(ww), oy + round(hh))), col, a * f["_bartex"]["_alpha"]); px, py = round(xx - l0), round(h0 - (yb + hh - b0)); place(masked(im, f["_bartex"], px, py), px, py, clips)
             if f["_kind"] == "Cooldown" and f["_cd"] and f["_SetDrawSwipe"] is not False:
                 got = solve(f); s0, d0 = f["_cd"][1], f["_cd"][2]; now = lua.eval("W.now")
                 if got and d0 > 0:

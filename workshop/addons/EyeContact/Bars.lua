@@ -88,19 +88,14 @@ end
 -- ---------------------------------------------------------------- building
 local ARC = { health = "L", mana = "L", five = "L", power = "R", swing = "R", gcd = "R" }
 local THIN = { mana = true, five = true, swing = true, gcd = true }
+-- its picture (a curve or a straight bar) and which way it fills
 local function dress(bar, key, shape)
-  if shape == "arc" and ARC[key] then
-    local file = A.MEDIA .. (THIN[key] and "thin" or "arc") .. ARC[key]
-    bar:SetStatusBarTexture(file); bar:SetOrientation("VERTICAL")
-    bar.back:Hide()
-    if not bar.shade then bar.shade = bar:CreateTexture(nil, "BACKGROUND"); bar.shade:SetAllPoints(); bar.shade:SetVertexColor(0.03, 0.03, 0.03, 0.75) end
-    bar.shade:SetTexture(file); bar.shade:Show()
-    if bar.line then bar.line:SetShown(false) end bar:Square(true)
-  else
-    bar:SetStatusBarTexture(U.M .. "bar"); bar:SetOrientation("HORIZONTAL")
-    bar.back:Show(); if bar.shade then bar.shade:Hide() end
-    if bar.line then bar.line:SetShown(true) end bar:Square(false)
-  end
+  local arc = shape == "arc" and ARC[key]
+  if arc then A.F.Curve(bar, A.MEDIA .. (THIN[key] and "thin" or "arc") .. arc) else A.F.Curve(bar) end
+  if bar.line then bar.line:SetShown(not arc) end
+  local way = A.E.Get(key, "bar", "to"); if not way or arc and way ~= "down" then way = arc and "up" or way or "right" end
+  A.F.Run(bar, way)
+  return way
 end
 local function newBar(f)
   local b = U.Bar(f, "accent", 0.75)
@@ -161,10 +156,15 @@ function R.New(parent, key)
   MAKE[key](f)
   if f.bar and key ~= "gcd" then A:Part(f, "text", key == "cast" and "Cast time" or "Number", f.bar.text, { text = true }) end
   if f.name then A:Part(f, "name", "Spell name", f.name, { text = true }); A:Part(f, "icon", "Spell icon", f.icon); A:Part(f, "lag", "Connection delay", f.lag, { noMove = true, noSize = true }) end
-  if f.off then A:Part(f, "off", "Off hand", f.off, { noSize = true }) end
-  if f.t then for i, b in ipairs(f.t) do local n = ({ "Fire", "Earth", "Water", "Air" })[i]; A:Part(f, "t" .. i, n, b); A:Part(f, "i" .. i, n .. ": icon", b.icon); A:Part(f, "n" .. i, n .. ": time", b.text, { text = true }) end end
-  if f.bar then A:Part(f, "bar", "Bar", f.bar, { noMove = true, noSize = true }) end
+  if f.off then A:Part(f, "off", "Off hand", f.off, { noSize = true, bar = true, line = f.off.line, to = false }) end
+  if f.t then for i, b in ipairs(f.t) do local n = ({ "Fire", "Earth", "Water", "Air" })[i]; A:Part(f, "t" .. i, n, b, { bar = true, line = b.line }); A:Part(f, "i" .. i, n .. ": icon", b.icon); A:Part(f, "n" .. i, n .. ": time", b.text, { text = true }) end end
+  if f.bar then A:Part(f, "bar", "Bar", f.bar, { noMove = true, noSize = true, bar = true, line = f.bar.line, steer = true, hue = function() return U.ClassHex((select(2, UnitClass("player")))) end }) end
   return f
+end
+-- a line across a bar, at that share of its length
+function R.Line(t, bar, tall, share, w, h, thick)
+  t:ClearAllPoints()
+  if tall then t:SetPoint("LEFT", bar, "BOTTOMLEFT", 0, h * share); t:SetPoint("RIGHT", bar, "BOTTOMRIGHT", 0, h * share); t:SetHeight(thick) else t:SetPoint("TOP", bar, "TOPLEFT", w * share, 0); t:SetPoint("BOTTOM", bar, "BOTTOMLEFT", w * share, 0); t:SetWidth(thick) end
 end
 -- size, shape, letters
 function R.Dress(f, k)
@@ -172,18 +172,19 @@ function R.Dress(f, k)
   k = k or 1
   f:SetSize(p.w * k, p.h * k)
   if f.bar then
-    dress(f.bar, f.key, p.shape)
+    f.way = dress(f.bar, f.key, p.shape)
+    if f.full then A.F.Run(f.full, f.way) end if f.off then A.F.Run(f.off, f.way == "left" and "left" or "right") end
     f.bar.text:SetFont(U.BOLD, math.max(8, p.font * k), "OUTLINE")
     if p.shape == "arc" and ARC[f.key] then
       f.bar.text:ClearAllPoints(); f.bar.text:SetPoint(ARC[f.key] == "L" and "BOTTOMRIGHT" or "BOTTOMLEFT", f, "BOTTOM", ARC[f.key] == "L" and 14 * k or -14 * k, -4)
     elseif f.key ~= "cast" then f.bar.text:ClearAllPoints(); f.bar.text:SetPoint("CENTER") end
   end
   if f.name then f.name:SetFont(U.BOLD, math.max(8, p.font * k), "OUTLINE"); f.icon:SetSize(p.h * k, p.h * k) end
-  if f.cuts then for i = 1, 4 do f.cuts[i]:ClearAllPoints(); f.cuts[i]:SetPoint("TOP", f.bar, "TOPLEFT", p.w * k * i / 5, 0); f.cuts[i]:SetPoint("BOTTOM", f.bar, "BOTTOMLEFT", p.w * k * i / 5, 0) end end
+  local tall = f.way == "up" or f.way == "down"
+  if f.cuts then for i, c in ipairs(f.cuts) do R.Line(c, f.bar, tall, i / 5, p.w * k, p.h * k, 3) end end
+  if f.lag then local a, b = unpack(A.F.END[f.way]); f.lag:ClearAllPoints(); f.lag:SetPoint(a, f.bar); f.lag:SetPoint(b, f.bar); f.lag:SetSize(4, 4) end
   if f.cost then
-    f.cost:ClearAllPoints()
-    local tex = f.bar:GetStatusBarTexture()
-    f.cost:SetPoint("TOPRIGHT", tex, "TOPRIGHT"); f.cost:SetPoint("BOTTOMRIGHT", tex, "BOTTOMRIGHT"); f.cost:SetWidth(p.w * k)
+    A.F.Hang(f.cost, f.bar:GetStatusBarTexture(), f.way, (tall and p.h or p.w) * k, true); f.cost:SetAlpha(f.bar.curve and 0 or 1)          -- (on a curve there is no place for it)
   end
   if f.t then
     local w = (p.w * k - 9) / 4
@@ -200,10 +201,10 @@ function R.Marks(f, src)
       local m = f.marks[n]
       if not m then
         m = CreateFrame("StatusBar", nil, f.bar); m:SetAllPoints(); m:SetStatusBarTexture(U.M .. "bar"); m:SetStatusBarColor(1, 1, 1, 0)
-        m.tick = m:CreateTexture(nil, "OVERLAY"); m.tick:SetColorTexture(1, 1, 1, 0.8); m.tick:SetWidth(1)
-        local t = m:GetStatusBarTexture(); m.tick:SetPoint("TOP", t, "TOPRIGHT"); m.tick:SetPoint("BOTTOM", t, "BOTTOMRIGHT")
+        m.tick = m:CreateTexture(nil, "OVERLAY"); m.tick:SetColorTexture(1, 1, 1, 0.8)
         f.marks[n] = m
       end
+      local t, way = m:GetStatusBarTexture(), f.way or "right"; A.F.Run(m, way); local a, b = unpack(A.F.END[way]); m.tick:ClearAllPoints(); m.tick:SetPoint(a, t); m.tick:SetPoint(b, t); m.tick:SetSize(1, 1)
       m:SetMinMaxValues(0, src.maxPower()); m:SetValue(cost); m:Show()
     end
   end

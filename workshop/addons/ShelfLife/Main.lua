@@ -266,7 +266,7 @@ end
 local editor = { grip = function(_, id) return id == "*" and { w = "size", h = "size" } or nil end, parts = { n = { "few" }, badge = { "marks" } }, kinds = { { "icon", "An icon" } }, make = function(h) local c = newCell(h); c:SetPoint("CENTER"); return c end, size = function() return A.db.size, A.db.size end,
   draw = function(c) c:SetSize(A.db.size, A.db.size); c.shade:Hide(); c.back:Hide(); c.line:Hide(); c.dot:Hide(); c.pic:SetTexture(136048); c.pic:Show(); c.n:SetText("12"); c.badge:Show(); c.badge.t:SetText("3"); c.badge:SetScale(1); A:Fit(c, "icon") end,
   rows = function() return { { "slider", "size", "Size", 24, 80, 1 }, { "slider", "gap", "Space between", 0, 30, 1 }, { "slider", "big", "How big under the mouse", 100, 220, 5 } } end }
-A:Setup({ editor = editor, name = "Shelf Life", slug = "shelflife", rev = 4, version = "0.3.1", rival = function() return A.CC("dockMode") and "Command Center's dock" or nil end, slash = { "shelf", "shelflife" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, open = { list = true }, check = check,
+A:Setup({ editor = editor, name = "Shelf Life", slug = "shelflife", rev = 5, version = "0.3.2", rival = function() return A.CC("dockMode") and "Command Center's dock" or nil end, slash = { "shelf", "shelflife" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, open = { list = true }, check = check,
   start = function()
     A.Try(import)
     A:Safe("build", function()

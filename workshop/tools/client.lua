@@ -193,7 +193,7 @@ function FontString:SetJustifyV(j) self._jv = j end
 function FontString:SetWordWrap(v) self._wrap = v end
 function FontString:SetMaxLines(n) self._max = n end
 function FontString:SetSpacing(n) self._sp = n end
-function FontString:SetShadowOffset() end
+function FontString:SetShadowOffset(x, y) self._shx, self._shy = x, y end function FontString:GetShadowOffset() return self._shx or 0, self._shy or 0 end
 function FontString:SetShadowColor() end
 function FontString:SetNonSpaceWrap() end
 local function plain(t) return (t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "##") end
@@ -267,7 +267,7 @@ function StatusBar:SetMinMaxValues(a, b) self._min, self._maxv = num(peek(a), "m
 function StatusBar:GetMinMaxValues() return self._min or 0, self._maxv or 1 end
 function StatusBar:SetValue(v) self._value = num(peek(v), "value") end
 function StatusBar:GetValue() return self._value end
-function StatusBar:SetOrientation(o) self._orient = o end function StatusBar:SetReverseFill(v) self._rev = v end function StatusBar:SetFillStyle() end function StatusBar:SetRotatesTexture() end
+function StatusBar:SetOrientation(o) self._orient = o end function StatusBar:SetReverseFill(v) self._rev = v end function StatusBar:SetFillStyle() end function StatusBar:SetRotatesTexture() end function StatusBar:GetOrientation() return self._orient or "HORIZONTAL" end function StatusBar:GetReverseFill() return self._rev and true or false end
 function StatusBar:SetTimerDuration(d, _, dir) if rawtype(d) ~= "table" or not d.isDuration then error("SetTimerDuration needs a duration object", 2) end self._timer, self._dir = d, dir; self._min, self._maxv = 0, 1; self._value = .5 end
 inherit(StatusBar, Frame)
 
@@ -599,3 +599,4 @@ do local function cover(c, names) for _, n in ipairs(names) do local real = c[n]
   cover(FontString, { "GetPoint", "GetRect", "GetSize", "GetWidth", "GetHeight", "GetCenter", "GetLeft", "GetRight", "GetTop", "GetBottom", "GetStringWidth", "GetStringHeight" })
   for _, c in ipairs({ Texture, Frame, StatusBar, Button }) do cover(c, { "GetPoint", "GetRect", "GetSize", "GetCenter" }) end
 end
+function UnitHealthMissing(u) return W.Hide(28) end function UnitPowerMissing(u) return W.Hide(45) end

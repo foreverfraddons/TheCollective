@@ -32,7 +32,7 @@ local function newRow(parent)
   r.name = U.NameText(r.bar, 12); r.name:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE"); r.name:SetPoint("LEFT", 21, 0); r.name:SetPoint("RIGHT", -92, 0); r.name:SetWordWrap(false)
   r.word = U.WorldText(r.bar, 11, "text"); r.word:SetPoint("RIGHT", -44, 0); r.word:SetJustifyH("RIGHT")
   r.pct = U.WorldText(r.bar, 12, "text", true); r.pct:SetPoint("RIGHT", -5, 0); r.pct:SetJustifyH("RIGHT")
-  A:Part(r, "sign", "Sign", r.sign); A:Part(r, "name", "Name", r.name, { text = true }); A:Part(r, "word", "Step in words", r.word, { text = true }); A:Part(r, "pct", "Percent", r.pct, { text = true })
+  A:Part(r, "bar", "Threat bar", r.bar, { noMove = true, noSize = true, bar = true }); A:Part(r, "sign", "Sign", r.sign); A:Part(r, "name", "Name", r.name, { text = true }); A:Part(r, "word", "Step in words", r.word, { text = true }); A:Part(r, "pct", "Percent", r.pct, { text = true })
   return r
 end
 local function buildRows(parent)
@@ -279,7 +279,7 @@ local pages = {
 local editor = { grip = function(k, id) return id == "*" and { w = "w", h = "h" } or nil end, parts = function(k) return k == "win" and { need = { "need" }, line = { "others" }, state = { "warm", "pull", "role" }, head = { "w" } } or { sign = { "colours", "warm", "pull" }, name = { "class", "h" }, word = { "warm", "pull" }, pct = { "h" } } end, kinds = { { "win", "Window" }, { "row", "A row" } }, make = function(h, k) local f = k == "win" and buildRows(h) or newRow(h); f:SetPoint("CENTER"); return f end, size = function(k) return A.db.w, k == "win" and 190 or A.db.h end,
   draw = function(f, k) if k == "win" then A.Example(f) else f:SetSize(A.db.w, A.db.h); f.bar:SetValue(72); f.bar:Tint(stepColour("pulling")); sign(f.sign, "pulling"); f.name:SetText("Fatedfr"); f.word:SetText("Pulling"); f.pct:SetText("72%"); A:Fit(f, "row") end end,
   rows = function() return { { "slider", "w", "Width of the rows", 150, 420, 5 }, { "slider", "h", "Height of a row", 14, 34, 1 }, { "slider", "back", "Background", 0, 1, 0.05, function(v) return ("%d%%"):format(v * 100 + 0.5) end }, { "toggle", "class", "Bars in class colours" } } end }
-A:Setup({ editor = editor, name = "Bad Idea", slug = "badidea", rev = 4, version = "0.3.1", slash = { "badidea" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 210,
+A:Setup({ editor = editor, name = "Bad Idea", slug = "badidea", rev = 5, version = "0.4.0", slash = { "badidea" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 210,
   start = function()
     win, lane, feet, warn = buildRows(UIParent), buildLane(UIParent), buildFeet(UIParent), buildWarn(UIParent)
     for _, f in ipairs({ win, lane, feet, warn }) do f:SetFrameStrata("LOW"); f:Hide() end

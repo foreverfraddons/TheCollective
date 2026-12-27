@@ -31,7 +31,7 @@ local looks = {
   look("stack", "Stack", "One block under your feet, a line and a number for each thing.", {
     points = { 0, -166, 240, 12 }, health = { 0, -182, 240, 12, "bar", 11, "percent" }, power = { 0, -200, 240, 16, "bar", 12, "number" }, mana = { 0, -215, 240, 8 },
     five = { 0, -224, 240, 4 }, gcd = { 0, -230, 240, 3 }, swing = { 0, -238, 240, 6 }, cast = { 0, -260, 240, 18, "bar", 12 }, totems = { 0, -284, 240, 18 } }),
-  look("arcs", "Arcs", "Curves beside your character. Your eyes stay on the fight.", {
+  look("arcs", "In the curves", "The small ones bend along inside your curves.", {
     health = { -130, -20, 64, 256, "arc", 13, "percent" }, power = { 130, -20, 64, 256, "arc", 13, "percent" }, mana = { -108, -20, 58, 220, "arc", 10 }, five = { -92, -20, 52, 190, "arc", 9 },
     gcd = { 92, -20, 52, 190, "arc", 9 }, swing = { 108, -20, 58, 220, "arc", 9 }, points = { 0, -168, 170, 12 }, cast = { 0, -192, 200, 18, "bar", 12 }, totems = { 0, -218, 200, 18 } }),
   look("rail", "Rail", "One slim line: health to the left, power to the right, what you count in the middle.", {
@@ -111,7 +111,7 @@ local function cast(channel)
   if A.db.res.lag and not channel and A.Plain(s) and A.Plain(e) and e > s then
     local _, _, _, world = GetNetStats()
     local part2 = A.Clamp((world or 0) / (e - s), 0, 0.5)
-    if part2 > 0 then f.lag:SetWidth(math.max(1, A.db.res.parts.cast.w * part2)); lagged = true end
+    if part2 > 0 then local q = A.db.res.parts.cast; if f.way == "up" or f.way == "down" then f.lag:SetHeight(math.max(1, q.h * A.db.res.size * part2)) else f.lag:SetWidth(math.max(1, q.w * A.db.res.size * part2)) end lagged = true end
   end
   f.lag:SetShown(lagged or false)
   live.cast = d or true
@@ -171,7 +171,7 @@ local function swing(duration, hand)
   live[hand == 1 and "second" or "main"] = { GetTime(), d, hand }
   local st = parts.swing.still
   st:SetShown(hand == 2 and A.db.res.parts.swing.shape ~= "arc")
-  if hand == 2 then st:ClearAllPoints(); local x = A.db.res.parts.swing.w * A.db.res.size * math.max(0, 1 - 0.5 / d); st:SetPoint("TOP", parts.swing.bar, "TOPLEFT", x, 0); st:SetPoint("BOTTOM", parts.swing.bar, "BOTTOMLEFT", x, 0) end
+  if hand == 2 then local q, z, way = A.db.res.parts.swing, A.db.res.size, parts.swing.way; local x = math.max(0, 1 - 0.5 / d); R.Line(st, parts.swing.bar, way == "up" or way == "down", (way == "left" or way == "down") and 1 - x or x, q.w * z, q.h * z, 2) end
   swingColour(); run(); show()
 end
 local function speed()
@@ -332,7 +332,7 @@ Y.warnings = { { "head", "Your own bars change colour" }, { "slider", "res.limit
   { "colour", "res.low", "Colour for low" }, { "slider", "res.limits.rage", "Rage from", 5, 100, 5 }, { "slider", "res.limits.energy", "Energy from", 5, 100, 5 }, { "colour", "res.ready", "Colour for enough, and for five points" } }
 Y.page = { name = "Your bars", noPreview = true, inEditor = true, covered = true, of = function(k) return R.NAMES[k] ~= nil end, { "custom", 184, function(row) local box = U.Panel(row, "foot", "line"); box:SetPoint("TOPLEFT", 12, -4); box:SetPoint("BOTTOMRIGHT", -12, 4); box:SetClipsChildren(true); box:SetHeight(176); return { Read = preview(box) } end },
   { "text", function() local r = Y.Rests(); return r == "Running on Empty" and "|cfff0c060These bars rest: the old addon Running on Empty is still switched on.|r Everything it did is in here now, so you can switch it off in the addon list." or "|cfff0c060These bars rest: " .. tostring(r) .. " does this job now.|r" end, show = function() return Y.Rests() ~= nil end },
-  { "toggle", "res.on", "Bars close to your character" }, { line = { "choice", { function() return A.db.res.look end, function(v) Y.Look(v) end }, "Arrangement", { { "stack", "Stack" }, { "arcs", "Arcs" }, { "rail", "Rail" } } }, "custom", 44, function(row) local r = { b = {} }; for n, l in ipairs(looks) do local b = U.Button(row, l.name, 110, function() Y.Look(l.id) end); b:SetPoint("LEFT", 14 + (n - 1) * 116, 0); U.Hint(b, l.name, l.about); r.b[n] = b end function r:Read() for n, b in ipairs(r.b) do b:Mark(A.db.res.look == looks[n].id) end end return r end } }
+  { "toggle", "res.on", "Bars close to your character" }, { line = { "choice", { function() return A.db.res.look end, function(v) Y.Look(v) end }, "Arrangement", function() local o = { { "stack", "Stack" }, { "rail", "Rail" } }; if Y.Nested() or A.db.res.look == "arcs" then table.insert(o, 2, { "arcs", "Inside the curves" }) end return o end }, "custom", 44, function(row) local r = { b = {} }; for n, l in ipairs(looks) do local b = U.Button(row, l.name, 110, function() Y.Look(l.id) end); b:SetPoint("LEFT", 14 + (n - 1) * 116, 0); U.Hint(b, l.name, l.about); r.b[n] = b end function r:Read() for n, b in ipairs(r.b) do b:Mark(A.db.res.look == looks[n].id); if looks[n].id == "arcs" then b:SetShown(Y.Nested() or A.db.res.look == "arcs"); b:ClearAllPoints(); b:SetPoint("LEFT", 14 + 2 * 116, 0) elseif n == 3 then b:ClearAllPoints(); b:SetPoint("LEFT", 14 + 116, 0) end end end return r end } }
 for _, key in ipairs(R.LIST) do table.insert(Y.page, { "toggle", "res.parts." .. key .. ".show", R.NAMES[key], hint = (key == "health" or key == "power" or key == "cast") and "Your own frame shows this too." or nil, show = function() return R.Suits(key, class) end }) end
 for _, o in ipairs({ { "head", "When and how" }, { "choice", "res.when", "Shows", { { "fight", "Only in a fight" }, { "always", "Always" } }, hint = "The cast bar always shows while you cast." },
   { "slider", "res.rest", "How much of it stays between fights", 0, 100, 5, function(v) return v .. "%" end, show = function() return A.db.res.when == "fight" end },
@@ -368,12 +368,43 @@ function Y.Look(id, pos)
   A.db.res.look = id; A:PlaceAll(); A:Changed("res.look"); return true
 end
 -- (a look of the frames says where the frames stand; the bars stay where you have them)
+-- With curves as your frame the small bars bend along inside them; with another look they are a block again.
+local INSIDE = { arcs = { mana = { -90, -20 }, five = { -74, -20 }, gcd = { 74, -20 }, swing = { 90, -20 }, points = { 0, -238 }, cast = { 0, -258 }, totems = { 0, -282 } } }
+for _, k in ipairs({ "close", "crown" }) do INSIDE[k] = { points = { 0, -232 }, cast = { 0, -252 }, totems = { 0, -276 } } end
+function Y.Nested() return A.F.CURVES[A.db.style] == true end
 local use = A.UseLook
-function A:UseLook(id) local pos, ties = A.Copy(A.db.pos), A.Copy(A.db.ties); local ok = use(A, id); if ok and A:Look(id) then for _, k in ipairs(R.LIST) do A.db.pos[k], A.db.ties[k] = pos[k], ties[k] end A:PlaceAll() end return ok end
+function A:UseLook(id)
+  local pos, ties, was, d = A.Copy(A.db.pos), A.Copy(A.db.ties), Y.Nested(), A.db.res
+  if not use(A, id) then return false end
+  d = A.db.res
+  local built, now = A:Look(id) ~= nil, Y.Nested()          -- (one you saved yourself brings its own places)
+  if built then for _, k in ipairs(R.LIST) do A.db.pos[k], A.db.ties[k] = pos[k], ties[k] end end
+  if now and not was then          -- (how you had the bars is kept for when you leave the curves)
+    local keep = { look = d.look, parts = A.Copy(d.parts), pos = {}, ties = {} }; for _, k in ipairs(R.LIST) do keep.pos[k], keep.ties[k] = pos[k], ties[k] end
+    local mine, tied = A.Copy(A.db.pos), A.Copy(A.db.ties); Y.Look("arcs", INSIDE[A.db.style]); d.keep = keep
+    if not built then A.db.pos, A.db.ties = mine, tied end
+  elseif now and built then          -- (from one kind of curves to another: only the places)
+    local own = INSIDE[A.db.style]; for _, l in ipairs(looks) do if l.id == "arcs" then for k, at in pairs(l.values.pos) do local p = own and own[k] or at; A.db.pos[k] = { p[1], p[2] }; A.db.ties[k] = nil end end end
+  elseif was and not now then
+    local keep = d.keep; d.keep = nil
+    if type(keep) == "table" and type(keep.parts) == "table" then
+      for k, p in pairs(keep.parts) do if d.parts[k] then p.show = d.parts[k].show; d.parts[k] = p end end d.look = keep.look
+      if built then for _, k in ipairs(R.LIST) do A.db.pos[k], A.db.ties[k] = keep.pos and keep.pos[k], keep.ties and keep.ties[k] end end
+      Y.Check(A.db)
+    elseif d.look == "arcs" then local mine, tied = A.Copy(A.db.pos), A.Copy(A.db.ties); Y.Look("stack"); if not built then A.db.pos, A.db.ties = mine, tied end end
+  end
+  A.db.look = id; A:PlaceAll(); A:Changed("look"); return true
+end
 function Y.Check(db)
   local d = db.res
   for k, p in pairs(defaults.parts) do local c = d.parts[k]; for n, v in pairs(p) do if type(c[n]) ~= type(v) then c[n] = v end end c.w, c.h, c.font = A.Clamp(c.w, 30, 500), A.Clamp(c.h, 2, 320), A.Clamp(c.font, 8, 24); if c.shape ~= "arc" then c.shape = "bar" end end
   d.size = A.Clamp(d.size, 0.6, 1.6)
+  local keep = d.keep
+  if keep ~= nil then
+    local ok = type(keep) == "table" and type(keep.look) == "string" and type(keep.parts) == "table" and type(keep.pos) == "table" and type(keep.ties) == "table"
+    if ok then for k in pairs(keep.parts) do if not defaults.parts[k] or type(keep.parts[k]) ~= "table" then ok = false end end for _, at in pairs(keep.pos) do if type(at) ~= "table" or type(at[1]) ~= "number" or type(at[2]) ~= "number" then ok = false end end for _, t in pairs(keep.ties) do if type(t) ~= "table" or type(t.to) ~= "string" or type(t.x) ~= "number" or type(t.y) ~= "number" then ok = false end end end
+    if not ok then d.keep = nil end
+  end
 end
 -- what you had set in Running on Empty comes along, once
 local function take()

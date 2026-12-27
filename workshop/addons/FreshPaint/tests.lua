@@ -66,3 +66,7 @@ local m = CreateFrame("Frame", "OpenMailFrame", UIParent); m:SetSize(338, 424); 
 local q = CreateFrame("Frame", "QuestFrame", UIParent); q:SetSize(338, 496); q:SetPoint("LEFT", 20, 0); q:Hide(); W.q = q:CreateFontString(nil, "ARTWORK"); W.q:SetFont("Fonts\\FRIZQT__.TTF", 13); W.q:SetPoint("CENTER"); W.q:SetText("Hello"); W.q:SetTextColor(0.18, 0.12, 0.06)
 --START
 OpenMailFrame:Show(); W.Wait(0.7); assert(OpenStationeryBackgroundLeft:GetAlpha() == 1); QuestFrame:Show(); W.Wait(0.2); assert(W.q._color[1] > 0.8); QuestFrame:Hide(); assert(W.q._color[1] < 0.2, "given back"); W.Fight(true); QuestFrame:Show(); W.Wait(0.1); assert(W.q._color[1] > 0.8, "in a fight"); W.q:SetTextColor(0, 0, 0); W.Wait(0.7); assert(W.q._color[1] > 0.8); W.Fight(false)
+--# every button of the game menu lights up under the mouse, also after the menu opened anew
+local g = GameMenuFrame; if type(g) == "table" and A.B then A:Set("on", true); A:Set("w.menu", true); W.Wait(0.2); g:Show(); W.Wait(0.3)
+  local n, lit = 0, 0; for _, b in ipairs({ g:GetChildren() }) do if b:GetObjectType() == "Button" and b:IsShown() and b.GetText and b:GetText() then n = n + 1; for _, r in ipairs({ b:GetRegions() }) do if r:GetDrawLayer() == "HIGHLIGHT" and r:IsShown() then lit = lit + 1 break end end end end
+  if n > 0 then assert(lit == n, lit .. " of " .. n) end g:Hide() end

@@ -66,3 +66,32 @@ for k in range(1, 9):
     for name, im in (("L", m), ("R", m.transpose(Image.FLIP_LEFT_RIGHT)), ("T", m.transpose(Image.ROTATE_270)), ("B", m.transpose(Image.ROTATE_90))):
         i = Image.new("RGBA", (32, 32), (255, 255, 255, 0)); i.putalpha(im); save(i, f"c{name}{k}")
     save(shape(64, 64, lambda d, s, r=r: d.rounded_rectangle((0, 0, 64*s-1, 64*s-1), 2*r*s, fill=255)), f"q{k}")
+
+# lines round a bar with its own roundness, for corners past 12 (64, margins N+1)
+def big(n, line):
+    return shape(64, 64, lambda d, s: d.rounded_rectangle((0, 0, 64*s-1, 64*s-1), n*s, outline=255, width=line*s))
+# ---- textures for bars (only for addons that have bars). Shades of grey: the bar gives the colour
+import random
+random.seed(4)
+bars = os.path.join(os.path.dirname(out.rstrip("/")), "Bars"); os.makedirs(bars, exist_ok=True)
+W, H = 256, 32
+def tex(name, fn):
+    i = Image.new("RGBA", (W, H)); px = i.load()
+    for y in range(H):
+        for x in range(W): v = max(0, min(255, int(fn(x, y / (H - 1))))); px[x, y] = (v, v, v, 255)
+    i.save(os.path.join(bars, name + ".tga"))
+tex("glass", lambda x, v: 255 - 60 * v if v < .48 else 168 + 40 * (v - .48) / .52)
+tex("shine", lambda x, v: 150 + 105 * math.exp(-((v - .3) / .17) ** 2) - 30 * v)
+tex("lit", lambda x, v: 255 if v < .07 else 235 - 200 * (v - .07) if v < .16 else 205 - 30 * v if v < .9 else 130)
+streak = [[random.gauss(0, 1) for _ in range(W)] for _ in range(H)]
+for r in streak:
+    a = r[0]
+    for x in range(W): a = a * .93 + r[x] * .37; r[x] = a
+tex("brushed", lambda x, v: 214 - 24 * v + 20 * streak[int(round(v * (H - 1)))][x])
+spots = [[random.random() for _ in range(W // 2)] for _ in range(H // 2)]
+tex("grain", lambda x, v: 222 - 28 * v - 58 * spots[int(round(v * (H - 1))) // 2][x // 2] ** 2)
+tex("stripes", lambda x, v: (236 if ((x + v * (H - 1)) % 16) < 8 else 188) - 26 * v)
+tex("blocks", lambda x, v: 92 if x % 16 >= 14 else 244 - 44 * v)
+g = Image.new("L", (64, 64), 0); ImageDraw.Draw(g).rounded_rectangle((12, 12, 51, 51), 7, outline=255, width=4); g = g.filter(ImageFilter.GaussianBlur(4)).point(lambda v: min(255, int(v * 2.4)))
+i = Image.new("RGBA", (64, 64), (255, 255, 255, 0)); i.putalpha(g); i.save(os.path.join(bars, "soft.tga"))
+for n in (14, 16, 18, 20, 22, 26, 30): big(n, 1).save(os.path.join(bars, f"e{n}.tga"))

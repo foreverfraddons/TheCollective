@@ -80,11 +80,12 @@ A:On("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", glow(true))
 A:On("SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", glow(false))
 A:On("SPELLS_CHANGED", function() K.ForgetRanks(); if B.built then paintAll() end end)
 A:On("BAG_UPDATE_DELAYED", function() for _, b in ipairs(K.all) do if b.kind == "item" or b.kind == "macro" or b.kind == "spell" then local n = C_ActionBar.GetActionDisplayCount; b.count:SetText(n and n(b.slot) or "") end end end)
-A:On("UPDATE_SHAPESHIFT_FORMS", function() A:Safe("apply", apply) end)
-A:On("UPDATE_SHAPESHIFT_FORM", function() B.StanceState() end)
+local function redraw() if A.db.now >= 11 and A.window and A.hub and not A.redrawing then A.redrawing = true; C_Timer.After(0.1, function() A.redrawing = nil; A:Fire("REFRESHED") end) end end          -- (the picture of the stance and the pet bar goes along)
+A:On("UPDATE_SHAPESHIFT_FORMS", function() A:Safe("apply", apply); redraw() end)
+A:On("UPDATE_SHAPESHIFT_FORM", function() B.StanceState(); redraw() end)
 A:On("UPDATE_SHAPESHIFT_COOLDOWN", function() B.StanceState() end)
-for _, e in ipairs({ "PET_BAR_UPDATE", "PET_BAR_UPDATE_COOLDOWN", "PET_BAR_UPDATE_USABLE" }) do A:On(e, function() B.PetState() end) end
-A:OnUnit("UNIT_PET", "player", function() B.PetState() end)
+for _, e in ipairs({ "PET_BAR_UPDATE", "PET_BAR_UPDATE_COOLDOWN", "PET_BAR_UPDATE_USABLE" }) do A:On(e, function() B.PetState(); if e == "PET_BAR_UPDATE" then redraw() end end) end
+A:OnUnit("UNIT_PET", "player", function() B.PetState(); redraw() end)
 for _, e in ipairs({ "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_EXHAUSTION", "UPDATE_FACTION" }) do A:On(e, function() B.XP() end) end
 A:On("PLAYER_REGEN_ENABLED", function() B.Fades() end)
 A:On("PLAYER_REGEN_DISABLED", function() B.Fades(true); if K.binding then K.Binding(false); A:Print("a fight started: setting keys stopped.") end end)
@@ -115,7 +116,7 @@ local function panel(i)
   local q = "bars." .. i .. "."
   local function c() return A.db.bars[i] end
   local function fades() return c().fade or c().when == "mouse" end
-  local list = { { "head", "All action bars" }, { "button", A.AddBar, "Add an action bar", hint = "Up to ten.", show = function() return lastFree() ~= nil end }, { "button", function() K.Quick() end, "Quick keybinds", hint = "Everything but the bars fades away. Point at a button and press a key." },
+  local list = { { "button", A.AddBar, "Add an action bar", hint = "Up to ten.", show = function() return lastFree() ~= nil end }, { "button", function() K.Quick() end, "Quick keybinds", hint = "Everything but the bars fades away. Point at a button and press a key." },
     { "head", i > 10 and NAMES_[i] or "Only bar " .. i }, { "slider", q .. "n", "How many buttons", 1, i > 10 and 10 or 12, 1 }, { "slider", { function() return anyway(i)[1]() end, function(v) anyway(i)[2](v) end }, "Rows", 1, i > 10 and 10 or 12, 1, show = function() return not c().keyboard and not c().tall end }, { "slider", { function() return anyway(i)[1]() end, function(v) anyway(i)[2](v) end }, "Columns", 1, i > 10 and 10 or 12, 1, show = function() return not c().keyboard and c().tall end },
     { "choice", { function() return c().tall and "v" or "h" end, function(v) if (v == "v") ~= c().tall then A:Set(q .. "tall", v == "v") end end }, "Lies", { { "h", "Across" }, { "v", "Up and down" } }, show = function() return not c().keyboard end }, { "choice", q .. "from", "Starts at", FROM, show = function() return not c().keyboard end },
     { "slider", q .. "size", "Size", 20, 90, 1 }, { "slider", q .. "gap", "Space between", 0, 30, 1 }, { "slider", q .. "gapR", "Space between rows", -1, 30, 1, function(v) return v < 0 and "same" or tostring(v) end, show = function() return not c().keyboard end },
@@ -164,7 +165,7 @@ local pages = {
     { "choice", "keysFor", "The keys are for", { { "all", "All my characters" }, { "me", "This character" } } }, { "toggle", "down", "Cast when the key goes down" }, { "toggle", "lock", "Hold Shift to move a spell" },
     { "head", "Bar 1 turns to another page" }, { "toggle", "pages.stance", "By stance, form and stealth" }, { "choice", "pages.shift", "While you hold Shift", PAGES }, { "choice", "pages.ctrl", "While you hold Ctrl", PAGES }, { "choice", "pages.alt", "While you hold Alt", PAGES } },
   { name = "The rest", { "toggle", "xp", "Experience line", hint = "At 60 it shows the faction you follow." }, { "slider", "xpW", "Its length", 100, 1600, 10, show = function() return A.db.xp end }, { "slider", "xpH", "Its height", 3, 30, 1, show = function() return A.db.xp end },
-    { "choice", "tips", "Tooltips", { { "always", "Always" }, { "calm", "Not in a fight" }, { "none", "Never" } } }, { "toggle", "hideXP", "Hide the game's experience bar", hint = "Counts after /reload." }, { "toggle", "hideMenu", "Hide the game's menu buttons and bags", hint = "Counts after /reload." } },
+    { "choice", "tips", "Tooltips", { { "always", "Always" }, { "calm", "Not in a fight" }, { "none", "Never" } } }, { "toggle", "hideXP", "Hide the game's experience bar", hint = "Counts after /reload.", show = function() return not A.hub.collective end }, { "toggle", "hideMenu", "Hide the game's menu buttons and bags", hint = "Counts after /reload." } },
 }
 local function preview(box)
   local b, pics = {}, { 136048, 135826, 132333, 136026, 135990, 132179, 136105, 136075, 136052, 135963, 132316, 132337 }
@@ -206,7 +207,7 @@ local function barSize() local p = "bars." .. A.db.now .. ".size"; return { func
 local editor = { grip = function(_, id) if id == "*" then local g = barSize(); return { w = g, h = g } end end, parts = { key = { "keys", "range", "far" }, line = { "keys", "glow", "lit", "range", "far" }, n = { "numbers" }, word = { "words" }, up = { "ranks" }, halo = { "glow", "lit" } }, kinds = { { "button", "Button" } }, make = function(h) local f = CreateFrame("Frame", nil, h); f:SetPoint("CENTER"); K.Dress(f); return f end, size = function() return now().size, now().size * 1.35 end,
   draw = function(x) K.Size(x, now().size, now().size); x:SetSize(now().size, x.tall); x.icon:SetTexture(136048); x.icon:Show(); K.ShowKey(x, "SHIFT-1"); x.lit = true; K.Lit(x, true); x.up:Show(); x.n:SetText("12"); x.word:SetText("Macro") end,
   rows = function() return { { "choice", "shape", "Shape", { { "key", "Key" }, { "square", "Square" }, { "rounded", "Rounded" }, { "circle", "Circle" }, { "six", "Six sides" }, { "cut", "Cut corners" } } }, { "choice", "keys", "Keys", { { "line", "On a line" }, { "corner", "In the corner" }, { "none", "Not shown" } } }, { "slider", "bars.1.size", "Size of bar 1", 20, 90, 1 }, { "toggle", "ranks", "Star for a higher rank" } } end }
-A:Setup({ editor = editor, name = "Keyline", slug = "keyline", rev = 7, version = "0.4.2", rivals = { "EllesmereUIActionBars", "Bartender4", "Dominos", "ElvUI" }, slash = { "keyline", "kl" }, words = "keys", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, check = check,
+A:Setup({ editor = editor, name = "Keyline", slug = "keyline", rev = 8, version = "0.4.3", rivals = { "EllesmereUIActionBars", "Bartender4", "Dominos", "ElvUI" }, slash = { "keyline", "kl" }, words = "keys", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, check = check,
   command = function(word) if word == "keys" then if K.binding then K.Binding(false) else K.Quick() end; return true end end,
   start = function()
     A:Safe("build", function()

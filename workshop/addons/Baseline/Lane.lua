@@ -25,7 +25,7 @@ function L.New(parent)
   f.word = U.WorldText(f.slot, 11, "soft", true); f.word:SetPoint("BOTTOM", f.slot, "TOP", 0, 4)
   f.pool = {}
   A:Part(f, "line", "The line", f.track, { noMove = true, noSize = true }); A:Part(f, "slot", "The loaded icon", f.slot, { noMove = true, noSize = true })
-  A:Part(f, "word", "The word Next", f.word, { text = true }); A:Part(f, "bar", "Time bar", f.bar, { noSize = true })
+  A:Part(f, "word", "The word Next", f.word, { text = true }); A:Part(f, "bar", "Time bar", f.bar, { noSize = true, bar = true })
   return f
 end
 -- corners as round as you like, for something h high

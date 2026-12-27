@@ -76,8 +76,32 @@ if A.cfg.editor and A.cfg.editor.grip then          -- the frame itself can be c
   end end
 end
 for _, r in ipairs({ 0, 3, 12 }) do A:Set("round", r); W.Wait(0.2) end
+for _, r in ipairs({ 0, 3, 12 }) do A:Set("round", r); W.Wait(0.2) end
 --# a box of another addon that knows less than ours does not stop a click in the layout
 if #A.pieceOrder == 0 then return end
 local b = CreateFrame("Button", nil, UIParent); b.edge = { Key = function() end }; function b:Fit() end
 A.hub.movers["other:one"] = { id = "other:one", key = "one", label = "Other", box = b, frame = b, o = {}, addon = A }
 assert(A:Arrange(true)); local k = A.pieceOrder[1]; local picked; A.hub.onPick = function(p) picked = p end; A:PickBox(A.pieces[k]); assert(picked == A.pieces[k], "the panel hears of the click"); A.hub.onPick = nil; A:Arrange(false)
+--# every bar and every text takes the new options, and gives them back
+if not A.cfg.editor then return end
+A:ToggleWindow(); W.Wait(0.3); local P, E = A.E.P, A.E
+for _, k in ipairs(A.cfg.editor.kinds) do P.kind = k[1]; P.part = E.ALL; P:Read(); W.Wait(0.05)
+  for _, p in ipairs(P.obj().parts) do
+    P.part = p.id; P:Draw()
+    if p.o.bar and not p.r.curve then
+      local t = p.r:GetStatusBarTexture(); local was, way = t:GetTexture(), p.r:GetOrientation()
+      for key, v in pairs({ rnd = 8, tex = "glass", edge = 3, ec = "ff0000", glow = 0.6, back = 0.2, bc = "00ff00", col = "0000ff", to = p.o.to ~= false and "up" or nil }) do E.Put(k[1], p.id, key, v) end
+      P:Draw(); assert(tostring(t:GetTexture()):find("glass"), p.id .. ": texture " .. tostring(t:GetTexture())); local r, g, b = p.r:GetStatusBarColor(); assert(b == 1 and r == 0, p.id .. ": colour"); if p.o.to ~= false then assert(p.r:GetOrientation() == "VERTICAL", p.id .. ": upwards") end
+      assert(p.r.shine and p.r.shine:IsShown()); for _, r2 in ipairs({ 0, 3 }) do E.Put(k[1], p.id, "rnd", r2); P:Draw() end
+      A.db.ed = {}; P:Draw(); assert(t:GetTexture() == was, p.id .. ": the texture comes back " .. tostring(was) .. " " .. tostring(t:GetTexture())); assert(p.r:GetOrientation() == way, p.id .. ": and the way"); assert(not p.r.shine:IsShown())
+    elseif p.o.text then
+      local f0 = p.r:GetFont(); for key, v in pairs({ face = "narrow", shade = true, side = "RIGHT", col = "00ff00", cut = 3 }) do E.Put(k[1], p.id, key, v) end
+      for _, s in ipairs(p.o.say or {}) do E.Put(k[1], p.id, "say", s[1]); P:Draw() end P:Draw(); assert(p.r:GetFont():find("ARIALN"), p.id .. ": letters"); A.db.ed = {}; P:Draw(); assert(p.r:GetFont() == f0, p.id .. ": and back")
+    end
+    for _, r in ipairs(P.S.lines.now) do if r.b then P.S.lines.opened[r] = true end end P.S.placeOpen = true; P:Side(); P.S.lines.opened = {}; P.S.placeOpen = nil; P:Side()
+  end
+end
+A.db.ed = {}; A:ToggleWindow()
+--# odd values for the new options are thrown out
+local d = A.Copy(A.db); d.ed = { x = { y = { rnd = 99, tex = 5, face = "../x", edge = "a", ec = {}, glow = -3, back = 9, bc = "class", to = "sideways", side = "x", say = 7, cut = 400, shade = "yes", col = "class" }, z = { tex = "sm:My Bar", face = "sm:A|B" } } }
+A.Tidy(d); local v = d.ed.x.y; assert(v.rnd == 8 and v.tex == nil and v.face == nil and v.edge == nil and v.ec == nil and v.glow == 0 and v.back == 1 and v.bc == nil and v.to == nil and v.side == nil and v.say == nil and v.cut == 24 and v.shade == nil and v.col == "class"); assert(d.ed.x.z.tex == "sm:My Bar" and d.ed.x.z.face == nil)

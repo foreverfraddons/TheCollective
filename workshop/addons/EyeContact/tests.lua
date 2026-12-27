@@ -82,3 +82,39 @@ do
   assert(b.pct._pts[1][4] == before + 37, "percent " .. before .. " " .. b.pct._pts[1][4]); assert(b.num._pts[1][4] == n0 - 21, "number")
   A.db.ed = {}; A:Changed("ed"); W.Wait(0.3); assert(b.pct._pts[1][4] == before)
 end
+--# three looks with curves: every frame draws, fights change nothing, only the words take a click, the small bars go along and come back
+A:Set("on", true); W.Wait(0.3)
+for _, id in ipairs({ "arcs", "close", "crown" }) do
+  assert(A:UseLook(id)); W.Wait(0.3); assert(A.db.look == id and A.db.style == id and A.db.res.look == "arcs", id .. A.db.look .. A.db.res.look)
+  local f = A.frames.player; assert(f.b.hp.curve and f.b.hits, id .. ": curve"); assert(not f.b.hpLine.t:IsShown() and f.b.hp.shade:IsShown() and not f.b.hp.back:IsShown())
+  assert(not A.frames.focus.b.hp.curve and A.frames.focus.b.style == "quiet"); A.F.All(f.b); A.E.Put("player", "hp", "to", "down"); A:Changed("ed"); W.Wait(0.2); assert(f.b.hp.way == "down"); A.E.Put("player", "hp", "to", "left"); A:Changed("ed"); W.Wait(0.2); assert(f.b.hp.way == "up", "a standing curve can't lie"); A.db.ed = {}
+  assert(A:Arrange(true)); W.Wait(0.2); for _, k in ipairs({ "player", "target" }) do local x, y, w, h = A.Seen(A.pieces[k]); assert(x and w > 40 and h > 40, id .. " " .. k) end A:Arrange(false)
+  W.Fight(true); W.Wait(0.5); assert(W.blocked == 0); W.Fight(false); W.Wait(0.2)
+end
+assert(A:UseLook("side")); W.Wait(0.3); local b = A.frames.player.b; assert(not b.hp.curve and b.hp.back:IsShown() and b.hpLine.t:IsShown() and A.db.res.look == "stack" and A.db.look == "side"); assert(A.frames.player:GetHeight() == 62, "its size")
+--# health and power fill the way you want, and what hangs on them goes along
+for _, way in ipairs({ "left", "up", "down", "right" }) do for _, look in ipairs({ "side", "face", "quiet" }) do
+  A.db.ed = {}; A:UseLook(look); A.E.Put("player", "hp", "to", way); A.E.Put("player", "pp", "to", way); A:Changed("ed"); W.Wait(0.2); local b = A.frames.player.b
+  assert(b.hp.way == way and b.pp.way == way and b.heal.way == way and b.wall.way == way, way); local tall = way == "up" or way == "down"; assert(b.hp:GetOrientation() == (tall and "VERTICAL" or "HORIZONTAL"))
+end
+  for _, key in ipairs({ "power", "swing", "cast", "points" }) do A.db.res.parts[key].show = true; A.E.Put(key, "bar", "to", way) end A:Changed("res"); W.Wait(0.2); assert(A.parts.power.way == way and A.parts.points.full.way == way); A.R.Marks(A.parts.power, { price = function() return { 25 } end, maxPower = function() return 100 end })
+end
+A.db.ed = {}; A:Changed("ed"); W.Wait(0.2)
+--# what a text says, and names cut after some letters
+A:UseLook("side"); A.E.Put("player", "pct", "say", "max"); A.E.Put("player", "num", "say", "miss"); A.E.Put("player", "name", "cut", 3); A:Changed("ed"); W.Wait(0.2); local b = A.frames.player.b; W.player.name = "Vênding"; A.F.All(b)
+assert(b.name:GetText() == "Vên.", b.name:GetText()); assert(b.pct:GetText():find(" / "), b.pct:GetText()); assert(b.num:GetText():find("^%-"), b.num:GetText()); A.E.Put("player", "name", "cut", 20); A.F.Name(b); assert(b.name:GetText() == "Vênding"); A.db.ed = {}
+
+--# your own arrangement of the small bars survives a visit to the curves, also with a layout you saved
+A:UseLook("side"); A.Y.Look("rail"); A:Set("res.parts.gcd.w", 111); A.db.pos.gcd = { 7, 8 }; assert(A:KeepLayout("home")); assert(A:UseLook("arcs")); A:UseLook("crown"); assert(A.db.res.look == "arcs" and A.db.res.parts.gcd.shape == "arc")
+A:UseLook("side"); assert(A.db.res.look == "rail" and A.db.res.parts.gcd.w == 111 and A.db.pos.gcd[1] == 7 and A.db.res.keep == nil, A.db.res.look .. A.db.res.parts.gcd.w)
+A:UseLook("close"); assert(A:UseLook("home")); assert(A.db.look == "home" and A.db.style == "side" and A.db.res.look == "rail" and A.db.res.parts.mana.shape == "bar" and A.db.pos.gcd[1] == 7, tostring(A.db.res.look))
+local d = A.Copy(A.db); d.res.keep = { look = 5, parts = "x" }; A.Y.Check(d); assert(d.res.keep == nil); A:DropLayout("home")
+--# a bar gets its colour back, and the glow follows the target
+A:UseLook("side"); W.Wait(0.2); local off = A.parts.swing.off; local r0 = off:GetStatusBarColor(); A.E.Put("swing", "off", "col", "ff0000"); A:Changed("ed"); W.Wait(0.2); assert(off:GetStatusBarColor() == 1); A.db.ed = {}; A:Changed("ed"); W.Wait(0.2); assert(off:GetStatusBarColor() == r0, "its own colour again")
+
+--# the power bar is pulled longer and shorter by its side, in every look, and one step back
+A:ToggleWindow(); W.Wait(0.3); local P = A.E.P
+for _, look in ipairs({ "side", "face", "quiet" }) do A.db.ed = {}; A:UseLook(look); W.Wait(0.2); P.kind = "player"; P.part = "pp"; P.fitNow = true; P:Read(); W.Wait(0.1); local r = P.obj().parts.pp.r; local w0 = r:GetWidth(); local b = P.pulls[2]
+  if not (b and b:IsShown()) then b = P.pulls[1] end assert(b:IsShown(), look .. ": a handle"); W.cursor = { 500, 500 }; b:GetScript("OnMouseDown")(b); W.cursor = { 500 - b.hx * 60, 500 }; W.Wait(0.1); b:GetScript("OnMouseUp")(b); W.Wait(0.2)
+  assert(r:GetWidth() < w0 - 10, look .. ": shorter " .. w0 .. " " .. r:GetWidth()); assert(math.abs(A.frames.player.b.pp:GetWidth() - A.E.Get("player", "pp", "len") * A.frames.player.b.ppLong) < 1, "the real one too"); P.undoB:Click(); W.Wait(0.2); assert(math.abs(r:GetWidth() - w0) < 1, look .. ": back") end
+A:ToggleWindow()

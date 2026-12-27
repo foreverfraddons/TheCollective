@@ -344,6 +344,17 @@ local function plan(id)
     local d, c = who == "player" and -1 or 1, who == "player" and HP or FOE
     local x, y = at(pos, who, d * 330, -205)
     if look == "face" then add("round", x - d * 112, y, 116, 116, who == "player" and "6f86a8" or "9a6a5a"); add("dot", x - d * 112, y + 18, 46, 46, "e2c4a2"); add("box", x + d * 58, y + 8, 220, 54, c); add("box", x + d * 58, y - 30, 220, 16, MANA); add("text", x + d * 40, y + 62, who == "player" and "You" or "Your target", "text")
+    elseif look == "arcs" or look == "close" or look == "crown" then          -- (curves beside you, drawn as steps)
+      local far = look == "close" and who == "target"
+      if look == "crown" and who == "target" then for i = -5, 5 do add("box", x + i * 25, y + 6 - i * i * 1.4, 24, 9, c) end add("text", x, y + 40, "Your target", "text")
+      else
+        for side = -1, 1, 2 do if look ~= "arcs" or side == d then
+          local cx, w = look == "arcs" and x - d * 28 or side * (far and 178 or 130), far and 6 or 11
+          for i = -5, 5 do add("box", cx + side * (14 - i * i * 1.3), -20 + i * (far and 27 or 23), w, far and 25 or 21, (look == "arcs" or side < 0) and c or MANA) end
+          if look == "arcs" then for i = -5, 5 do add("box", cx - side * 22 + side * (12 - i * i * 1.1), -20 + i * 20, 5, 18, MANA) end end
+        end end
+        add("text", look == "arcs" and x + d * 20 or 0, look == "arcs" and -172 or far and 185 or -172, who == "player" and "You" or "Your target", "text")
+      end
     elseif look == "quiet" then add("box", x, y - 8, 240, 20, c); add("box", x, y - 25, 240, 7, MANA); add("text", x + d * 64, y + 24, who == "player" and "You" or "Your target", "text")
     else add("round", x + d * 115, y, 66, 66, who == "player" and "6f86a8" or "9a6a5a"); add("dot", x + d * 115, y + 10, 28, 28, "e2c4a2"); add("box", x - d * 33, y + 9, 226, 44, c); add("box", x - d * 33, y - 25, 226, 14, MANA); add("text", x + d * 70, y + 58, who == "player" and "You" or "Your target", "text") end
   end

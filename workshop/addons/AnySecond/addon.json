@@ -1,1 +1,1 @@
-{"name": "Any Second", "version": "0.3.1", "notes": "Your cooldowns, buffs, trinkets and potions in rows, on a runway or in wings. It shows what is coming back, never what to press.", "files": ["Track.lua", "Main.lua"]}
+{"name": "Any Second", "version": "0.4.0", "notes": "Your cooldowns, buffs, trinkets and potions in rows, on a runway or in wings. It shows what is coming back, never what to press.", "files": ["Track.lua", "Main.lua"], "bars": true}

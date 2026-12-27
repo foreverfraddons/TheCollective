@@ -1,1 +1,1 @@
-{"name": "Convene", "version": "0.3.1", "notes": "Summons for warlocks: people type 123, you click their name. See who is waiting, who is coming and who is here. Others get a small card with their place in line.", "files": ["List.lua", "Main.lua"]}
+{"name": "Convene", "version": "0.3.2", "notes": "Summons for warlocks: people type 123, you click their name. See who is waiting, who is coming and who is here. Others get a small card with their place in line.", "files": ["List.lua", "Main.lua"]}

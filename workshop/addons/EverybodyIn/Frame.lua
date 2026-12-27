@@ -16,7 +16,7 @@ function F.Dress(b)
   b.sign = U.Pic(b.top, "tick", 20, "good", "OVERLAY"); b.sign:SetPoint("CENTER"); b.sign:Hide()
   b.red = CreateFrame("Frame", nil, b.top); b.red:SetAllPoints(); b.red.e = U.Edge(b.red, "bad", 2); b.red:Hide()
   b.mine = CreateFrame("Frame", nil, b.top); b.mine:SetAllPoints(); b.mine.e = U.Edge(b.mine, "accent", 1); b.mine:Hide()
-  for _, q in ipairs({ { "name", "Name", b.name, { text = true } }, { "pct", "Percent", b.pct, { text = true } }, { "state", "Dead, offline...", b.state, { text = true } }, { "role", "Role", b.role }, { "lead", "Leader star", b.lead }, { "mark", "Raid mark", b.mark }, { "sign", "Ready check", b.sign }, { "pp", "Power bar", b.pp, { noSize = true } } }) do A:Part(b, q[1], q[2], q[3], q[4]) end
+  for _, q in ipairs({ { "hp", "Health bar", b.hp, { noMove = true, noSize = true, bar = true } }, { "name", "Name", b.name, { text = true } }, { "pct", "Percent", b.pct, { text = true } }, { "state", "Dead, offline...", b.state, { text = true } }, { "role", "Role", b.role }, { "lead", "Leader star", b.lead }, { "mark", "Raid mark", b.mark }, { "sign", "Ready check", b.sign }, { "pp", "Power bar", b.pp, { noSize = true, bar = true } } }) do A:Part(b, q[1], q[2], q[3], q[4]) end
   raise(b)
 end
 -- c = layout of this size: look bars / seats / calm, w, h ...

@@ -54,7 +54,11 @@ local function box(st, f, l, t, r, b, how)
   return a, e
 end
 local function press(a, e, on) local s = B.Skin(); U.Wear(a, on and "chosen" or s.press, on and 1 or s.pressA, "tint"); U.Wear(e, on and "accent" or s.line, on and 1 or s.lineA, "tint") end
-local function hover(f, st, a, e, on) f:HookScript("OnEnter", function() if st.on and (not f.IsEnabled or f:IsEnabled()) then U.Wear(e, "accent", 1); U.Wear(a, "hover", 1) end end); f:HookScript("OnLeave", function() if st.on then press(a, e, on and on()) end end) end
+-- the light under the mouse: in the layer the game itself shows then. (Not by scripts: the game writes over those on its menu buttons each time the menu opens.)
+local function hover(f, st, a, e)
+  local h, l = f:CreateTexture(nil, "HIGHLIGHT"), f:CreateTexture(nil, "HIGHLIGHT", nil, 1); h:SetAllPoints(a); l:SetAllPoints(e); U.Shape(h, "r"); U.Shape(l, "e")
+  own(st, h, function() U.Wear(h, "accent", 0.16, "tint") end); own(st, l, function() U.Wear(l, "accent", 1, "tint") end); st.lights = (st.lights or 0) + 1
+end
 local function states(st, f) for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }) do local t = f[g] and f[g](f); if t then fade(st, t) end end end
 local PART = { "Left", "Middle", "Right", "Center", "LeftActive", "MiddleActive", "RightActive", "LeftHighlight", "MiddleHighlight", "RightHighlight", "LeftDisabled", "MiddleDisabled", "RightDisabled", "TopLeft", "TopRight", "TopMiddle", "BottomLeft", "BottomRight", "BottomMiddle", "MiddleLeft", "MiddleRight", "MiddleMiddle" }
 local function parts(st, f) for _, k in ipairs(PART) do local t = f[k]; if type(t) == "table" and t.GetObjectType and t:GetObjectType() == "Texture" then fade(st, t) end end end

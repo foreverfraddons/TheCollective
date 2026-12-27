@@ -8,6 +8,7 @@ def build(a):
     j = json.load(open(f"{src}/addon.json"))
     shutil.rmtree(dst, ignore_errors=True); os.makedirs(f"{dst}/Kit"); os.makedirs(f"{dst}/Media")
     shutil.copytree(f"{ROOT}/media/Kit", f"{dst}/Media/Kit")
+    if j.get("bars"): shutil.copytree(f"{ROOT}/media/Bars", f"{dst}/Media/Bars")
     if os.path.isdir(f"{src}/Media"): shutil.copytree(f"{src}/Media", f"{dst}/Media", dirs_exist_ok=True)
     ic = f"{ROOT}/media/icons/{a}.tga"
     if os.path.exists(ic): shutil.copy(ic, f"{dst}/Media/icon.tga")

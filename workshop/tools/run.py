@@ -52,6 +52,8 @@ if __name__ == "__main__":
         own = open(own).read() if os.path.exists(own) else ""
         blocks = re.findall(r"^--# (.*?)\n(.*?)(?=^--# |\Z)", src + "\n" + own, re.S | re.M)
         n = 0
+        only = os.environ.get("ONLY")
+        if only: blocks = [q for q in blocks if re.search(only, q[0])]
         for title, body in blocks:
             c = Client()
             try:

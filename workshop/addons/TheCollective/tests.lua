@@ -40,7 +40,7 @@ A:ToggleWindow(); assert(not S.view():IsShown())
 local S, h = A.S, A.hub; local before = h.addons.eyecontact.db.style; h.addons.eyecontact:MoveTo("player", 11, 22)
 for _, l in ipairs(S.LAYOUTS) do assert(S.UseLayout(l.id)); W.Wait(0.2); for slug, o in pairs(l.set) do if slug ~= "runningonempty" then local a = assert(h.addons[slug], slug); assert(a:Look(o[1]), slug .. o[1]); for k, at in pairs(o[2] or {}) do assert(a.pieces[k], slug .. " " .. k); assert(a.db.pos[k][1] == at[1], slug .. k) end for p, v in pairs(o.v or {}) do assert(a:Get(p) == v, slug .. p) end end end end
 assert(#S.Copies() == 5); h.addons.eyecontact:Set("low", 45); assert(S.Back(5) and #S.Copies() == 5 and h.addons.eyecontact.db.low == 45); W.Wait(0.2); assert(h.addons.eyecontact.db.pos.player[1] == 11 and h.addons.eyecontact.db.style == before)
-assert(S.KeepLayout("Mine")); S.UseLayout("quiet" and "close"); W.Wait(0.1); assert(h.addons.eyecontact.db.style == "quiet"); assert(S.UseLayout("Mine")); W.Wait(0.1); assert(h.addons.eyecontact.db.style == before and h.addons.eyecontact.db.pos.player[1] == 11); W.Fight(true); assert(S.UseLayout("side") == false); W.Fight(false)
+assert(S.KeepLayout("Mine")); S.UseLayout("quiet" and "close"); W.Wait(0.1); assert(h.addons.eyecontact.db.style == "arcs"); assert(S.UseLayout("Mine")); W.Wait(0.1); assert(h.addons.eyecontact.db.style == before and h.addons.eyecontact.db.pos.player[1] == 11); W.Fight(true); assert(S.UseLayout("side") == false); W.Fight(false)
 --# colours reach every addon
 --LOAD AnySecond
 --LOAD BadIdea
@@ -284,3 +284,7 @@ e:MoveTo("player", 100, 50); S.KeepLayout("mine"); e:MoveTo("player", 1, 1); S.R
 S.Edit(false); W.Wait(1); assert(h.addons.goodhabits == nil or true); h.addons.keyline:Arrange(true); assert(S.editing, "one editor for all"); W.Wait(3); local side; for _, f in ipairs({ UIParent:GetChildren() }) do if f.ph and f.pb then side = f end end
 local n = 0; for id, m in pairs(h.movers) do local b = m.box; if b and b:IsVisible() then n = n + 1; h.addons.keyline:PickBox(nil); W.cursor = { 500, 500 }; b:GetScript("OnMouseDown")(b, "LeftButton"); if n % 2 == 0 then W.cursor = { 506, 500 } end W.Wait(0.1); b:GetScript("OnMouseUp")(b, "LeftButton"); b:GetScript("OnClick")(b, "LeftButton"); assert(side:IsVisible() and h.picked == m, id) end end; assert(n > 8, n); S.Edit(false)
 local k = h.addons.keyline; local f = k.SizeOf; k.SizeOf = nil; assert(S.Edit(true)); S.ResetPlaces(); S.Edit(false); k.SizeOf = f
+
+--# the game's experience bar has one switch, here, and it works at once
+local f = rawget(_G, "StatusTrackingBarManager"); if not f then f = CreateFrame("Frame", "StatusTrackingBarManager", UIParent) end
+A.S.GameXP(); A:Set("hideXP", false); W.Wait(0.2); assert(f:IsVisible(), "seen"); A:Set("hideXP", true); W.Wait(0.2); assert(not f:IsVisible(), "gone"); A:Set("on", false); W.Wait(0.2); assert(f:IsVisible(), "off: the game's own again"); A:Set("on", true)

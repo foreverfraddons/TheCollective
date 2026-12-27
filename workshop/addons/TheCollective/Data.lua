@@ -43,8 +43,8 @@ S.LAYOUTS = {
     runningonempty = { "stack" }, anysecond = { "rows", { main = { 0, 0 - 118 }, util = { 0, -80 }, buffs = { 0, 90 }, extra = { 330, -290 }, bars = { 330, 0 } } }, baseline = { "line", { home = { 0, 200 } } },
     everybodyin = { "mix", { party = { -780, 90 }, r10 = { -720, 90 }, r20 = { -720, 60 }, r40 = { -760, 60 }, fav = { -480, 200 }, pets = { -540, 130 }, bar = { 0, 330 } } } }) },
   { id = "close", name = "Close in", short = "Curves around your character", about = "Everything for the fight right beside your character. The edges stay empty.", set = rest({
-    eyecontact = { "quiet", { player = { -290, -190 }, target = { 290, -190 }, targettarget = { 480, -200 }, focus = { -480, 60 }, pet = { -480, -200 }, boss = { 640, 190 } } },
-    runningonempty = { "arcs" }, anysecond = { "rows", { main = { 0, -255 }, util = { 0, -290 }, buffs = { 0, 90 }, extra = { 330, -290 }, bars = { 330, 0 } } }, baseline = { "bare", { home = { 0, 200 } } },
+    eyecontact = { "arcs", { player = { -164, -45 }, target = { 164, -45 }, targettarget = { 360, -150 }, focus = { -480, 60 }, pet = { -360, -150 }, boss = { 640, 190 } } },
+    runningonempty = { "arcs", { mana = { -90, -20 }, five = { -74, -20 }, gcd = { 74, -20 }, swing = { 90, -20 }, points = { 0, -238 }, cast = { 0, -258 }, totems = { 0, -282 } } }, anysecond = { "rows", { main = { 0, -255 }, util = { 0, -290 }, buffs = { 0, 90 }, extra = { 330, -290 }, bars = { 330, 0 } } }, baseline = { "bare", { home = { 0, 200 } } },
     everybodyin = { "mix", { party = { -780, 90 }, r10 = { -720, 90 }, r20 = { -720, 60 }, r40 = { -760, 60 }, fav = { -480, 200 }, pets = { -540, 130 }, bar = { 0, 330 } } }, blahblah = { "air" }, tidbits = { "quiet" } }) },
   { id = "healer", name = "Healer", short = "Your group in the middle", about = "Your group in the middle, where you look all the time. You and your target at its sides.", set = rest({
     eyecontact = { "side", { player = { -430, -205 }, target = { 430, -205 }, targettarget = { 645, -190 }, focus = { 430, -90 }, pet = { -645, -190 }, boss = { 640, 190 } } },

@@ -112,7 +112,7 @@ local function hurtFace(r)
   r.in_ = CreateFrame("Frame", nil, r); r.in_:SetAllPoints(); r.in_:EnableMouse(false)
   r.bar = U.Bar(r.in_, "4fb85a", 0.9); r.line = U.Edge(r.bar, "bad", 1)
   r.pic = U.Icon(r.in_, 22); r.name = U.NameText(r.bar, 12); r.name:SetWordWrap(false)
-  A:Part(r, "pic", "Icon", r.pic); A:Part(r, "bar", "Health bar", r.bar, { noSize = true }); A:Part(r, "name", "Name", r.name, { text = true })
+  A:Part(r, "pic", "Icon", r.pic); A:Part(r, "bar", "Health bar", r.bar, { noSize = true, bar = true, line = r.line }); A:Part(r, "name", "Name", r.name, { text = true })
 end
 function N.Dress(b, kind)
   local d = A.db.court
@@ -152,7 +152,7 @@ function N.Names(on)
   A:Safe("names", function()
     local g = A.sv.global; g.names = type(g.names) == "table" and g.names or {}; local was = g.names[A.char]          -- (how this character had them)
     if on and A.db.courtSee then
-      if C_CVar.GetCVar(BARS) ~= "1" then g.names[A.char] = C_CVar.GetCVar(ONLY) or "0"; C_CVar.SetCVar(ONLY, "1"); C_CVar.SetCVar(BARS, "1") end
+      if was == nil and C_CVar.GetCVar(BARS) ~= "1" then g.names[A.char] = C_CVar.GetCVar(ONLY) or "0"; C_CVar.SetCVar(ONLY, "1"); C_CVar.SetCVar(BARS, "1") end
     elseif was then g.names[A.char] = nil; C_CVar.SetCVar(BARS, "0"); C_CVar.SetCVar(ONLY, was) end
   end)
 end
