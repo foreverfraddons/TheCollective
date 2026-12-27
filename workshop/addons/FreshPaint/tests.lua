@@ -15,3 +15,22 @@ MerchantFrame:Show(); local _, _, find = A.xview(); find.box:SetText("silk"); as
 W.window("MerchantFrame"); W.loaded = { EllesmereUIBlizzardSkin = true }
 --START
 MerchantFrame:Show(); assert(MerchantFrame._regions[1]:GetAlpha() == 1); A:Set("anyway", true); W.Wait(0.2); assert(MerchantFrame._regions[1]:GetAlpha() == 0)
+--# every window can be dragged by its top edge, stays there when the game places it again, and goes back
+W.window("MerchantFrame"); W.window("LFGParentFrame"); MerchantFrame:ClearAllPoints(); MerchantFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
+--START
+local V, m = A.V, MerchantFrame; W.Wait(0.1); local g = V.grips.MerchantFrame; assert(g and V.grips.LFGParentFrame, "grips"); m:Show(); local x0, y0 = A.Spot(m)
+W.cursor = { 500, 500 }; g:GetScript("OnDragStart")(g); W.cursor = { 700, 400 }; W.Wait(0.1); g:GetScript("OnDragStop")(g); local x, y = A.Spot(m); assert(math.abs(x - x0 - 200) < 1 and math.abs(y - y0 + 100) < 1, x .. " " .. y)
+m:Hide(); m:ClearAllPoints(); m:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -116); m:Show(); local x1, y1 = A.Spot(m); assert(math.abs(x1 - x) < 1 and math.abs(y1 - y) < 1, "stays")
+W.cursor = { 0, 0 }; g:GetScript("OnDragStart")(g); W.cursor = { 9000, 9000 }; W.Wait(0.1); g:GetScript("OnDragStop")(g); local x2, y2, _, h2 = A.Spot(m); assert(x2 - 170 <= UIParent:GetWidth() / 2 - 79 and y2 + h2 / 2 <= UIParent:GetHeight() / 2 + 1, "in reach")
+V.All(); local x3 = A.Spot(m); assert(math.abs(x3 - x0 - 24) < 1, "home " .. x3 .. " " .. x0); A:Set("move", false); W.Wait(0.1); assert(not g:IsShown())
+-- the list: no name twice, every group known, all in the settings
+local ids, groups, n = {}, {}, 0; for _, q in ipairs(A.B.GROUPS) do groups[q] = true end for _, w in ipairs(A.B.WINDOWS) do assert(not ids[w[1]], w[1]); ids[w[1]] = true; assert(groups[w[4]], w[4]); n = n + 1 end; local t = 0; for _, o in ipairs(A.cfg.pages[1]) do if o[1] == "toggle" then t = t + 1 end end assert(t == n and n > 50, t .. " " .. n)
+--# windows the game places itself are left alone; a big map is not dragged to the small one's place; switched off = back home
+W.window("StaticPopup1"); W.window("WorldMapFrame"); W.window("GossipFrame")
+--START
+local V, w, g = A.V, WorldMapFrame, GossipFrame; W.Wait(0.1); assert(not V.grips.StaticPopup1); w:Show(); g:Show(); local h = V.grips.WorldMapFrame
+W.cursor = { 500, 500 }; h:GetScript("OnDragStart")(h); W.cursor = { 560, 500 }; W.Wait(0.1); h:GetScript("OnDragStop")(h); w.IsMaximized = function() return true end
+w:ClearAllPoints(); w:SetPoint("TOP", UIParent, "TOP", 0, 0); local x = A.Spot(w); assert(math.abs(x) < 1, "the big map stays " .. x); w.IsMaximized = nil
+local h2, x0 = V.grips.GossipFrame, A.Spot(g); W.cursor = { 500, 500 }; h2:GetScript("OnDragStart")(h2); W.cursor = { 580, 500 }; W.Wait(0.1); h2:GetScript("OnDragStop")(h2); local x1 = A.Spot(g); assert(math.abs(x1 - x0 - 80) < 1)
+g:ClearAllPoints(); g:SetPoint("TOPLEFT", UIParent, "CENTER", 0, 50); g:SetPoint("BOTTOMRIGHT", UIParent, "CENTER", 200, -50); assert(#V.home.GossipFrame == 2, "both anchors noted"); x1 = A.Spot(g)
+A:Set("move", false); W.Wait(0.1); local x2 = A.Spot(g); assert(math.abs(x2 - 100) < 1, "home again " .. x2); assert(#A.db.at.GossipFrame == 2, "place kept for later")

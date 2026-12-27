@@ -50,6 +50,7 @@ function Region:SetPoint(p, a, b, c, d)
   if not POINTS[rp] then error("bad point " .. tostring(rp), 2) end
   local q, n = rel, 0
   if rel == self then error("anchored to itself", 2) end
+  if self._protected and rawtype(rel) == "table" and (rel._kind == "Texture" or rel._kind == "FontString") then error("Action[SetPoint] failed because[Cannot anchor protected frames to regions]", 2) end
   num(x or 0, "SetPoint x"); num(y or 0, "SetPoint y")
   for _, e in ipairs(self._pts) do if e[1] == p then e[2], e[3], e[4], e[5] = rel, rp, x or 0, y or 0; W.dirty(self); return end end
   self._pts[#self._pts + 1] = { p, rel, rp, x or 0, y or 0 }
@@ -160,6 +161,7 @@ function Texture:SetTexture(t) if rawtype(peek(t)) == "string" then W.files[t] =
 function Texture:GetTexture() return self._tex end
 function Texture:SetColorTexture(r, g, b, a) self._flat, self._tex = { num(peek(r), "color"), peek(g), peek(b), peek(a) or 1 }, nil end
 function Texture:SetTexCoord(...) self._tc = { ... }; for _, v in ipairs(self._tc) do num(v, "SetTexCoord") end end
+function Texture:GetTexCoord() local c = self._tc or { 0, 1, 0, 1 }; if #c == 8 then return unpack(c) end return c[1], c[3], c[1], c[4], c[2], c[3], c[2], c[4] end
 function Texture:SetAtlas(a) self._atlas = a end
 function Texture:SetBlendMode(m) self._blend = m end
 function Texture:SetDesaturated(v) self._grey = peek(v) and true or false end

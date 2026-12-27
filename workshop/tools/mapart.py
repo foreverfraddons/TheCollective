@@ -22,3 +22,10 @@ w = 256; i = Image.new("RGBA", (w, w)); e = lambda v: max(0, min(1, v)) ** 2 * (
 for x in range(w):
     for y in range(w): i.putpixel((x, y), (255, 255, 255, int(255 * e((x - 2) / 58) * e((w - 3 - y) / 58))))
 i.save(f"{out}/corner.tga")
+# round corners in ten steps: maskN gives the map its shape, edgeN is the line on it (10 = a circle)
+def shape(k, line):
+    w, S2 = 256, 4; m = Image.new("L", (w * S2, w * S2), 0); d = ImageDraw.Draw(m); a = 1 * S2; r = (w / 2 - 1) * S2 * k / 10
+    d.rounded_rectangle((a, a, w * S2 - a - 1, w * S2 - a - 1), r, fill=255)
+    if line: t = 2.6 * S2; d.rounded_rectangle((a + t, a + t, w * S2 - a - 1 - t, w * S2 - a - 1 - t), max(0, r - t), fill=0)
+    i = Image.new("RGBA", (w, w), (255, 255, 255, 0)); i.putalpha(m.resize((w, w), Image.LANCZOS)); i.save(f"{out}/{'edge' if line else 'mask'}{k}.tga")
+for k in range(1, 11): shape(k, False); shape(k, True)

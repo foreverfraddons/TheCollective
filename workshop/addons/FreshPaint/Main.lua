@@ -1,14 +1,14 @@
 -- Fresh Paint: switches, looks, settings.
 local _, A = ...
-local U, B, X = A.UI, A.B, A.X
-local defaults = { w = {}, sheet = "sheet", back = 0.97, head = true, accent = false, levels = true, enchant = true, weak = true, vendor = true }
-for _, w in ipairs(B.WINDOWS) do defaults.w[w[1]] = not w.careful end
+local U, B, X, V = A.UI, A.B, A.X, A.V
+local defaults = { w = {}, move = true, at = {}, sheet = "sheet", back = 0.97, head = true, accent = false, levels = true, enchant = true, weak = true, vendor = true }
+for _, w in ipairs(B.WINDOWS) do defaults.w[w[1]] = not w.careful and not w.new end
 local looks = { { id = "sheet", name = "Repainted", about = "The game's own character window in our look, with item levels on the gear.", values = { sheet = "sheet" } }, { id = "list", name = "Gear list", about = "A button beside it opens every piece with its level and enchant.", values = { sheet = "list" } }, { id = "around", name = "Around you", about = "A button beside it shows your character with the gear in a ring.", values = { sheet = "around" } } }
 -- never two painters on one window
 local OTHERS = { "EllesmereUIBlizzardSkin", "BetterBlizzSkins", "ForeverSimpleSkin", "Aurora", "ElvUI" }
-function A.OnRefresh() B.All(); A:Safe("marks", X.Marks); X.Redraw() end
-function A.OnOff() B.All(); A:Safe("marks", X.Marks); X.Self(false); local _, d, f = A.xview(); if d then d:Hide() end if f then f:Hide() end end
-A:On("ADDON_LOADED", function() if A.sv then B.All() end end)          -- (windows the game loads when you first open them)
+function A.OnRefresh() B.All(); V.Refresh(); A:Safe("marks", X.Marks); X.Redraw() end
+function A.OnOff() B.All(); V.Refresh(); A:Safe("marks", X.Marks); X.Self(false); local _, d, f = A.xview(); if d then d:Hide() end if f then f:Hide() end end
+A:On("ADDON_LOADED", function() if A.sv then B.All(); V.Refresh() end end)          -- (windows the game loads when you first open them)
 A:On("PLAYER_EQUIPMENT_CHANGED", function() C_Timer.After(0.2, function() if A:Live() then A:Safe("marks", X.Marks); X.Redraw() end end) end)
 A:On("UPDATE_INVENTORY_DURABILITY", function() A:Safe("marks", X.Marks) end)
 A:On("PLAYER_REGEN_ENABLED", function() B.All() end)
@@ -30,8 +30,9 @@ local first = { name = "Windows", { "text", function() return "Every window has 
   { "custom", 40, function(row) local a = U.Button(row, "All in our look", 140, function() for _, w in ipairs(B.WINDOWS) do A.db.w[w[1]] = true end A:Changed("w") end); a:SetPoint("LEFT", 14, 0); local b = U.Button(row, "All the game's own", 150, function() for _, w in ipairs(B.WINDOWS) do A.db.w[w[1]] = false end A:Changed("w") end); b:SetPoint("LEFT", a, "RIGHT", 8, 0) end } }
 local seen = {}
 for _, w in ipairs(B.WINDOWS) do seen[w[4]] = seen[w[4]] or {}; table.insert(seen[w[4]], w) end
-for _, g in ipairs({ "You", "Trade", "Quests and people", "Crafts", "The game" }) do first[#first + 1] = { "head", g }; for _, w in ipairs(seen[g]) do first[#first + 1] = { "toggle", "w." .. w[1], w[2] } end end
+for _, g in ipairs(B.GROUPS) do if seen[g] then first[#first + 1] = { "head", g }; for _, w in ipairs(seen[g]) do first[#first + 1] = { "toggle", "w." .. w[1], w[2] } end end end
 local pages = { first,
+  { name = "Moving windows", { "toggle", "move", "Drag the game's windows by their top edge", hint = "It opens there again next time. Shift and right-click on the top edge puts it back." }, { "button", function() V.All() end, "Every window back to the game's own place", "Put back" }, { "text", "Not moved by us: loot, loot rolls, question boxes and the talking head, which the game places itself (use its edit mode), and separate bags. The combined bag does move." } },
   { name = "Your gear", { "choice", "sheet", "Your character", { { "sheet", "The game's window, repainted" }, { "list", "And a gear list beside it" }, { "around", "And your gear around you" } } }, { "button", function() X.Self() end, "Look at your gear now", "Show" }, { "toggle", "levels", "Item level on each piece" }, { "toggle", "weak", "Point at the weakest three", hint = "The first places to look for something better." }, { "toggle", "enchant", "Mark pieces without an enchant", hint = "From level 50." }, { "toggle", "vendor", "Search at vendors" } },
   { name = "Look", { "slider", "back", "Background", 0.5, 1, 0.01, function(v) return ("%d%%"):format(v * 100 + 0.5) end }, { "toggle", "head", "Darker strip at the top" }, { "toggle", "accent", "Copper edge" } } }
-A:Setup({ name = "Fresh Paint", slug = "freshpaint", rev = 1, version = "0.1.0", rivals = OTHERS, slash = { "paint", "freshpaint" }, words = "gear", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 200, command = function(w) if w == "gear" then X.Self() return true end end })
+A:Setup({ name = "Fresh Paint", slug = "freshpaint", rev = 2, version = "0.2.0", rivals = OTHERS, slash = { "paint", "freshpaint" }, words = "gear", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 200, command = function(w) if w == "gear" then X.Self() return true end end })

@@ -15,7 +15,7 @@ def build(a):
     for k in kit: shutil.copy(f"{ROOT}/kit/{k}.lua", f"{dst}/Kit/{k}.lua")
     for f in j["files"]: shutil.copy(f"{src}/{f}", f"{dst}/{f}")
     lines = ["## Interface: 16001", f"## Title: |cffe0a87f{j['name']}|r", f"## Notes: {j['notes']}", "## Author: Fatedfr", f"## Version: {j['version']}",
-      f"## SavedVariables: {a}DB", f"## IconTexture: Interface\\AddOns\\{a}\\Media\\icon", "## OptionalDeps: " + ", ".join(["CommandCenter"] + j.get("optional", [])), "## X-License: All rights reserved", ""]
+      f"## SavedVariables: {a}DB", f"## IconTexture: Interface\\AddOns\\{a}\\Media\\icon", "## OptionalDeps: " + ", ".join(["CommandCenter"] + j.get("optional", [])), "## X-License: All rights reserved"] + ([] if a == "TheCollective" else ["## Group: TheCollective"]) + [""]          # (the game's addon list folds them under CollectiveUI; without it each stands alone)
     lines += [f"Kit\\{k}.lua" for k in kit] + [f.replace("/", "\\") for f in j["files"]]
     open(f"{dst}/{a}.toc", "w", newline="\n").write("\n".join(lines) + "\n")
     open(f"{dst}/LICENSE.txt", "w").write(LICENSE.replace("NAME", j["name"]))

@@ -1,5 +1,5 @@
 -- The minimap: the game's own map, in one of six looks. Name, numbers, mail, tracking and day or night have a fixed place;
--- the buttons of all addons are in a drawer that slides or fans open. The drawer is filled from Junk Drawer, and by its order.
+-- the buttons of all addons are in a drawer that slides or fans open. The drawer gathers them itself; with Junk Drawer on, its order and groups count.
 local _, A = ...
 local U = A.UI
 local P = A.Plain
@@ -36,10 +36,84 @@ local function more()          -- addons that only the game's own list knows
   local n = has(f, "registeredAddons") and #f.registeredAddons or 0
   if n > 0 and type(f.OpenMenu) == "function" then return { key = "more", label = "The game's list", pic = "dot", click = function() f:OpenMenu() end, tip = function(t) t:AddLine("The game's own addon list", 1, 0.82, 0); t:AddLine(n .. (n == 1 and " addon" or " addons"), 1, 1, 1) end } end
 end
+-- ---- the buttons on the map itself. Taken off it while the drawer has them, given back when our map is off.
+local SKIP = { "^Minimap", "^MiniMap", "^GameTime", "^TimeManager", "^QueueStatus", "^Garrison", "^ExpansionLandingPage", "^LFG", "^Battlefield", "^HybridMinimap", "^AddonCompartment", "^Blizzard", "^Durability", "^VehicleSeat", "^Instance", "^GuildInstance", "^CC_Minimap", "^CC_ButtonBox", "^QuestieFrame", "^GatherMatePin", "^HandyNotesPin", "Pin%d+$" }
+local NAMES = { CC_Plates = "Toque", CC_Photographer = "Say Cheese", CCPhotographer = "Say Cheese", CCReminders = "Nudge", CCMeter = "Tally", CCTester = "Guinea Pig", CCBOAB = "B.O.A.B.", PsstMessenger = "Psst!", LexiconChat = "Lexicon" }
+local BORDER = { [136430] = true, [136467] = true, [136477] = true }          -- (the game's gold ring, its dark ground, its glow)
+local taken, bare_, moving = {}, {}, nil          -- taken[button] = true: it is in the drawer; bare_: what we know of it; moving: it is us who hides or shows it
+-- (only the name of the file counts, and "ring" only as a word: Interface\AddOns\SpringCleaner\icon is an icon)
+local function dull(t) local l = tostring(t):match("([^\\/]*)$"); return BORDER[tonumber(t) or 0] or l:find("[Bb]order") or l:find("[Bb]ackground") or l:find("[Hh]ighlight") or l:find("Ring") or l:find("%f[%a]ring%f[%A]") end
+local function ringed(f) for _, q in ipairs({ f:GetRegions() }) do if q.GetTexture then local t = q:GetTexture(); if t and not A.Secret(t) and (tonumber(t) == 136430 or tostring(t):find("TrackingBorder")) then return true end end end return false end
+local function face(f)
+  local own = f.icon or f.Icon
+  if type(own) == "table" and own.GetTexture and own:GetTexture() then return own:GetTexture(), { own:GetTexCoord() } end
+  local high = f.GetHighlightTexture and f:GetHighlightTexture()
+  local pic, best = nil, 0          -- a file called icon, then what lies in the middle layer, then whatever is there
+  for _, q in ipairs({ f:GetRegions() }) do if q ~= high and q:GetObjectType() == "Texture" and q:IsShown() then local t = q:GetTexture(); if t and not A.Secret(t) and not dull(t) then
+    local v = tostring(t):lower():match("([^\\/]*)$"):find("icon") and 3 or q:GetDrawLayer() == "ARTWORK" and 2 or 1; if v > best then pic, best = q, v end
+  end end end
+  if pic then return pic:GetTexture(), { pic:GetTexCoord() } end
+end
+-- Some buttons open a menu that hangs on them, and the game shuts a menu whose button can't be seen. So while it is clicked
+-- the real button lies unseen and deaf over ours, until no menu is open any more.
+local ghosts = {}
+local function menuOpen() local m = rawget(_G, "Menu"); m = has(m, "GetManager") or type(m) == "table" and type(m.GetManager) == "function" and m.GetManager(); return type(m) == "table" and type(m.GetOpenMenu) == "function" and m:GetOpenMenu() ~= nil end
+local function unghost(f)
+  local g = ghosts[f]; if not g then return end
+  ghosts[f] = nil; g.job = A:Stop(g.job); moving = true; f:Hide(); f:SetAlpha(g.a); f:EnableMouse(g.m); f:ClearAllPoints(); for _, q in ipairs(g.at) do f:SetPoint(unpack(q, 1, 5)) end moving = nil
+end
+local function ghost(f, over)
+  local g = ghosts[f]
+  if not g then g = { a = f:GetAlpha() or 1, m = f:IsMouseEnabled(), at = {} }; for i = 1, f:GetNumPoints() do g.at[i] = { f:GetPoint(i) } end ghosts[f] = g end
+  moving = true; f:SetAlpha(0); f:EnableMouse(false)
+  local x, y = over:GetCenter(); local s = (over:GetEffectiveScale() or 1) / (f:GetEffectiveScale() or 1)          -- (by numbers: our button may go away with the drawer)
+  if x then f:ClearAllPoints(); f:SetPoint("CENTER", nil, "BOTTOMLEFT", x * s, y * s) end
+  f:Show(); moving = nil; g.t = 0
+  g.job = g.job or A:Every(0.5, function(dt) g.t = g.t + dt; if g.t > 20 and not menuOpen() then unghost(f) end end)
+end
+local function title(n)
+  local short = n:gsub("^LibDBIcon10_", ""):gsub("_?[Mm]ini[Mm]ap_?[Bb]utton$", ""):gsub("_?[Mm]ini[Mm]ap_?[Ii]con$", ""):gsub("_?[Mm]ini[Mm]ap$", "")
+  if NAMES[short] then return NAMES[short] end
+  local ok, t = pcall(C_AddOns.GetAddOnMetadata, short, "Title"); if not ok then t = nil end
+  if type(t) == "string" and t ~= "" then t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("^%s+", ""):gsub("%s+$", ""); if t ~= "" then return t end end
+  return (short:gsub("_", " "))
+end
+local function off(f) moving = true; f:Hide(); moving = nil end
+local function know(f, n)
+  local k = { key = "map:" .. n, name = n, label = title(n) }
+  bare_[f] = k
+  k.iconFn = function() return face(f) end
+  k.click = function(over, b) if type(over) == "table" and over.GetCenter then ghost(f, over) end local fn = f:GetScript("OnClick"); if fn then fn(f, b, false) else local d, u = f:GetScript("OnMouseDown"), f:GetScript("OnMouseUp"); if d then d(f, b) end if u then u(f, b) end end end
+  local ldb = type(f.dataObject) == "table" and f.dataObject; k.ldb = ldb
+  if ldb and type(ldb.OnTooltipShow) == "function" then k.tip = function(t) ldb.OnTooltipShow(t) end elseif ldb and type(ldb.OnEnter) == "function" then k.enter = function(b) ldb.OnEnter(b) end; k.leave = function(b) if type(ldb.OnLeave) == "function" then ldb.OnLeave(b) end end end
+  -- (its own addon may show or hide it later: shown = it wants to be there, so it goes into the drawer; hidden = you switched it off there)
+  f:HookScript("OnShow", function() if on and not moving and f:IsShown() then taken[f] = true; off(f) end end)
+  local function gone() if on and not moving then taken[f] = nil end end
+  hooksecurefunc(f, "Hide", gone); hooksecurefunc(f, "SetShown", function(_, v) if not v then gone() end end)
+  return k
+end
+local function gather()
+  local packs, list = {}, {}
+  for _, parent in pairs({ Minimap, rawget(_G, "MinimapBackdrop") }) do for _, f in ipairs({ parent:GetChildren() }) do
+    if not (f.IsForbidden and f:IsForbidden()) and f:GetObjectType() == "Button" then local n = f:GetName(); if type(n) == "string" then list[#list + 1] = { f, n }; local st = n:match("^(.-)%d+$"); if st then packs[st] = (packs[st] or 0) + 1 end end end
+  end end
+  for _, e in ipairs(list) do
+    local f, n = e[1], e[2]
+    if not bare_[f] and not f:IsProtected() then
+      local st, no = n:match("^(.-)%d+$"), false
+      if st and packs[st] > 1 and not n:find("^LibDBIcon10_") then no = true end          -- (numbered in packs: pins on the map)
+      for _, q in ipairs(SKIP) do if n:find(q) then no = true break end end
+      if not no and (n:find("^LibDBIcon10_") or n:lower():find("minimap") or ringed(f)) then know(f, n) end
+    end
+    if bare_[f] and not ghosts[f] and f:IsShown() then taken[f] = true; off(f) end
+  end
+end
+local function release() for f in pairs(ghosts) do unghost(f) end moving = true; for f in pairs(taken) do f:Show() end wipe(taken); moving = nil end
 local settled          -- (right after the start other addons, and docks, are not ready: nothing is moved into Junk Drawer before that)
 function M.Collect()
   wipe(items)
   local j, g = junk(), A.sv.global
+  A.Try(gather)
   if j then
     if type(g.mapSeen) ~= "table" then g.mapSeen = {} end
     local byKey, new = {}, {}
@@ -55,6 +129,17 @@ function M.Collect()
     end)
     local b = has(j, "MinimapButton"); if b and b:IsShown() then b:Hide(); M.jbutton = b end
   end
+  -- what Junk Drawer has not got (it is off, or does not know the button), by name
+  local have, rest = {}, {}
+  local lib = rawget(_G, "LibStub"); lib = lib and A.Try(lib, "LibDataBroker-1.1", true)
+  local function stem(n) return (tostring(n):gsub("^LibDBIcon10_", ""):gsub("[Mm]ini[Mm]ap", ""):gsub("[Bb]utton$", ""):gsub("[Ii]con$", ""):gsub("[^%w]", ""):lower()) end
+  for _, it in ipairs(items) do have[it.key:gsub("^plug:btn:", ""):gsub("^plug:ldb:", "LibDBIcon10_")] = true
+    local n = it.key:match("^plug:ldb:(.+)$"); local o = n and lib and lib.GetDataObjectByName and lib:GetDataObjectByName(n); if o then have[o] = true end
+    if it.owner and it.key:find("^plug:") then have["own:" .. stem(it.owner)] = true end          -- (one addon, one button)
+  end
+  for f in pairs(taken) do local k = bare_[f]; if not have[k.name] and not (k.ldb and have[k.ldb]) and not have["own:" .. stem(k.name)] then rest[#rest + 1] = k end end
+  table.sort(rest, function(a, b) if a.label:lower() ~= b.label:lower() then return a.label:lower() < b.label:lower() end return a.key < b.key end)
+  for _, k in ipairs(rest) do items[#items + 1] = k end
   items[#items + 1] = more()
   return items
 end
@@ -117,26 +202,43 @@ local function screen()          -- the map's middle on the screen, and the scre
   local s = (Minimap:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1); if s <= 0 then s = 1 end
   return x / s, y / s, (UIParent:GetWidth() or 1920) / s / 2, (UIParent:GetHeight() or 1080) / s / 2
 end
+-- how round the corners are, 0 to 10; every look keeps its own
+function M.Round() local m = A.db.map; if m.style == "corner" then return 0 end return A.Clamp(math.floor((tonumber(m.r[m.style]) or 0) + 0.5), 0, 10) end
+local function rim(a)          -- from the middle of the map to its edge, in this direction
+  local h, c, s = (Minimap:GetWidth() or 198) / 2, math.abs(math.cos(a)), math.abs(math.sin(a))
+  local d, q = h / math.max(c, s), h - h * M.Round() / 10
+  if d * c > q and d * s > q then local b = q * (c + s); d = b + math.sqrt(math.max(0, b * b - 2 * q * q + (h - q) ^ 2)) end
+  return d
+end
 local function ring(n)          -- round: as many circles as it takes, only where the screen is
   local cx, cy, sw, sh = screen()
-  local r, left, o, i = (Minimap:GetWidth() or 198) / 2 + 24, n, {}, 0
+  local gap, left, o, i, h = 24, n, {}, 0, (Minimap:GetWidth() or 198) / 2
   while left > 0 and i < 8 do
     i = i + 1
-    local best, from = nil, nil
-    local rim = math.floor(math.deg(math.acos(math.min(0.98, 92 / r))))          -- (free of the name plate)
-    for a = 180 + rim, -rim - 1, -1 do
-      local x, y = cx + r * math.cos(math.rad(a)), cy + r * math.sin(math.rad(a))
-      local ok = a >= -rim and math.abs(x) <= sw - TILE / 2 - 1 and math.abs(y) <= sh - TILE / 2 - 1
-      if ok and not from then from = a elseif not ok and from then if not best or from - a - 1 > best[1] - best[2] then best = { from, a + 1 } end from = nil end
+    -- the longest piece of this line that is on the screen and free of the name plate, measured along the line
+    local best, run, px, py
+    for a = 270, -91, -1 do
+      local d = rim(math.rad(a)) + gap
+      local x, y = d * math.cos(math.rad(a)), d * math.sin(math.rad(a))
+      local ok = a >= -90 and math.abs(cx + x) <= sw - TILE / 2 - 1 and math.abs(cy + y) <= sh - TILE / 2 - 1 and not (math.abs(x) < 92 and y < 0 and y > -h - 36)
+      if ok then
+        if run then run.len = run.len + math.sqrt((x - px) ^ 2 + (y - py) ^ 2) else run = { len = 0 } end
+        run[#run + 1] = { a, run.len }
+      elseif run then if not best or run.len > best.len then best = run end run = nil end
+      px, py = x, y
     end
     if best then
-      local arc = best[1] - best[2]
-      local step = math.deg((TILE + 5) / r)
-      local k = math.min(left, math.floor(arc / step) + 1)
-      for q = 1, k do o[#o + 1] = { r = r, a = k == 1 and (best[1] + best[2]) / 2 or best[1] - arc * (q - 1) / (k - 1) } end
+      local all = #best > 360          -- (a full circle: its two ends are the same place)
+      local k = math.min(left, math.floor(best.len / (TILE + 6)) + (all and 0 or 1))
+      local at = 1
+      for q = 1, k do
+        local to = k == 1 and best.len / 2 or best.len * (q - 1) / (all and k or k - 1)
+        while at < #best and best[at][2] < to - 0.01 do at = at + 1 end
+        o[#o + 1] = { gap = gap, a = best[at][1] }
+      end
       left = left - k
     end
-    r = r + TILE + 6
+    gap = gap + TILE + 6
   end
   return o
 end
@@ -179,12 +281,12 @@ end
 -- ---------------------------------------------------------------- the movement: p goes from 0 (shut) to 1 (open)
 local want = false
 local function empty(row)          -- nothing for the drawer: a small note instead of a sliver
-  D.none:SetText(not junk() and "The drawer needs our addon Junk Drawer." or row and "All your buttons are in the row." or "Nothing in here yet.")
+  D.none:SetText(row and "All your buttons are in the row." or "Nothing in here yet.")
   if way == "ring" then D.none:Hide(); if want then A:Print(D.none:GetText()) end return end
   D.none:Show(); full.w = way == "down" and W or 150; full.h = math.max(way == "down" and 0 or full.h, 40)
 end
 local p, dir = 0, 0
-local over, off, held, mine = 0, 0, nil, nil          -- how long the mouse is on the map, and away from it
+local over, away, held, mine = 0, 0, nil, nil          -- how long the mouse is on the map, and away from it
 local function ease(v) v = 1 - A.Clamp(v, 0, 1); return 1 - v * v * v end
 local function show(v)
   local n = #slots
@@ -201,7 +303,7 @@ local function show(v)
     if way == "ring" then
       -- out from behind the name plate, then round the map to its place, each by the shorter way
       local from = s.a >= 90 and 270 or -90
-      local a, r = math.rad(from + (s.a - from) * e), s.r * (0.72 + 0.28 * math.min(1, e * 1.8))
+      local a = math.rad(from + (s.a - from) * e); local r = (rim(a) + s.gap) * (0.72 + 0.28 * math.min(1, e * 1.8))
       local size = TILE * (0.45 + 0.55 * e)
       b:SetSize(size, size); b:SetPoint("CENTER", Minimap, "CENTER", r * math.cos(a), r * math.sin(a))
     else
@@ -241,7 +343,7 @@ function M.Open(open, quick_)
   if open == nil then open = not want end
   want = open
   if not open and A.db.map.style == "bare" then held = true end          -- (shut by hand: stays shut until the mouse has left)
-  if open then M.Collect(); fill(); D:Show(); off = -3 end          -- (opened from the settings: long enough to see it)
+  if open then M.Collect(); fill(); D:Show(); away = -3 end          -- (opened from the settings: long enough to see it)
   U.Wear(pull.pic, open and "gold" or "accent")
   if quick_ or not A.db.map.anim then D:SetScript("OnUpdate", nil); dir = 0; p = open and 1 or 0; show(p); D:SetShown(open) return end
   dir = open and 1 or -1
@@ -282,8 +384,8 @@ local function tick()
   if back and GetTime() > back then back = nil; Minimap:SetZoom(0) end
 end
 local function hover()          -- "Just the map": everything comes with the mouse, and goes a moment after it
-  if Minimap:IsMouseOver(4, -4, -4, 4) or D:IsShown() and D:IsMouseOver(4, -4, -4, 4) or mine and U.MenuOpen() then over = over + 0.1; off = math.min(off, 0); if over >= 0.2 and not want and not held then M.Open(true); off = 0 end
-  else off = off + 0.1; over = 0; held = nil; mine = nil; if off >= 0.6 and want then M.Open(false) end end
+  if Minimap:IsMouseOver(4, -4, -4, 4) or D:IsShown() and D:IsMouseOver(4, -4, -4, 4) or mine and U.MenuOpen() then over = over + 0.1; away = math.min(away, 0); if over >= 0.2 and not want and not held then M.Open(true); away = 0 end
+  else away = away + 0.1; over = 0; held = nil; mine = nil; if away >= 0.6 and want then M.Open(false) end end
 end
 -- ---------------------------------------------------------------- moved only if you moved it (or tied it), or in the corner: otherwise the game's own edit mode has the say. Its own anchor is kept, to go back to.
 local first, clamped
@@ -314,16 +416,20 @@ local function again()
 end
 -- ---------------------------------------------------------------- one look
 local function at(f, ...) f:ClearAllPoints(); f:SetPoint(...) end
-local ROUND = "ui-hud-minimap-frame-generic-mask"          -- (the game's own round shape)
-local function mask() local s = A.db.map.style; Minimap:SetMaskTexture(s == "round" and ROUND or s == "corner" and A.MEDIA .. "corner" or "Interface\\Buttons\\WHITE8X8") end
+local ROUND = "ui-hud-minimap-frame-generic-mask"          -- (the game's own round shape, for when we leave)
+local function mask() local r = M.Round(); Minimap:SetMaskTexture(A.db.map.style == "corner" and A.MEDIA .. "corner" or r > 0 and A.MEDIA .. "mask" .. r or "Interface\\Buttons\\WHITE8X8") end
 local function dress()
   local m = A.db.map
   local s = m.style
   W = Minimap:GetWidth() or 198
   local round, corner, bare, rail, fiveS = s == "round", s == "corner", s == "bare", s == "rail", s == "five"
   mask()
-  edge.ring:SetShown(round); U.Wear(edge.ring, m.accent and "accent" or "line")
-  for i = 1, 4 do edge.sq[i]:SetShown(not round and not corner) end edge.sq:Key(m.accent and "accent" or "line")
+  local turn, alone = M.Round(), round or bare
+  if turn > 0 then edge.ring:SetTexture(A.MEDIA .. "edge" .. turn) end
+  edge.ring:SetShown(turn > 0); U.Wear(edge.ring, m.accent and "accent" or "line", 1, "tint")
+  -- (between the bars a rounded map stands on a dark ground, so that the whole stays one piece)
+  M.back:SetShown(turn > 0 and not alone)
+  for i = 1, 4 do edge.sq[i]:SetShown(not corner and not (alone and turn > 0)) end edge.sq:Key(m.accent and "accent" or "line")
   top:SetAlpha(1); foot:SetAlpha(1); top:ClearAllPoints(); foot:ClearAllPoints()
   U.Wear(top.bg, "head", (corner or round) and 0 or bare and 0.82 or 1); U.Wear(foot.bg, "head", corner and 0 or bare and 0.82 or 1); foot.edge:SetShown(round); foot.line:SetShown(false)
   top:SetShown(not (round or corner)); top:SetHeight(BAR); foot:SetHeight(BAR)
@@ -369,20 +475,21 @@ local function dress()
   if m.night then daytime() end
 end
 local function build()
-  edge = CreateFrame("Frame", nil, Minimap); edge:SetAllPoints(); edge:SetFrameLevel(Minimap:GetFrameLevel() + 3); edge.sq = U.Edge(edge, "line", 1); edge.ring = U.Pic(edge, "ring", 10, "line", "OVERLAY"); edge.ring:SetPoint("TOPLEFT", -4, 4); edge.ring:SetPoint("BOTTOMRIGHT", 4, -4)
+  edge = CreateFrame("Frame", nil, Minimap); edge:SetAllPoints(); edge:SetFrameLevel(Minimap:GetFrameLevel() + 3); edge.sq = U.Edge(edge, "line", 1); edge.ring = edge:CreateTexture(nil, "OVERLAY"); edge.ring:SetAllPoints()
+  M.back = CreateFrame("Frame", nil, edge); M.back:SetAllPoints(Minimap); M.back:SetFrameLevel(math.max(0, Minimap:GetFrameLevel() - 1)); local g = U.Flat(M.back, "head", 1, "BACKGROUND"); g:SetAllPoints()
   local function bar() local f = CreateFrame("Frame", nil, edge); f:SetFrameLevel(edge:GetFrameLevel() + 4); f.bg = U.Round(f, "head"); f.bg:SetAllPoints(); f.edge = U.Round(f, "accent", 1, "BORDER", "edge"); f.edge:SetAllPoints(); f.edge:Hide(); f.line = U.Flat(f, "line", 1, "BORDER"); f.words = CreateFrame("Frame", nil, f); f.words:SetAllPoints(); f.words:SetFrameLevel(f:GetFrameLevel() + 1) return f end
   top, foot = bar(), bar()
   zoneF = CreateFrame("Frame", nil, edge); zoneF:SetSize(1, 1); zoneF:SetPoint("CENTER"); zone = U.WorldText(zoneF, 12, "text", true); xy = U.Text(foot.words, 11, "text")
   clk = CreateFrame("Button", nil, edge); clk:SetSize(30, 14); clk.t = U.Text(clk, 11, "text"); clk.t:SetPoint("RIGHT"); U.Hint(clk, "Calendar"); clk:SetScript("OnClick", function() local f = rawget(_G, "ToggleCalendar"); if f and not InCombatLockdown() then f() end end)
   night = small("moon"); find = small("find", "Tracking", tracking)
   mail = small("mail"); U.Wear(mail.pic, "gold", 1, "tint"); mail:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:AddLine("You have mail", 1, 0.82, 0); for _, n in ipairs({ GetLatestThreeSenders() }) do if P(n) then GameTooltip:AddLine(n, 1, 1, 1) end end GameTooltip:Show() end); mail:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  pull = small("drawer", "Junk Drawer", function(_, b) local j = junk(); if b == "RightButton" and j and j.ShowButtonBox then j:ShowButtonBox() else M.Open() end end); pull:RegisterForClicks("LeftButtonUp", "RightButtonUp"); pull.hintB = "Click: open or shut. Right-click: sort the buttons and put them in groups."
+  pull = small("drawer", "Your addons", function(_, b) local j = junk(); if b == "RightButton" and j and j.ShowButtonBox then j:ShowButtonBox() else M.Open() end end); pull:RegisterForClicks("LeftButtonUp", "RightButtonUp"); pull.hintB = "Click: open or shut. With our addon Junk Drawer on, a right-click lets you sort the buttons and put them in groups."
   pull.box = U.Round(pull, "accent", 1, "BACKGROUND", "edge"); pull.box:SetPoint("CENTER"); pull.box:SetSize(TILE, TILE)
   for i = 1, 5 do quick[i] = tile(edge); quick[i]:SetFrameLevel(edge:GetFrameLevel() + 6); quick[i]:Hide() end
   D = CreateFrame("Frame", nil, edge); D:SetFrameStrata("HIGH"); D.bg = U.Round(D, "panel", 0.97); D.bg:SetAllPoints(); D.edge = U.Round(D, "accent", 1, "BORDER", "edge"); D.edge:SetAllPoints(); D:Hide()
   D.none = U.Text(D, 11, "soft"); D.none:SetPoint("TOPLEFT", 8, -8); D.none:SetWidth(120); D.none:SetWordWrap(true)
   holder = CreateFrame("Frame", nil, UIParent); holder:SetSize(140, 140); local x, y = A.Spot(Minimap); A:Piece("map", holder, "Minimap", x or 860, y or 440, { on = function() return on == true end, placed = function(px, py, mine) if edge then place(px, py, mine or M.Corner()) end end })
-  local old = rawget(_G, "GetMinimapShape"); function GetMinimapShape() if on and A.db.map.style ~= "round" then return "SQUARE" end return old and old() or "ROUND" end
+  local old = rawget(_G, "GetMinimapShape"); function GetMinimapShape() if on then return M.Round() >= 7 and "ROUND" or "SQUARE" end return old and old() or "ROUND" end
   M.gameWheel = Minimap:GetScript("OnMouseWheel") ~= nil          -- (the game zooms by itself: then we only zoom back)
   local function wheel(_, d) if not (on and A.db.map.wheel) then return end if not M.gameWheel then Minimap:SetZoom(A.Clamp((Minimap:GetZoom() or 0) + (d > 0 and 1 or -1), 0, (Minimap:GetZoomLevels() or 6) - 1)) end back = A.db.map.back > 0 and GetTime() + A.db.map.back or nil end
   if M.gameWheel then Minimap:HookScript("OnMouseWheel", wheel) else Minimap:SetScript("OnMouseWheel", wheel) end
@@ -397,7 +504,7 @@ function M.Refresh()
   local yes = A:Live() and m.on and M.Rests() == nil
   if not yes then
     if on then
-      M.Open(false, true); on = false; hide(false); edge:Hide(); clock = A:Stop(clock); watch = A:Stop(watch)
+      M.Open(false, true); on = false; hide(false); release(); M.back:Hide(); edge:Hide(); clock = A:Stop(clock); watch = A:Stop(watch)
       Minimap:SetMaskTexture(ROUND)
       if not M.gameWheel then Minimap:EnableMouseWheel(false) end place(nil, nil, false)
       local j = junk(); if M.jbutton then M.jbutton:SetShown(not (j and has(j.db.global, "minimap") and j.db.global.minimap.hide)); M.jbutton = nil end
@@ -412,7 +519,7 @@ function M.Refresh()
   edge:Show(); hide(true); holder:SetSize(Minimap:GetWidth() or 140, Minimap:GetHeight() or 140)
   M.Collect(); if fresh then choose() end
   dress(); fill()
-  if m.style == "bare" then p = 0; show(0); over, off, held, mine = 0, 0, nil, nil; watch = watch or A:Every(0.1, hover) else watch = A:Stop(watch) end
+  if m.style == "bare" then p = 0; show(0); over, away, held, mine = 0, 0, nil, nil; watch = watch or A:Every(0.1, hover) else watch = A:Stop(watch) end
   words(); post(); clock = clock or A:Every(0.5, tick); tick()
   again()
 end
@@ -421,5 +528,8 @@ A:On("UPDATE_PENDING_MAIL", function() if on then post() end end)
 A:On("DIEL_CYCLE_CHANGED", function() if on and A.db.map.night then daytime() end end)
 A:On("EDIT_MODE_LAYOUTS_UPDATED", function() C_Timer.After(0.2, function() if on then first = nil; again() end end) end)
 -- (addons make their buttons at different moments after the start)
-A:On("PLAYER_ENTERING_WORLD", function() for _, s in ipairs({ 1, 7, 20 }) do C_Timer.After(s, function() if on then if s == 1 then again(); words() else settled = true end M.Collect(); if s > 1 then choose() end if not want then fill(); if A.db.map.style == "bare" then show(0) end end post() end end) end end)
+A:On("PLAYER_ENTERING_WORLD", function() for _, s in ipairs({ 1, 3, 7, 20 }) do C_Timer.After(s, function() if on then if s == 1 then again(); words() elseif s > 3 then settled = true end M.Collect(); if s > 1 then choose() end if not want then fill(); if A.db.map.style == "bare" then show(0) end end post() end end) end end)
+-- (one that loads later brings its button along)
+local late
+A:On("ADDON_LOADED", function() if on and not late then late = true; C_Timer.After(1.5, function() late = nil; if on and not want then M.Collect(); fill(); if A.db.map.style == "bare" then show(0) end post() end end) end end)
 M.view = function() return edge, zone, xy, on, { D = D, tiles = tiles, quick = quick, slots = slots, pull = pull, top = top, foot = foot, mail = mail, night = night, find = find, items = items, way = way, p = p, five = five, clk = clk } end
