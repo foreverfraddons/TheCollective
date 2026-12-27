@@ -49,6 +49,9 @@ function B.PageRule()
   return r .. "1"
 end
 local function visible(c, extra)
+  if c.mount then extra = (extra or "") .. "[mounted]hide;" end
+  if c.when == "calm" then return (extra or "") .. "[combat]hide;show" end
+  if c.when == "group" then return (extra or "") .. "[group]show;hide" end
   if c.when == "fight" then return (extra or "") .. "[combat]show;hide" end
   if c.when == "target" then return (extra or "") .. "[combat][@target,exists]show;hide" end
   return (extra or "") .. "show"
@@ -58,23 +61,41 @@ local function place(f, c, list, count)
   local kr = c.keyboard and KEYROW[f.i]
   local per = A.Clamp(c.per, 1, math.max(count, 1))
   local tall = size
+  local gr = c.gapR >= 0 and c.gapR or gap
+  local lines = math.ceil(math.max(count, 1) / per)          -- (rows, or columns when it stands upright)
+  local cols, rows = c.tall and lines or per, c.tall and per or lines
   for n, b in ipairs(list) do
     local on = n <= count
     if on then
       K.Size(b, size, size); tall = b.tall
       b:SetSize(size, b.tall); b:ClearAllPoints()
-      if kr then b:SetPoint("TOPLEFT", kr[n] * (size + gap), 0) else b:SetPoint("TOPLEFT", ((n - 1) % per) * (size + gap), -math.floor((n - 1) / per) * (b.tall + gap)) end
+      if kr then b:SetPoint("TOPLEFT", kr[n] * (size + gap), 0) else
+        local x, y = (n - 1) % per, math.floor((n - 1) / per); if c.tall then x, y = y, x end
+        if c.from == "tr" or c.from == "br" then x = cols - 1 - x end if c.from == "bl" or c.from == "br" then y = rows - 1 - y end
+        b:SetPoint("TOPLEFT", x * (size + (c.tall and gr or gap)), -y * (b.tall + (c.tall and gap or gr)))
+      end
       b:Show()
     else b:Hide() end
   end
-  if count < 1 then f:SetSize(size, size) elseif kr then f:SetSize(kr[count] * (size + gap) + size, tall) else f:SetSize(per * (size + gap) - gap, math.ceil(count / per) * (tall + gap) - gap) end
+  if count < 1 then f:SetSize(size, size) elseif kr then f:SetSize(kr[count] * (size + gap) + size, tall) else local gx, gy = c.tall and gr or gap, c.tall and gap or gr; f:SetSize(cols * (size + gx) - gx, rows * (tall + gy) - gy) end
 end
 -- fading: the bar stays where it is, only see-through (that is not a protected change)
-local function fade(f, c)
-  f.c = c
-  local rest = c.when == "mouse" and c.rest / 100 or 1
-  f:SetAlpha(f.near and 1 or rest)
+local fight, moving, job = false, {}, nil
+local function goal(f) local c = f.c; if A.arranging or K.binding then return 1 end local a = (fight and c.fight or c.calm) / 100; if f.near then return math.max(a, 0.9) end if c.when == "mouse" or c.fade then a = a * c.rest / 100 end return a end
+local function step(dt)
+  for f in pairs(moving) do
+    local a, to = f.now or 1, goal(f); local t = f.near and 0.12 or math.max(f.c.fadeT, 0.01)
+    a = a < to and math.min(to, a + dt / t) or math.max(to, a - dt / t); f.now = a; f:SetAlpha(a); if a == to then moving[f] = nil end
+  end
+  if not next(moving) then job = A:Stop(job) end
 end
+local function fade(f, c, now)
+  f.c = c
+  if now or not A:Live() then f.now = goal(f); f:SetAlpha(f.now); moving[f] = nil return end
+  if f.now == goal(f) then return end
+  moving[f] = true; job = job or A:Every(0, step)
+end
+function B.Fades(on) fight = on or false; for i = 1, 12 do local f = B.Set(i); if f and f.c then fade(f, f.c) end end end
 local function hover(f)
   local function enter() f.near = true; f.left = nil; fade(f, f.c) end
   local function leave() f.near = nil; C_Timer.After(0.25, function() if not f.near and f.c then fade(f, f.c) end end) end
@@ -166,11 +187,11 @@ function B.Apply(live)
     if i == 11 then n = live and stances() or 0 end
     place(f, c, f.b, n)
     if live and c.on and n > 0 then
-      RegisterStateDriver(f, "visibility", A.arranging and "show" or visible(c, i == 12 and "[nopet]hide;" or "[petbattle]hide;"))
+      RegisterStateDriver(f, "visibility", (A.arranging or K.binding) and "show" or visible(c, i == 12 and "[nopet]hide;" or "[petbattle]hide;"))
     else UnregisterStateDriver(f, "visibility"); f:Hide() end
     if i == 1 then if live then RegisterStateDriver(f, "page", B.PageRule()) else UnregisterStateDriver(f, "page") end end
     f.used = live and c.on and n > 0
-    fade(f, c)
+    fade(f, c, true)
   end
   B.xp:SetSize(d.xpW, d.xpH); B.xp:SetShown(live and d.xp); B.xp.text:SetFont(U.FONT, A.Clamp(d.xpH, 9, 14), "OUTLINE"); B.xp.text:SetShown(d.xpH >= 9); xp()
 end

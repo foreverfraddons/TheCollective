@@ -26,6 +26,7 @@ local function newCell(parent, real, i)
   local b = CreateFrame("Button", real and "BaselineButton" .. i or nil, parent, real and "SecureActionButtonTemplate" or nil)
   b.icon = U.Icon(b, 40); b.icon:SetPoint("BOTTOMLEFT"); b.edge = U.Edge(b, "foot", 1)
   b.n = U.WorldText(b, 13, "text", true); b.name = U.WorldText(b, 11, "text"); b.t = U.WorldText(b, 11, "gold", true)
+  A:Part(b, "n", "How many lack it", b.n, { text = true }); A:Part(b, "name", "Name", b.name, { text = true }); A:Part(b, "t", "Time left", b.t, { text = true })
   if real then
     b:RegisterForClicks("AnyDown", "AnyUp")
     b:SetScript("PostClick", function(_, btn, down) if btn == "RightButton" and not down and b.e then A.db.skip[b.e.key] = true; A:Print(b.e.name .. ": left out until after the next fight."); A.Soon() end end)
@@ -54,6 +55,7 @@ local function dressCell(b, e, size, h, names, right)
   b.t:ClearAllPoints(); b.t:SetText(e.state == "soon" and U.Time(e.left) or "")
   b.name:ClearAllPoints(); b.name:SetText(names and e.name or ""); b.name:SetWidth(0)
   if right then b.name:SetPoint("LEFT", b.icon, "RIGHT", 7, 0); b.t:SetPoint("LEFT", b.name, "RIGHT", 6, 0) else b.name:SetPoint("TOP", b.icon, "BOTTOM", 0, -10); b.t:SetPoint("BOTTOM", b.icon, "TOP", 0, 2) end
+  A:Fit(b, "cell", size / 40)
 end
 -- draws the entries into f; make(i) hands out a cell. Used by the real one and by the settings picture.
 local function draw(f, all, make, set)
@@ -257,7 +259,10 @@ local function preview(box)
   end)
   return function() demo:SetShown(A.db.lane.on); demo:SetSize(A.db.w, A.db.lane.size); demo.slot:ClearAllPoints(); demo.slot:SetPoint("CENTER", demo, A.db.lane.left and "RIGHT" or "LEFT", 0, 0); demo:SetScale(math.min(1, 420 / A.db.w)); local n = draw(f, A.Fake(), function(i) c[i] = c[i] or newCell(f, false, i); return c[i] end, function(b) b:Show() end); for i = n + 1, #c do c[i]:Hide() end f:SetScale(math.min(1, 76 / math.max(f:GetHeight(), 1))) end
 end
-A:Setup({ name = "Baseline", slug = "baseline", rev = 2, version = "0.2.0", rivals = { "EllesmereUIAuraBuffReminders" }, slash = { "baseline" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 170, open = { own = true, spells = true, items = true, skip = true }, check = check,
+local editor = { kinds = { { "cell", "Buff icon" }, { "lane", "Casting line" } }, make = function(h, k) local f = k == "cell" and newCell(h, false, 0) or A.L.New(h); f:SetPoint("CENTER"); return f end, size = function(k) return k == "cell" and 40 or A.db.w + A.db.lane.size, k == "cell" and 74 or 80 end,
+  draw = function(f, k) if k == "cell" then dressCell(f, { name = "Food", icon = 134062, state = "soon", left = 184, n = 3, have = 5 }, 40, 40, true) else A.L.Shape(f); f.how = nil; A.L.Load(f, "cast", 136048, "ed"); f.word:SetText("Next"); f.bar:Show(); f.bar:SetValue(0.6) end end,
+  rows = function(k) return k == "cell" and { { "slider", "size", "Size", 20, 72, 1 }, { "toggle", "names", "Names" } } or { { "toggle", "lane.on", "Show it" }, { "slider", "lane.size", "Size of the icons", 18, 64, 1 }, { "slider", "w", "Length of the line", 120, 700, 10 }, { "toggle", "lane.bar", "Thin bar with the time" }, { "toggle", "lane.word", "The word Next" }, { "toggle", "lane.left", "Shoot to the left" } } end }
+A:Setup({ editor = editor, name = "Baseline", slug = "baseline", rev = 3, version = "0.3.0", rivals = { "EllesmereUIAuraBuffReminders" }, slash = { "baseline" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 170, open = { own = true, spells = true, items = true, skip = true }, check = check,
   start = function()
     A:Safe("build", function()
       list = CreateFrame("Frame", "BaselineHolder", UIParent, "SecureHandlerStateTemplate"); list:SetAllPoints(UIParent); list:EnableMouse(false); list:SetFrameStrata("MEDIUM")

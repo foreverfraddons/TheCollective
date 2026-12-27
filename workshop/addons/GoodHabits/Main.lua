@@ -171,4 +171,7 @@ end
 function A.OnRefresh() H.Sync(true); H.Cross(); H.FeedDraw(); if H.on.fish then A:Safe("fish", H.SetKey) end end
 function A.OnOff() H.Sync(false) end
 function A.OnArrange(on) if on and A.db.h.feed then H.Add("Silk Cloth", 132905, "ffffff", "x1", 7); H.Add("Cinderwake Blade", 135349, "a94bf2", "x2", 1) end H.FeedDraw() end
-A:Setup({ name = "Good Habits", slug = "goodhabits", rev = 1, version = "0.1.0", mine = { ["h.restock"] = true, stock = true, keep = true }, slash = { "habits", "goodhabits" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 134, open = { stock = true } })
+local editor = { kinds = { { "line", "A line of the loot feed" } }, make = function(h) local x = H.Row(h); x:SetPoint("CENTER"); return x end, size = function() return 228, 22 end,
+  draw = function(x) x.icon:SetTexture(135349); x.icon:SetShown(A.db.feedLook ~= "plain"); x.text:SetText("Cinderwake Blade"); x.text:SetTextColor(U.Hex("a94bf2")); x.text:ClearAllPoints(); x.text:SetPoint("LEFT", A.db.feedLook ~= "plain" and 24 or 4, 0); x.bg:SetShown(A.db.feedLook == "tags"); A:Fit(x, "line") end,
+  rows = function() return { { "toggle", "h.feed", "Show what came in" }, { "toggle", "feedFoot", "What you make an hour" } } end }
+A:Setup({ editor = editor, name = "Good Habits", slug = "goodhabits", rev = 2, version = "0.2.0", mine = { ["h.restock"] = true, stock = true, keep = true }, slash = { "habits", "goodhabits" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 134, open = { stock = true } })

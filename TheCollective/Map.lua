@@ -165,7 +165,7 @@ local function tile(parent)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(TILE, TILE); b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b.bg = U.Round(b, "bg"); b.bg:SetAllPoints()
-  b.pic = b:CreateTexture(nil, "ARTWORK"); b.pic:SetPoint("TOPLEFT", 2, -2); b.pic:SetPoint("BOTTOMRIGHT", -2, 2)
+  b.pic = b:CreateTexture(nil, "ARTWORK"); b.pic:SetPoint("TOPLEFT", 2, -2); b.pic:SetPoint("BOTTOMRIGHT", -2, 2); U.Clip(b.pic)
   b.edge = U.Round(b, "line", 1, "OVERLAY", "edge"); b.edge:SetAllPoints()
   b.n = U.Text(b, 9, "text"); b.n:SetWordWrap(false)
   b:SetScript("OnClick", function(self, btn)
@@ -475,7 +475,7 @@ local function dress()
   if m.night then daytime() end
 end
 local function build()
-  edge = CreateFrame("Frame", nil, Minimap); edge:SetAllPoints(); edge:SetFrameLevel(Minimap:GetFrameLevel() + 3); edge.sq = U.Edge(edge, "line", 1); edge.ring = edge:CreateTexture(nil, "OVERLAY"); edge.ring:SetAllPoints()
+  edge = CreateFrame("Frame", nil, Minimap); edge:SetAllPoints(); edge:SetFrameLevel(Minimap:GetFrameLevel() + 3); edge.sq = U.Edge(edge, "line", 1, 1, true); edge.ring = edge:CreateTexture(nil, "OVERLAY"); edge.ring:SetAllPoints()
   M.back = CreateFrame("Frame", nil, edge); M.back:SetAllPoints(Minimap); M.back:SetFrameLevel(math.max(0, Minimap:GetFrameLevel() - 1)); local g = U.Flat(M.back, "head", 1, "BACKGROUND"); g:SetAllPoints()
   local function bar() local f = CreateFrame("Frame", nil, edge); f:SetFrameLevel(edge:GetFrameLevel() + 4); f.bg = U.Round(f, "head"); f.bg:SetAllPoints(); f.edge = U.Round(f, "accent", 1, "BORDER", "edge"); f.edge:SetAllPoints(); f.edge:Hide(); f.line = U.Flat(f, "line", 1, "BORDER"); f.words = CreateFrame("Frame", nil, f); f.words:SetAllPoints(); f.words:SetFrameLevel(f:GetFrameLevel() + 1) return f end
   top, foot = bar(), bar()

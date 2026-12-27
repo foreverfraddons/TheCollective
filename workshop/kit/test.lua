@@ -45,3 +45,20 @@ assert(left == 0, "still listens to " .. tostring(rawget(_G, "what")))
 local d = A.Copy(A.db); d.ties = { x = true, y = { to = 5 } }; d.pos = { x = "a", y = { 1 }, z = { 1e9, 0 } }; for p in pairs(A.colours) do if not p:find("%.") then d[p] = "x" end end
 assert(A:Import(A.Encode(A.cfg.slug, d), "odd")); assert(next(A.db.ties) == nil and next(A.db.pos) == nil); for p in pairs(A.colours) do assert(A:Get(p):match("^%x%x%x%x%x%x$"), p) end A:PlaceAll()
 local t = A.Decode("n", A.Encode("n", { a = 1234567, b = 0.123456789, [7654321] = 1 })); assert(t.a == 1234567 and t.b == 0.123456789 and t[7654321] == 1); assert(not A.Decode("n", "TC1.n.1.bm5hbjs"))
+--# the editor: every kind draws, a part can be dragged, sized, coloured, hidden and brought back; roundness from square to round
+--START
+if A.cfg.editor then
+  A:ToggleWindow(); W.Wait(0.3); local P = A.E.P; assert(P and A.window.body.collectivePage.now == 1, "opens on the editor")
+  for _, k in ipairs(A.cfg.editor.kinds) do
+    P.kind = k[1]; P.fitNow = true; P:Read(); W.Wait(0.1); local o = P.obj(); assert(o and #o.parts > 0, k[1] .. ": parts"); local seen = 0; for _, h in ipairs(P.hits) do if h:IsShown() then seen = seen + 1 end end assert(seen > 0, k[1] .. ": nothing to click")
+    local box; for _, h in ipairs(P.hits) do if h:IsShown() and not h.p.o.noMove and h.p.o.text then box = h end end
+    if box then
+      local id, r = box.p.id, box.p.r; local x0, y0 = A.E.Rect(r); W.cursor = { 500, 500 }; IsShiftKeyDown = function() return true end; box:GetScript("OnMouseDown")(box, "LeftButton"); W.cursor = { 500 + 20 * P.zoom, 500 }; W.Wait(0.1); box:GetScript("OnMouseUp")(box); IsShiftKeyDown = function() return false end; W.Wait(0.1)
+      local z = o.edK or 1; assert(math.abs(A.E.Get(k[1], id, "x") - 20 / z) <= 1, k[1] .. "/" .. id .. " x " .. tostring(A.E.Get(k[1], id, "x"))); local x1 = A.E.Rect(r); assert(math.abs(x1 - x0 - 20 * P.zoom) <= P.zoom * 1.5, k[1] .. "/" .. id .. " moved " .. (x1 - x0)); P:Draw(); P:Draw(); local x2 = A.E.Rect(r); assert(math.abs(x2 - x1) < 0.5, "stands still when drawn again")
+      local _, f0 = r:GetFont(); A.E.Put(k[1], id, "s", 2); A.E.Put(k[1], id, "col", "ff0000"); P:Draw(); local _, f1 = r:GetFont(); assert(math.abs(f1 - f0 * 2) < 1.1, "letters twice as big " .. f0 .. " " .. f1); P:Draw(); assert(select(2, r:GetFont()) == f1); r:SetTextColor(0, 1, 0); assert(r._color[1] == 1, "keeps its colour")
+      A.E.Put(k[1], id, "hide", true); P:Draw(); assert(r:GetAlpha() == 0); r:SetAlpha(1); assert(r:GetAlpha() == 0, "stays hidden"); A.db.ed = {}; P:Draw(); local x3 = A.E.Rect(r); assert(r:GetAlpha() == 1 and math.abs(x3 - x0) < 0.5 and select(2, r:GetFont()) == f0, k[1] .. "/" .. id .. " back as it came " .. x3 .. " " .. x0)
+    end
+  end
+  A.E.Put(A.cfg.editor.kinds[1][1], P.obj().parts[1].id, "x", 5); local name = A:KeepLayout("mine"); assert(name); A.db.ed = {}; A:UseLook("mine"); assert(next(A.db.ed), "your layout keeps it")
+end
+for _, r in ipairs({ 0, 3, 12 }) do A:Set("round", r); W.Wait(0.2) end

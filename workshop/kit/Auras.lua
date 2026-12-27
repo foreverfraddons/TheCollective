@@ -25,15 +25,15 @@ local function colours() local m = {}; for t, h in pairs(X.COLOUR) do m[t] = Cre
 local STYLE = Enum and rawget(Enum, "CustomAuraButtonDispelTypeTextureStyle") or {}
 local function dress(btn, size, tint)
   pcall(btn.SetSize, btn, size, size); still(btn)
-  local e = btn:CreateTexture(nil, "BACKGROUND"); e:SetPoint("TOPLEFT", -1, 1); e:SetPoint("BOTTOMRIGHT", 1, -1); e:SetColorTexture(0, 0, 0, 0.9)
-  local i = btn:CreateTexture(nil, "ARTWORK"); i:SetAllPoints(btn); i:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  local cd = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate"); cd:SetAllPoints(i); cd:SetReverse(true); cd:SetDrawEdge(false); cd:SetHideCountdownNumbers(size < 18)
+  local e = btn:CreateTexture(nil, "BACKGROUND"); e:SetPoint("TOPLEFT", -1, 1); e:SetPoint("BOTTOMRIGHT", 1, -1); U.Shape(e, "r"); e:SetVertexColor(0, 0, 0, 0.9)
+  local i = btn:CreateTexture(nil, "ARTWORK"); i:SetAllPoints(btn); i:SetTexCoord(0.08, 0.92, 0.08, 0.92); U.Clip(i, i, size)
+  local cd = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate"); cd:SetAllPoints(i); cd:SetReverse(true); cd:SetDrawEdge(false); cd:SetHideCountdownNumbers(size < 18); U.Sweep(cd, size)
   local top = CreateFrame("Frame", nil, btn); top:SetAllPoints(btn); top:SetFrameLevel(cd:GetFrameLevel() + 1)
   local n = top:CreateFontString(nil, "OVERLAY"); n:SetFont(STANDARD_TEXT_FONT, math.max(7, math.floor(size * 0.5)), "OUTLINE"); n:SetPoint("BOTTOMRIGHT", 2, -1)
   btn:SetIcon(i); btn:SetDurationCooldown(cd)
   if btn.SetApplicationCount and not pcall(btn.SetApplicationCount, btn, n, {}) then pcall(btn.SetApplicationCount, btn, n) end
   if tint and btn.AddDispelTypeTexture then
-    local t = btn:CreateTexture(nil, "BACKGROUND", nil, 1); t:SetPoint("TOPLEFT", -2, 2); t:SetPoint("BOTTOMRIGHT", 2, -2); t:SetTexture("Interface\\Buttons\\WHITE8X8"); t:SetVertexColor(0, 0, 0)
+    local t = btn:CreateTexture(nil, "BACKGROUND", nil, 1); t:SetPoint("TOPLEFT", -2, 2); t:SetPoint("BOTTOMRIGHT", 2, -2); U.Shape(t, "r"); t:SetVertexColor(0, 0, 0)
     pcall(btn.AddDispelTypeTexture, btn, t, { style = STYLE.PreserveAsset or 3, showWhenHarmful = true, customDispelColorMap = colours() })
   end
 end
@@ -71,13 +71,9 @@ function X.Watch(parent, over, strength)
     still(btn); btn:ClearAllPoints(); btn:SetAllPoints(over)
     local wf = CreateFrame("Frame", nil, btn); wf:SetAllPoints(over); wf:SetAlpha(strength or 0.25)
     local how = { style = STYLE.PreserveAsset or 3, showWhenHarmful = true, customDispelColorMap = colours() }
-    local w = wf:CreateTexture(nil, "ARTWORK"); w:SetAllPoints(); w:SetTexture("Interface\\Buttons\\WHITE8X8"); btn:AddDispelTypeTexture(w, how)
+    local w = wf:CreateTexture(nil, "ARTWORK"); w:SetAllPoints(); w:SetTexture("Interface\\Buttons\\WHITE8X8"); U.Clip(w, over); btn:AddDispelTypeTexture(w, how)
     local ef = CreateFrame("Frame", nil, btn); ef:SetAllPoints(over)
-    for k = 1, 4 do
-      local e = ef:CreateTexture(nil, "OVERLAY"); e:SetTexture("Interface\\Buttons\\WHITE8X8")
-      if k < 3 then local p = k == 1 and "TOP" or "BOTTOM"; e:SetPoint(p .. "LEFT"); e:SetPoint(p .. "RIGHT"); e:SetHeight(2) else local p = k == 3 and "LEFT" or "RIGHT"; e:SetPoint("TOP" .. p); e:SetPoint("BOTTOM" .. p); e:SetWidth(2) end
-      pcall(btn.AddDispelTypeTexture, btn, e, how)
-    end
+    local e = ef:CreateTexture(nil, "OVERLAY"); e:SetAllPoints(); U.Shape(e, "f"); pcall(btn.AddDispelTypeTexture, btn, e, how)
     if btn.SetDispelTypeText then local t = ef:CreateFontString(nil, "OVERLAY"); t:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE"); t:SetPoint("BOTTOMRIGHT", -3, 2); pcall(btn.SetDispelTypeText, btn, t, X.LETTER) end
     done = true
   end })

@@ -24,7 +24,8 @@ local function up() return A.db.edge == "LEFT" or A.db.edge == "RIGHT" end
 local function newCell(parent)
   local c = CreateFrame("Frame", nil, parent); c:EnableMouse(false)
   c.shade = U.Pic(c, "glow", 40, "foot", "BACKGROUND"); c.pic = c:CreateTexture(nil, "ARTWORK"); c.pic:SetAllPoints(); c.back = U.Round(c, "panel", 0.95, "BORDER"); c.back:SetAllPoints(); c.line = U.Flat(c, "accent", 0.7, "ARTWORK"); c.dot = U.Pic(c, "dot", 8, "accent")
-  c.dot:SetPoint("CENTER"); c.n = U.WorldText(c, 12, "text", true); c.n:SetPoint("BOTTOMRIGHT", -1, 1); c.badge = CreateFrame("Frame", nil, c); c.badge:SetSize(18, 18); c.badge:SetPoint("TOPRIGHT", 5, 5); c.badge.b = U.Pic(c.badge, "dot", 18, "bad"); c.badge.b:SetPoint("CENTER"); c.badge.t = U.Text(c.badge, 11, "text", true); c.badge.t:SetPoint("CENTER")
+  c.dot:SetPoint("CENTER"); c.n = U.WorldText(c, 12, "text", true); c.n:SetPoint("BOTTOMRIGHT", -1, 1); c.badge = CreateFrame("Frame", nil, c); c.badge:SetSize(18, 18); c.badge:SetPoint("TOPRIGHT", 5, 5); c.badge.b = U.Pic(c.badge, "dot", 18, "bad"); c.badge.b:SetPoint("CENTER"); c.badge.t = U.Text(c.badge, 11, "text", true); c.badge.t:SetPoint("CENTER"); U.Clip(c.pic, c)
+  A:Part(c, "n", "How many", c.n, { text = true }); A:Part(c, "badge", "Badge", c.badge, { noSize = true })
   return c
 end
 local function face(c, t, style, far)
@@ -77,6 +78,7 @@ local function lay(f, cs, list, at, d)
     if vertical then c:SetPoint(e[1], f, e[1], e[2] * 6, -pos[i]) else c:SetPoint(e[1], f, e[1], pos[i], e[3] * 6) end
     if c.far ~= far or c.t ~= t then face(c, t, d.style, far); c.far = far end
     c.line:ClearAllPoints(); c.line:SetPoint("CENTER"); if vertical then c.line:SetSize(d.size * 0.6, 2) else c.line:SetSize(2, d.size * 0.6) end
+    A:Fit(c, "icon", d.size / 48)
   end
   return total
 end
@@ -261,7 +263,10 @@ local function import()          -- (one time: the dock's icons and place from C
   g2.tookOver = true
   local q = cc.qbDock; if type(q) == "table" then if type(q.size) == "number" then A.db.size = A.Clamp(q.size, 24, 80) end if type(q.edge) == "string" and (q.edge == "LEFT" or q.edge == "RIGHT" or q.edge == "TOP" or q.edge == "BOTTOM") then A.db.edge = q.edge end end
 end
-A:Setup({ name = "Shelf Life", slug = "shelflife", rev = 1, version = "0.1.0", rival = function() return A.CC("dockMode") and "Command Center's dock" or nil end, slash = { "shelf", "shelflife" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, open = { list = true }, check = check,
+local editor = { kinds = { { "icon", "An icon" } }, make = function(h) local c = newCell(h); c:SetPoint("CENTER"); return c end, size = function() return 48, 48 end,
+  draw = function(c) c:SetSize(48, 48); c.shade:Hide(); c.back:Hide(); c.line:Hide(); c.dot:Hide(); c.pic:SetTexture(136048); c.pic:Show(); c.n:SetText("12"); c.badge:Show(); c.badge.t:SetText("3"); c.badge:SetScale(1); A:Fit(c, "icon") end,
+  rows = function() return { { "slider", "size", "Size", 24, 80, 1 }, { "slider", "gap", "Space between", 0, 30, 1 }, { "slider", "big", "How big under the mouse", 100, 220, 5 } } end }
+A:Setup({ editor = editor, name = "Shelf Life", slug = "shelflife", rev = 2, version = "0.2.0", rival = function() return A.CC("dockMode") and "Command Center's dock" or nil end, slash = { "shelf", "shelflife" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 140, open = { list = true }, check = check,
   start = function()
     A.Try(import)
     A:Safe("build", function()

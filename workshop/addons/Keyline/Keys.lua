@@ -56,12 +56,28 @@ local function pressed(key)
   K.Give(K.at, full(key))
 end
 K.Pressed = pressed
+-- everything but the bars fades away, then point and press. From move mode it goes back there afterwards.
+local shade, back
+function K.Quick()
+  local hub = A.hub; back = nil
+  if A.arranging then if hub.endArrange then hub.endArrange(); back = hub.startArrange else A:Arrange(false); back = function() A:Arrange(true) end end end
+  K.Binding(true)
+end
+local function dark(on)
+  if on and not shade then
+    shade = CreateFrame("Frame", nil, UIParent); shade:SetAllPoints(); shade:SetFrameStrata("FULLSCREEN"); shade:SetFrameLevel(1); shade:EnableMouse(true); shade.t = U.Flat(shade, "foot", 1); shade.t:SetAllPoints(); shade:Hide(); shade.a = 0
+  end
+  if not shade then return end
+  for i = 1, 12 do local f = B.Set(i); f:SetFrameStrata(on and "FULLSCREEN" or "LOW"); if on then f:SetFrameLevel(20) end end
+  local to = on and 0.9 or 0; if on then shade:Show() end
+  shade:SetScript("OnUpdate", function(_, dt) shade.a = to > shade.a and math.min(to, shade.a + dt * 4) or math.max(to, shade.a - dt * 6); shade:SetAlpha(shade.a); if shade.a == to then shade:SetScript("OnUpdate", nil); if to == 0 then shade:Hide() end end end)
+end
 function K.Binding(on)
   if on and InCombatLockdown() then A:Print("not during a fight.") return end
   if on and not A:Live() then A:Print("switch it on first.") return end
   if not pad and not on then return end
   if not pad then
-    pad = U.Panel(UIParent, "bg", "accent"); pad:SetSize(620, 72); pad:SetPoint("TOP", 0, -90); pad:SetFrameStrata("TOOLTIP"); pad:EnableMouse(true)
+    pad = U.Panel(UIParent, "bg", "accent"); pad:SetSize(620, 72); pad:SetPoint("TOP", 0, -90); pad:SetFrameLevel(200); pad:SetFrameStrata("TOOLTIP"); pad:EnableMouse(true)
     local t = U.Text(pad, 14, "accent", true); t:SetPoint("TOPLEFT", 14, -12); t:SetText("Point at a button and press the key you want. Escape takes its key off.")
     pad.said = U.Text(pad, 13, "text"); pad.said:SetPoint("BOTTOMLEFT", 14, 12); pad.said:SetPoint("RIGHT", -190, 0); pad.said:SetWordWrap(false)
     local done = U.Button(pad, "Done", 76, function() K.Binding(false) end); done:SetPoint("BOTTOMRIGHT", -10, 9)
@@ -79,11 +95,12 @@ function K.Binding(on)
       pad.cover[#pad.cover + 1] = c
     end end
   end
-  K.binding = on or nil; K.at = nil
+  local was = K.binding; K.binding = on or nil; K.at = nil
+  if not InCombatLockdown() and (was or on) then dark(on); if B.built and A:Live() then B.Apply(true) end elseif shade then shade:Hide(); A:Safe("strata", function() if not K.binding then dark(false) end end) end
   if on then K.show = true end
   if not InCombatLockdown() then pad:EnableKeyboard(on and true or false) end
   if on then pad.said:SetText("") for _, c in ipairs(pad.cover) do c:SetShown(c.b:IsVisible()) end end
   pad:SetShown(on and true or false)
-  if not on then K.show = nil end
+  if not on then K.show = nil; local go = back; back = nil; if was and go and not InCombatLockdown() then C_Timer.After(0.05, function() if not InCombatLockdown() then go() end end) end end
   for _, b in ipairs(K.all) do if b.slot then K.Paint(b) end end
 end

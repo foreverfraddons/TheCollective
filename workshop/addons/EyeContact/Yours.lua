@@ -1,7 +1,8 @@
--- Running on Empty: settings, looks, and when each part shows and moves.
+-- Your own bars: arrangements, and when each part shows and moves. Health, power and casts are in your frame already, so those three start switched off here.
 local _, A = ...
 local U, R = A.UI, A.R
-if A.ModuleRev then A:ModuleRev("RunningOnEmpty", 1) end
+local Y = {}
+A.Y = Y
 local REAL = R.REAL
 local parts, live = {}, {}
 local class, fight = "WARRIOR", false
@@ -10,11 +11,12 @@ local TEXTS = { { "none", "No number" }, { "percent", "Percent" }, { "number", "
 
 local function part(w, h, font, text) return { show = true, w = w, h = h, font = font, shape = "bar", text = text or "none" } end
 local defaults = {
-  when = "fight", rest = 0, size = 1, low = "ff5c4d", ready = "ffd75e", pointColour = "f0c060", marks = true, cost = true, queued = "f0c060", lag = true,
+  on = true, look = "stack", when = "fight", rest = 0, size = 1, low = "ff5c4d", ready = "ffd75e", pointColour = "f0c060", marks = true, cost = true, queued = "f0c060", lag = true,
   limits = { health = 35, mana = 30, rage = 60, energy = 80, ammo = 200, shards = 2, totem = 10 },
   parts = { health = part(240, 12, 11, "percent"), power = part(240, 16, 12, "number"), mana = part(240, 8, 10), points = part(240, 12, 11), cast = part(240, 18, 12), gcd = part(240, 3, 9),
     swing = part(240, 6, 9), five = part(240, 4, 9), totems = part(240, 18, 11) },
 }
+for _, k in ipairs({ "health", "power", "cast" }) do defaults.parts[k].show = false end
 -- a look names the place, size and shape of every part
 local function look(id, name, about, t)
   local v = { pos = {} }
@@ -38,9 +40,11 @@ local looks = {
 }
 
 -- ---------------------------------------------------------------- what is used, and what shows now
-local function used(key) return A.db.parts[key].show and R.Suits(key, class) end
+-- the old addon still running, or another one that does this job: these bars rest
+function Y.Rests() local old = A.hub.addons.runningonempty; if old and old.Live and old:Live() then return "Running on Empty" end if not A.db.anyway and C_AddOns.IsAddOnLoaded("EllesmereUIResourceBars") then return "EllesmereUI" end end
+local function used(key) return A.db.res.on and A.db.res.parts[key].show and R.Suits(key, class) and not Y.Rests() end
 -- one cast bar of your own on the screen
-local function ownBar(on) A.Veil({ "PlayerCastingBarFrame", "CastingBarFrame" }, on); for _, fn in pairs(A.hub.castSwap or {}) do A.Try(fn) end end
+local function ownBar() A.OwnBar(); for _, fn in pairs(A.hub.castSwap or {}) do A.Try(fn) end end
 A.Used = used
 local function visible(key)
   if A.arranging then return true end
@@ -60,8 +64,8 @@ local function show()
       local on = A:Live() and used(key) and visible(key)
       f:SetShown(on)
       if on then
-        local rest = A.db.when == "fight" and not fight and not A.arranging and key ~= "cast"
-        f:SetAlpha(rest and A.db.rest / 100 or 1)
+        local rest = A.db.res.when == "fight" and not fight and not A.arranging and key ~= "cast"
+        f:SetAlpha(rest and A.db.res.rest / 100 or 1)
       end
     end
   end
@@ -69,11 +73,11 @@ end
 
 local function power()
   if parts.power and used("power") then
-    REAL.power(parts.power.bar, parts.power.bar.text, A.db.parts.power.text, { [0] = A.db.limits.mana, [1] = A.db.limits.rage, [3] = A.db.limits.energy })
+    REAL.power(parts.power.bar, parts.power.bar.text, A.db.res.parts.power.text, { [0] = A.db.res.limits.mana, [1] = A.db.res.limits.rage, [3] = A.db.res.limits.energy })
   end
-  if used("mana") and REAL.inForm() then REAL.mana(parts.mana.bar, parts.mana.bar.text, A.db.parts.mana.text) end
+  if used("mana") and REAL.inForm() then REAL.mana(parts.mana.bar, parts.mana.bar.text, A.db.res.parts.mana.text) end
 end
-local function health() if used("health") then REAL.health(parts.health.bar, parts.health.bar.text, A.db.parts.health.text, A.db.limits.health) end end
+local function health() if used("health") then REAL.health(parts.health.bar, parts.health.bar.text, A.db.res.parts.health.text, A.db.res.limits.health) end end
 local function count()
   if not used("points") then return end
   local kind, n, most, low = REAL.count(class)
@@ -104,16 +108,16 @@ local function cast(channel)
   if rank and rank ~= "" and not A.Secret(name) then f.name:SetText(name .. "  |cffa6a6a6" .. rank .. "|r") end
   -- the tail in which the server already has your next key: only drawn when the times can be read
   local lagged
-  if A.db.lag and not channel and A.Plain(s) and A.Plain(e) and e > s then
+  if A.db.res.lag and not channel and A.Plain(s) and A.Plain(e) and e > s then
     local _, _, _, world = GetNetStats()
     local part2 = A.Clamp((world or 0) / (e - s), 0, 0.5)
-    if part2 > 0 then f.lag:SetWidth(math.max(1, A.db.parts.cast.w * part2)); lagged = true end
+    if part2 > 0 then f.lag:SetWidth(math.max(1, A.db.res.parts.cast.w * part2)); lagged = true end
   end
   f.lag:SetShown(lagged or false)
   live.cast = d or true
   castClock = A:Stop(castClock)
   if d then castClock = A:Every(0.1, function() f.bar.text:SetFormattedText("%.1f", d:GetRemainingDuration()) end); f.bar.text:SetFormattedText("%.1f", d:GetRemainingDuration()) end
-  if A.db.cost and used("power") and not channel and A.Plain(UnitPowerType("player")) == 0 then
+  if A.db.res.cost and used("power") and not channel and A.Plain(UnitPowerType("player")) == 0 then
     local price = REAL.cost(id)
     if price then
       parts.power.cost:SetMinMaxValues(0, UnitPowerMax("player", 0)); parts.power.cost:SetValue(price); parts.power.cost:Show()
@@ -154,7 +158,7 @@ local function swingColour()
     local n = C_Spell.GetSpellName(id)
     if n and A.Plain(C_Spell.IsCurrentSpell(n)) then waiting = true end
   end
-  parts.swing.bar:Tint(waiting and A.db.queued or "e8e2d6")
+  parts.swing.bar:Tint(waiting and A.db.res.queued or "e8e2d6")
 end
 local function swing(duration, hand)
   if not used("swing") then return end
@@ -166,8 +170,8 @@ local function swing(duration, hand)
   if d <= 0 then return end
   live[hand == 1 and "second" or "main"] = { GetTime(), d, hand }
   local st = parts.swing.still
-  st:SetShown(hand == 2 and A.db.parts.swing.shape ~= "arc")
-  if hand == 2 then st:ClearAllPoints(); local x = A.db.parts.swing.w * A.db.size * math.max(0, 1 - 0.5 / d); st:SetPoint("TOP", parts.swing.bar, "TOPLEFT", x, 0); st:SetPoint("BOTTOM", parts.swing.bar, "BOTTOMLEFT", x, 0) end
+  st:SetShown(hand == 2 and A.db.res.parts.swing.shape ~= "arc")
+  if hand == 2 then st:ClearAllPoints(); local x = A.db.res.parts.swing.w * A.db.res.size * math.max(0, 1 - 0.5 / d); st:SetPoint("TOP", parts.swing.bar, "TOPLEFT", x, 0); st:SetPoint("BOTTOM", parts.swing.bar, "BOTTOMLEFT", x, 0) end
   swingColour(); run(); show()
 end
 local function speed()
@@ -202,7 +206,7 @@ local function totemTick()
       local left = t[1] + t[2] - now
       if left <= 0 then live["t" .. i] = nil; b:Hide() else
         any = true
-        b:SetMinMaxValues(0, t[2]); b:SetValue(left); b.text:SetText(U.Time(left)); b:Tint(left <= A.db.limits.totem and A.db.low or b.base)
+        b:SetMinMaxValues(0, t[2]); b:SetValue(left); b.text:SetText(U.Time(left)); b:Tint(left <= A.db.res.limits.totem and A.db.res.low or b.base)
       end
     end
   end
@@ -222,8 +226,9 @@ local function totems()
 end
 
 -- ---------------------------------------------------------------- putting it all on the screen
-function A.OnRefresh()
-  for _, key in ipairs(R.LIST) do R.Dress(parts[key], A.db.size) end
+function Y.Refresh()
+  if not parts.health then return end
+  for _, key in ipairs(R.LIST) do R.Dress(parts[key], A.db.res.size) end
   parts.five.bar:SetMinMaxValues(0, 5); parts.five.bar:Tint("4f8fe8"); parts.gcd.bar:Tint("text")
   R.Marks(parts.power, { price = A.Prices, maxPower = function() return UnitPowerMax("player", (UnitPowerType("player"))) end })
   if A.arranging then
@@ -231,8 +236,7 @@ function A.OnRefresh()
     for i, b in ipairs(parts.totems.t) do b:SetMinMaxValues(0, 1); b:SetValue(1 - i * 0.2); b.text:SetText(tostring(60 - i * 12)); b:Show() end
     parts.cast.name:SetText("Your spell"); parts.cast.bar.text:SetText("1.4")
   else health(); power(); count(); swingColour(); gcd(); totems() end
-  A:PlaceAll()
-  show(); ownBar(used("cast"))
+  show()
 end
 -- prices of the energy or rage spells you chose (or a sensible set per class), highest known rank by name
 local PRICE = { ROGUE = { 1752, 2098, 408 }, WARRIOR = { 12294, 23881, 845 }, DRUID = { 5221, 1082 } }
@@ -248,13 +252,12 @@ function A.Prices()
   end
   return o
 end
-function A.OnArrange() A.OnRefresh() end
-function A.OnOn() fight = InCombatLockdown() end
-function A.OnOff()
+function Y.On() fight = InCombatLockdown(); A.Try(Y.Take) end
+function Y.Off()
+  if not parts.health then return end
   endCast()
   clock, gcdClock, totemClock = A:Stop(clock), A:Stop(gcdClock), A:Stop(totemClock)
   wipe(live)
-  ownBar(false)
   for _, f in pairs(parts) do f:Hide() end
 end
 
@@ -264,10 +267,10 @@ A:OnUnit("UNIT_HEALTH", "player", health)
 A:OnUnit("UNIT_MAXHEALTH", "player", health)
 A:OnUnit("UNIT_POWER_FREQUENT", "player", function() power(); count() end)
 A:OnUnit("UNIT_MAXPOWER", "player", function() power() end)
-A:OnUnit("UNIT_DISPLAYPOWER", "player", function() A.OnRefresh() end)
+A:OnUnit("UNIT_DISPLAYPOWER", "player", function() Y.Refresh() end)
 A:On("PLAYER_TARGET_CHANGED", function() count() end)
 A:On("BAG_UPDATE_DELAYED", function() count() end)
-A:On("PLAYER_ENTERING_WORLD", function() A.OnRefresh() end)
+A:On("PLAYER_ENTERING_WORLD", function() Y.Refresh() end)
 A:OnUnit("UNIT_SPELLCAST_START", "player", function() if used("cast") then cast(false) end end)
 A:OnUnit("UNIT_SPELLCAST_DELAYED", "player", function() if live.cast then cast(false) end end)
 A:OnUnit("UNIT_SPELLCAST_CHANNEL_START", "player", function() if used("cast") then cast(true) end end)
@@ -286,6 +289,16 @@ A:On("SPELL_UPDATE_COOLDOWN", function() gcd(true) end)
 A:On("PLAYER_TOTEM_UPDATE", totems)
 
 -- ---------------------------------------------------------------- the picture above the settings: the same parts, with example numbers
+function A.Sample(f)
+  if f.health then local h = f.health; h.bar:SetValue(0.72); h.bar:SetStatusBarColor(U.Hex("4fb85a")); h.bar.text:SetText(A.db.res.parts.health.text == "percent" and "72%" or A.db.res.parts.health.text == "number" and "1730" or "") end
+  if f.power then local pw = f.power; pw.bar:SetValue(0.55); pw.bar:SetStatusBarColor(U.Hex(R.POWER[class == "ROGUE" and 3 or class == "WARRIOR" and 1 or 0])); pw.bar.text:SetText(A.db.res.parts.power.text == "percent" and "55%" or A.db.res.parts.power.text == "number" and "1512" or "") pw.cost:SetShown(A.db.res.cost); pw.cost:SetMinMaxValues(0, 1); pw.cost:SetValue(0.12) end
+  if f.points then if class == "WARLOCK" then R.Count(f.points, "shards", 4) elseif class == "HUNTER" then R.Count(f.points, "ammo", 640) else R.Count(f.points, "points", 3, 5) end end
+  if f.cast then f.cast.bar:SetValue(0.6); f.cast.name:SetText("Your spell"); f.cast.bar.text:SetText("1.1"); f.cast.icon:SetTexture(136048); f.cast.lag:SetShown(A.db.res.lag) end
+  if f.gcd then f.gcd.bar:SetValue(0.4); f.gcd.bar:Tint("text") end
+  if f.swing then f.swing.bar:SetValue(0.5); f.swing.bar:Tint("e8e2d6"); f.swing.off:SetShown(f.swing.edStage == true) end
+  if f.five then f.five.bar:SetValue(0.6); f.five.bar:Tint("4f8fe8") end
+  if f.totems then for i, b in ipairs(f.totems.t) do b:SetMinMaxValues(0, 1); b:SetValue(1 - i * 0.2); b.text:SetText(tostring(70 - i * 15)); b.icon:SetTexture(136020 + i) end end
+end
 local function preview(box)
   local f = {}
   local head = CreateFrame("Frame", nil, box); head:SetPoint("CENTER"); head:SetSize(1, 1)
@@ -296,73 +309,89 @@ local function preview(box)
     -- as big as fits, with everything in it
     local lo, hi, at = -10, 40, {}
     for _, key in ipairs(R.LIST) do
-      local p, piece = A.db.parts[key], A.pieces[key]
+      local p, piece = A.db.res.parts[key], A.pieces[key]
       at[key] = A.db.pos[key] or { piece and piece.x or 0, piece and piece.y or 0 }
       if p.show and R.Suits(key, class) and key ~= "mana" then lo, hi = math.min(lo, at[key][2] - p.h / 2), math.max(hi, at[key][2] + p.h / 2) end
     end
     local k = math.min(0.9, ((box:GetHeight() or 176) - 14) / (hi - lo + 10))
     man:ClearAllPoints(); man:SetPoint("CENTER", head, 0, (24 - (hi + lo) / 2) * k); man:SetSize(34 * k, 34 * k); body:SetSize(44 * k, 66 * k)
     for _, key in ipairs(R.LIST) do
-      local x, p = f[key], A.db.parts[key]
+      local x, p = f[key], A.db.res.parts[key]
       R.Dress(x, k)
       x:ClearAllPoints()
       x:SetPoint("CENTER", head, "CENTER", at[key][1] * k, (at[key][2] - (hi + lo) / 2) * k)
       x:SetShown(p.show and R.Suits(key, class) and key ~= "mana")
       if x.bar then x.bar:SetMinMaxValues(0, 1) end
     end
-    local h = f.health; h.bar:SetValue(0.72); h.bar:SetStatusBarColor(U.Hex("4fb85a")); h.bar.text:SetText(A.db.parts.health.text == "percent" and "72%" or A.db.parts.health.text == "number" and "1730" or "")
-    local pw = f.power; pw.bar:SetValue(0.55); pw.bar:SetStatusBarColor(U.Hex(R.POWER[class == "ROGUE" and 3 or class == "WARRIOR" and 1 or 0])); pw.bar.text:SetText(A.db.parts.power.text == "percent" and "55%" or A.db.parts.power.text == "number" and "1512" or "")
-    pw.cost:SetShown(A.db.cost); pw.cost:SetMinMaxValues(0, 1); pw.cost:SetValue(0.12)
-    if class == "WARLOCK" then R.Count(f.points, "shards", 4) elseif class == "HUNTER" then R.Count(f.points, "ammo", 640) else R.Count(f.points, "points", 3, 5) end
-    f.cast.bar:SetValue(0.6); f.cast.name:SetText("Your spell"); f.cast.bar.text:SetText("1.1"); f.cast.icon:SetTexture(136048); f.cast.lag:SetShown(A.db.lag)
-    f.gcd.bar:SetValue(0.4); f.gcd.bar:Tint("text"); f.swing.bar:SetValue(0.5); f.swing.bar:Tint("e8e2d6"); f.swing.off:Hide(); f.five.bar:SetValue(0.6); f.five.bar:Tint("4f8fe8")
-    for i, b in ipairs(f.totems.t) do b:SetMinMaxValues(0, 1); b:SetValue(1 - i * 0.2); b.text:SetText(tostring(70 - i * 15)); b.icon:SetTexture(136020 + i) end
+    A.Sample(f)
   end
 end
 
--- ---------------------------------------------------------------- settings
-local pages = {
-  { name = "Parts" }, { name = "Sizes" },
-  { name = "Warnings",
-    { "head", "Colour changes when something runs low" },
-    { "slider", "limits.health", "Health under", 0, 90, 5, function(v) return v .. "%" end },
-    { "slider", "limits.mana", "Mana under", 0, 90, 5, function(v) return v .. "%" end },
-    { "slider", "limits.ammo", "Ammo at", 0, 1000, 20 }, { "slider", "limits.shards", "Soul shards at", 0, 20, 1 },
-    { "slider", "limits.totem", "Totem's last seconds", 0, 30, 1, function(v) return v .. " s" end },
-    { "colour", "low", "Colour for low" },
-    { "head", "And when there is enough" },
-    { "slider", "limits.rage", "Rage from", 5, 100, 5 }, { "slider", "limits.energy", "Energy from", 5, 100, 5 },
-    { "colour", "ready", "Colour for enough, and for five points" } },
-}
-for _, key in ipairs(R.LIST) do
-  table.insert(pages[1], { "toggle", "parts." .. key .. ".show", R.NAMES[key], show = function() return R.Suits(key, class) end })
-  local on = function() return A.db.parts[key].show and R.Suits(key, class) end
-  local p = pages[2]
-  table.insert(p, { "head", R.NAMES[key], show = on })
-  table.insert(p, { "slider", "parts." .. key .. ".w", "Width", 30, 500, 2, show = on })
-  table.insert(p, { "slider", "parts." .. key .. ".h", "Height", 2, 320, 1, show = on })
-  table.insert(p, { "slider", "parts." .. key .. ".font", "Letters", 8, 24, 1, adv = true, show = on })
-  if key == "health" or key == "power" or key == "mana" then table.insert(p, { "choice", "parts." .. key .. ".text", "Number on it", TEXTS, show = on }) end
-  if key ~= "points" and key ~= "cast" and key ~= "totems" then table.insert(p, { "choice", "parts." .. key .. ".shape", "Shape", SHAPES, adv = true, show = on }) end
+-- ---------------------------------------------------------------- for the settings and the editor
+Y.warnings = { { "head", "Your own bars change colour" }, { "slider", "res.limits.health", "Health under", 0, 90, 5, function(v) return v .. "%" end }, { "slider", "res.limits.mana", "Mana under", 0, 90, 5, function(v) return v .. "%" end }, { "slider", "res.limits.ammo", "Ammo at", 0, 1000, 20 }, { "slider", "res.limits.shards", "Soul shards at", 0, 20, 1 }, { "slider", "res.limits.totem", "Totem's last seconds", 0, 30, 1, function(v) return v .. " s" end },
+  { "colour", "res.low", "Colour for low" }, { "slider", "res.limits.rage", "Rage from", 5, 100, 5 }, { "slider", "res.limits.energy", "Energy from", 5, 100, 5 }, { "colour", "res.ready", "Colour for enough, and for five points" } }
+Y.page = { name = "Your bars", noPreview = true, { "custom", 184, function(row) local box = U.Panel(row, "foot", "line"); box:SetPoint("TOPLEFT", 12, -4); box:SetPoint("BOTTOMRIGHT", -12, 4); box:SetClipsChildren(true); box:SetHeight(176); return { Read = preview(box) } end },
+  { "text", function() local r = Y.Rests(); return r == "Running on Empty" and "|cfff0c060These bars rest: the old addon Running on Empty is still switched on.|r Everything it did is in here now, so you can switch it off in the addon list." or "|cfff0c060These bars rest: " .. tostring(r) .. " does this job now.|r" end, show = function() return Y.Rests() ~= nil end },
+  { "toggle", "res.on", "Bars close to your character" }, { "custom", 44, function(row) local r = { b = {} }; for n, l in ipairs(looks) do local b = U.Button(row, l.name, 110, function() Y.Look(l.id) end); b:SetPoint("LEFT", 14 + (n - 1) * 116, 0); U.Hint(b, l.name, l.about); r.b[n] = b end function r:Read() for n, b in ipairs(r.b) do b:Mark(A.db.res.look == looks[n].id) end end return r end } }
+for _, key in ipairs(R.LIST) do table.insert(Y.page, { "toggle", "res.parts." .. key .. ".show", R.NAMES[key], hint = (key == "health" or key == "power" or key == "cast") and "Your own frame shows this too." or nil, show = function() return R.Suits(key, class) end }) end
+for _, o in ipairs({ { "head", "When and how" }, { "choice", "res.when", "Shows", { { "fight", "Only in a fight" }, { "always", "Always" } }, hint = "The cast bar always shows while you cast." },
+  { "slider", "res.rest", "How much of it stays between fights", 0, 100, 5, function(v) return v .. "%" end, show = function() return A.db.res.when == "fight" end },
+  { "slider", "res.size", "Size of everything", 0.6, 1.6, 0.05, function(v) return ("%d%%"):format(v * 100 + 0.5) end },
+  { "toggle", "res.cost", "What your cast will use", hint = "Marks the piece of your mana that the spell you are casting takes." },
+  { "toggle", "res.marks", "Marks at the price of your main attacks", hint = "Thin lines on the rage or energy bar.", adv = true },
+  { "toggle", "res.lag", "Connection delay on the cast bar", adv = true },
+  { "colour", "res.pointColour", "Combo points", adv = true }, { "colour", "res.queued", "Swing with an attack waiting", adv = true },
+  }) do table.insert(Y.page, o) end
+Y.kinds = {}
+for _, k in ipairs(R.LIST) do if R.Suits(k, (select(2, UnitClass("player")))) then Y.kinds[#Y.kinds + 1] = { k, "Bars: " .. R.NAMES[k] } end end
+Y.make = function(h, k) local f = R.New(h, k); f:SetPoint("CENTER"); return f end
+Y.size = function(k) return A.db.res.parts[k].w, A.db.res.parts[k].h + 20 end
+Y.draw = function(f, k) f.edStage = true; R.Dress(f, 1); if f.bar then f.bar:SetMinMaxValues(0, 1) end A.Sample({ [k] = f }) end
+Y.rows = function(k) local q = "res.parts." .. k .. "."; local o = { { "toggle", q .. "show", "Show it" }, { "slider", q .. "w", "Width", 30, 500, 2 }, { "slider", q .. "h", "Height", 2, 320, 1 }, { "slider", q .. "font", "Letters", 8, 24, 1 } }
+  if k == "health" or k == "power" or k == "mana" then o[#o + 1] = { "choice", q .. "text", "Number", TEXTS } end if k ~= "points" and k ~= "cast" and k ~= "totems" then o[#o + 1] = { "choice", q .. "shape", "Shape", SHAPES } end return o end
+Y.defaults = defaults
+-- one of the arrangements: place, size and shape of every bar. pos: other places than its own (CollectiveUI's layouts)
+function Y.Look(id, pos)
+  local l; for _, x in ipairs(looks) do if x.id == id then l = x end end
+  if not l then return false end
+  for path, v in pairs(l.values) do if path ~= "pos" then A:Set("res." .. path, v) end end
+  for k, at in pairs(l.values.pos) do local p = pos and pos[k] or at; A.db.pos[k] = { p[1], p[2] }; A.db.ties[k] = nil end
+  A.db.res.look = id; A:PlaceAll(); A:Changed("res.look"); return true
 end
-for _, o in ipairs({ { "head", "When and how" }, { "choice", "when", "Shows", { { "fight", "Only in a fight" }, { "always", "Always" } }, hint = "The cast bar always shows while you cast." },
-  { "slider", "rest", "How much of it stays between fights", 0, 100, 5, function(v) return v .. "%" end, show = function() return A.db.when == "fight" end },
-  { "slider", "size", "Size of everything", 0.6, 1.6, 0.05, function(v) return ("%d%%"):format(v * 100 + 0.5) end },
-  { "toggle", "cost", "What your cast will use", hint = "Marks the piece of your mana that the spell you are casting takes." },
-  { "toggle", "marks", "Marks at the price of your main attacks", hint = "Thin lines on the rage or energy bar.", adv = true },
-  { "toggle", "lag", "Connection delay on the cast bar", adv = true },
-  { "colour", "pointColour", "Combo points", adv = true }, { "colour", "queued", "Swing with an attack waiting", adv = true },
-  }) do table.insert(pages[1], o) end
-
-A:Setup({ name = "Running on Empty", slug = "runningonempty", rev = 1, version = "0.1.0", rivals = { "EllesmereUIResourceBars" }, slash = { "empty", "runningonempty" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 176,
-  start = function()
-    class = REAL.class()
-    for i, key in ipairs(R.LIST) do
-      local f = R.New(UIParent, key)
-      f:SetFrameStrata("LOW"); f:Hide()
-      parts[key] = f
-      local at = looks[1].values.pos[key]
-      A:Piece(key, f, R.NAMES[key], at[1], at[2], { size = "size", on = function() return used(key) end })
-    end
-  end })
+-- (a look of the frames says where the frames stand; the bars stay where you have them)
+local use = A.UseLook
+function A:UseLook(id) local pos, ties = A.Copy(A.db.pos), A.Copy(A.db.ties); local ok = use(A, id); if ok and A:Look(id) then for _, k in ipairs(R.LIST) do A.db.pos[k], A.db.ties[k] = pos[k], ties[k] end A:PlaceAll() end return ok end
+function Y.Check(db)
+  local d = db.res
+  for k, p in pairs(defaults.parts) do local c = d.parts[k]; for n, v in pairs(p) do if type(c[n]) ~= type(v) then c[n] = v end end c.w, c.h, c.font = A.Clamp(c.w, 30, 500), A.Clamp(c.h, 2, 320), A.Clamp(c.font, 8, 24); if c.shape ~= "arc" then c.shape = "bar" end end
+  d.size = A.Clamp(d.size, 0.6, 1.6)
+end
+-- what you had set in Running on Empty comes along, once
+local function take()
+  local old, a = rawget(_G, "RunningOnEmptyDB"), A.hub.addons.runningonempty
+  if type(old) ~= "table" or type(old.profiles) ~= "table" then return end
+  local name = type(old.chars) == "table" and old.chars[A.char] or "Default"
+  local p = old.profiles[name]
+  if type(p) ~= "table" then return end
+  local function off(first) if a and a.Set and a.db and a.db.on ~= false then a:Set("on", false); if first then A:Print("Running on Empty is a part of Eye Contact now. Your settings came along (/eye, Your bars), and the old addon is switched off: you can remove it once each of your characters has logged in.") end end end
+  if A.db.res.from then off(A.db.res.from ~= name) return end          -- (this profile has its bars already, maybe from another character)
+  A.db.res.from = name
+  if p.on == false and not (a and a.db and a.db.on ~= false) then A.db.res.on = false end
+  for k, v in pairs(defaults) do if type(p[k]) == type(v) and k ~= "on" and k ~= "look" then A.db.res[k] = A.Copy(p[k]) end end
+  if A.db.s.player.on then for _, k in ipairs({ "health", "power", "cast" }) do if type(A.db.res.parts[k]) == "table" then A.db.res.parts[k].show = false end end end          -- (your frame shows those three)
+  for k, def in pairs(defaults.parts) do if type(A.db.res.parts[k]) ~= "table" then A.db.res.parts[k] = A.Copy(def) end end
+  Y.Check(A.db)
+  for _, k in ipairs(R.LIST) do local at = type(p.pos) == "table" and p.pos[k]; if type(at) == "table" and tonumber(at[1]) and tonumber(at[2]) then A.db.pos[k] = { at[1], at[2] } end
+    local t = type(p.ties) == "table" and p.ties[k]; if type(t) == "table" and type(t.to) == "string" then A.db.ties[k] = { to = t.to:gsub("^runningonempty:", "eyecontact:"), x = tonumber(t.x) or 0, y = tonumber(t.y) or 0 } end end
+  off(true); A:PlaceAll()
+end
+Y.Take = take
+function Y.Start()
+  class = REAL.class()
+  for _, key in ipairs(R.LIST) do
+    local f = R.New(UIParent, key); f:SetFrameStrata("LOW"); f:Hide(); parts[key] = f
+    local at = looks[1].values.pos[key]
+    A:Piece(key, f, R.NAMES[key], at[1], at[2], { size = "res.size", on = function() return used(key) end })
+  end
+end
 A.parts, A.live = parts, live

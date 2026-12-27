@@ -87,6 +87,7 @@ local function feedDraw()
       x.bg:SetShown(look == "tags"); x.icon:SetShown(l.icon ~= nil and look ~= "plain"); if l.icon then x.icon:SetTexture(l.icon) end
       x.text:ClearAllPoints(); x.text:SetPoint("LEFT", l.icon and look ~= "plain" and 24 or 4, 0); x.text:SetPoint("RIGHT", -4, 0)
       x.text:SetText(l.text .. (l.n > 1 and "  |cffa6a6a6x" .. l.n .. "|r" or "")); x.text:SetTextColor(U.Hex(l.col or U.c.text))
+      A:Fit(x, "line")
       x:SetAlpha(A.arranging and 1 or A.Clamp((d.feedStay - (now - l.t)) / 1.5, 0, 1))
       y = y + (look == "tags" and 25 or 21)
     end
@@ -106,6 +107,7 @@ function H.Row(parent, font)
   x.bg = U.Round(x, "bg", 0.85); x.bg:SetAllPoints()
   x.icon = U.Icon(x, 18); x.icon:SetPoint("LEFT", 3, 0)
   x.text = U.NameText(x, font or 13); x.text:SetFont(STANDARD_TEXT_FONT, font or 13, "OUTLINE"); x.text:SetWordWrap(false)
+  A:Part(x, "icon", "Icon", x.icon); A:Part(x, "text", "Words", x.text, { text = true })
   return x
 end
 local function add(text, icon, col, key, n)

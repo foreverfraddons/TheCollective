@@ -24,11 +24,11 @@ function F.New(parent, key)
   b.hpLine = U.Edge(b.hp, "foot", 1); b.ppLine = U.Edge(b.pp, "foot", 1)
   -- healing on its way, and shields: two bars hung on the end of the health bar
   b.clip = CreateFrame("Frame", nil, b.hp); b.clip:SetAllPoints(); b.clip:SetClipsChildren(true)
-  b.heal = CreateFrame("StatusBar", nil, b.clip); b.heal:SetStatusBarTexture(U.M .. "bar"); b.heal:SetStatusBarColor(0.45, 1, 0.5, 0.45); b.heal:SetMinMaxValues(0, 1); b.heal:SetValue(0)
-  b.wall = CreateFrame("StatusBar", nil, b.clip); b.wall:SetStatusBarTexture(U.M .. "bar"); b.wall:SetStatusBarColor(0.85, 0.92, 1, 0.5); b.wall:SetMinMaxValues(0, 1); b.wall:SetValue(0)
-  b.pic = CreateFrame("Frame", nil, b); b.pic.bg = U.Flat(b.pic, "foot", 0.9); b.pic.bg:SetAllPoints(); b.pic.line = U.Edge(b.pic, "foot", 1)
+  b.heal = CreateFrame("StatusBar", nil, b.clip); b.heal:SetStatusBarTexture(U.M .. "bar"); b.heal:SetStatusBarColor(0.45, 1, 0.5, 0.45); b.heal:SetMinMaxValues(0, 1); b.heal:SetValue(0); U.Clip(b.heal:GetStatusBarTexture(), b.hp)
+  b.wall = CreateFrame("StatusBar", nil, b.clip); b.wall:SetStatusBarTexture(U.M .. "bar"); b.wall:SetStatusBarColor(0.85, 0.92, 1, 0.5); b.wall:SetMinMaxValues(0, 1); b.wall:SetValue(0); U.Clip(b.wall:GetStatusBarTexture(), b.hp)
+  b.pic = CreateFrame("Frame", nil, b); b.pic.bg = U.Flat(b.pic, "foot", 0.9); b.pic.bg:SetAllPoints(); U.Clip(b.pic.bg, b.pic); b.pic.line = U.Edge(b.pic, "foot", 1)
   b.model = CreateFrame("PlayerModel", nil, b.pic); b.model:SetAllPoints(); b.model:EnableMouse(false)
-  b.flat = b.pic:CreateTexture(nil, "ARTWORK"); b.flat:SetAllPoints()
+  b.flat = b.pic:CreateTexture(nil, "ARTWORK"); b.flat:SetAllPoints(); U.Clip(b.flat, b.pic)
   b.top = CreateFrame("Frame", nil, b); b.top:SetAllPoints(); b.top:SetFrameLevel(b.hp:GetFrameLevel() + 8)
   b.name = U.NameText(b.top, 13); b.name:SetWordWrap(false)
   b.pct = U.WorldText(b.top, 13, "text", true); b.num = U.WorldText(b.top, 11, "soft"); b.pow = U.WorldText(b.top, 10, "text")
@@ -42,9 +42,11 @@ function F.New(parent, key)
   -- the eye: open while they look at you
   b.eye = CreateFrame("Frame", nil, b.top); b.eye:SetSize(18, 18); b.eye.t = b.eye:CreateTexture(nil, "OVERLAY"); b.eye.t:SetAllPoints(); b.eye.t:SetTexture(A.MEDIA .. "icon"); b.eye:SetAlpha(0)
   b.pts = {}
-  for i = 1, 5 do local p = CreateFrame("StatusBar", nil, b.top); p:SetStatusBarTexture(U.M .. "bar"); p:SetStatusBarColor(U.Hex("f0c060")); p:SetMinMaxValues(i - 1, i); p:SetValue(0); p.back = U.Flat(p, "foot", 0.8); p.back:SetAllPoints(); U.Edge(p, "foot", 1); p:Hide(); b.pts[i] = p end
+  for i = 1, 5 do local p = CreateFrame("StatusBar", nil, b.top); p:SetStatusBarTexture(U.M .. "bar"); p:SetStatusBarColor(U.Hex("f0c060")); p:SetMinMaxValues(i - 1, i); p:SetValue(0); p.back = U.Flat(p, "foot", 0.8); p.back:SetAllPoints(); U.Edge(p, "foot", 1); U.Clip(p.back, p); U.Clip(p:GetStatusBarTexture(), p); p:Hide(); b.pts[i] = p end
   local c = U.Bar(b, "gold", 0.85); b.cast = c; c.line = U.Edge(c, "foot", 1); c:Hide()
   c.i = U.Icon(c, 16); c.top = CreateFrame("Frame", nil, c); c.top:SetAllPoints(); c.t = U.WorldText(c.top, 11, "text"); c.t:SetWordWrap(false); c.time = U.WorldText(c.top, 11, "text", true); c.no = U.Pic(c.top, "cross", 11, "text", "OVERLAY"); c.no:Hide()
+  for _, q in ipairs({ { "pic", "Picture", b.pic }, { "hp", "Health bar", b.hp, { noSize = true } }, { "pp", "Power bar", b.pp, { noSize = true } }, { "name", "Name", b.name, { text = true } }, { "pct", "Percent", b.pct, { text = true } }, { "num", "Health in numbers", b.num, { text = true } }, { "pow", "Power in numbers", b.pow, { text = true } }, { "word", "Elite, rare, dead...", b.word, { text = true } }, { "lvl", "Level", b.lvl, { text = true } },
+    { "mark", "Raid mark", b.mark }, { "lead", "Leader star", b.lead }, { "eye", "The eye", b.eye }, { "cast", "Cast bar", b.cast }, { "ci", "Spell icon", b.cast.i }, { "ct", "Spell name", b.cast.t, { text = true } }, { "ctime", "Cast time", b.cast.time, { text = true } } }) do A:Part(b, q[1], q[2], q[3], q[4]) end
   return b
 end
 -- c: settings of this frame; style: side / face / quiet; right: mirrored (they stand on the right)
@@ -94,6 +96,7 @@ function F.Shape(b, c, style, right, k)
   local dot = math.max(8, 12 * k)
   for i, p in ipairs(b.pts) do p:ClearAllPoints(); p:SetSize(dot * 1.6, math.max(4, dot * 0.55)); p:SetPoint("BOTTOM" .. (big and near or "LEFT"), b.hp, "TOP" .. (big and near or "LEFT"), (big and s or 1) * (i - 1) * (dot * 1.6 + 3), face and nameH or 3) end
   if A.db.beat then b.low.g:Play() else b.low.g:Stop() end
+  A:Fit(b, b.key:find("^boss") and "boss" or b.key, k)
 end
 -- ---------------------------------------------------------------- what the game tells
 local function hexOf(u)
@@ -254,7 +257,8 @@ function F.Example(b)
   b.pct:SetText(("%d%%"):format(e[3] * 100)); b.num:SetText(A.db.numbers and ("%d"):format(e[3] * 2400) or ""); b.pow:SetText(A.db.numbers and ("%d"):format(e[4] * 3000) or ""); b.lvl:SetText(e[5]); b.word:SetText(e[6] or ""); b.word:SetTextColor(U.Hex("f0c060"))
   local line = e[6] and "gold" or "foot"; b.hpLine:Key(line); b.pic.line:Key(line)
   if b.pic:IsShown() then b.model:SetShown(b.c.pic == "3d"); b.flat:SetShown(b.c.pic ~= "3d"); if b.c.pic == "3d" then b.model:SetUnit("player"); b.model:SetPortraitZoom(1); if A.db.turn then b.model:SetFacing(b.right and -0.35 or 0.35) end elseif e[2] and b.c.pic == "class" then b.flat:SetAtlas("classicon-" .. e[2]:lower()) else SetPortraitTexture(b.flat, "player") end end
-  b.eye:SetAlpha(A.db.eye and b.key == "target" and 1 or 0); b.heal:SetMinMaxValues(0, 1); b.heal:SetValue(A.db.heals and b.key == "player" and 0.12 or 0); b.wall:SetValue(0)
+  b.eye:SetAlpha(A.db.eye and b.key == "target" and 1 or 0); b.heal:SetMinMaxValues(0, 1); b.heal:SetValue(A.db.heals and b.key == "player" and 0.12 or 0); b.wall:SetValue(0); U.Clip(b.wall:GetStatusBarTexture(), b.hp)
   b.low:SetAlpha(b.key:find("^boss") and A.db.last >= 31 and 1 or 0)
   local c = b.cast; c:SetShown(b.c.cast and b.key ~= "pet" and b.key ~= "targettarget"); c:SetMinMaxValues(0, 1); c:SetValue(0.6); c:Tint(b.key == "focus" and "8a8a8a" or "gold"); c.no:SetShown(b.key == "focus"); c.t:SetText(b.key == "player" and "Healing Wave" or b.key == "focus" and "Dark Rite" or "Cinder Breath"); c.time:SetText("1.2"); c.i:SetTexture(136048)
+  if b.edStage then b.lead:Show(); b.mark:SetTexCoord(0, 0.25, 0, 0.25); b.mark:Show(); b.eye:SetAlpha(1) end          -- (in the editor every part can be seen)
 end

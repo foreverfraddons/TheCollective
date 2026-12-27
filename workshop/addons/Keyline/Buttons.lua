@@ -24,6 +24,7 @@ function K.Dress(b)
   b.line = U.Round(b.top, "bg", 0.92); b.keyText = U.Text(b.top, 11, "text", true); b.keyText:SetJustifyH("CENTER")
   b.n = U.WorldText(b.top, 12, "text", true); b.word = U.WorldText(b.top, 9, "text"); b.word:SetWordWrap(false)
   b.up = U.Pic(b.top, "star", 12, "gold", "OVERLAY"); b.up:SetPoint("TOPRIGHT", b.icon, 3, 3); b.up:Hide()
+  A:Part(b, "key", "Key", b.keyText, { text = true }); A:Part(b, "line", "Key line", b.line, { noSize = true }); A:Part(b, "n", "How many you carry", b.n, { text = true }); A:Part(b, "word", "Macro name", b.word, { text = true }); A:Part(b, "up", "Higher rank star", b.up); A:Part(b, "halo", "Glow", b.halo)
   local g = b.halo:CreateAnimationGroup(); g:SetLooping("BOUNCE"); local a = g:CreateAnimation("Alpha"); a:SetFromAlpha(1); a:SetToAlpha(0.35); a:SetDuration(0.5); b.pulse = g
   b:HookScript("OnEnter", function() K.Tip(b) end); b:HookScript("OnLeave", function() GameTooltip:Hide() end)
 end
@@ -33,10 +34,14 @@ function K.Size(b, w, h)
   local line = d.keys == "line" and math.max(11, math.floor(h * 0.3)) or 0
   b.tall = h + line
   b.icon:ClearAllPoints(); b.icon:SetPoint("TOPLEFT"); b.icon:SetSize(w, h)
-  b.back:SetTexture(A.MEDIA .. SHAPE[d.shape]); b.back:SetAllPoints(b.icon)
-  b.edge:SetTexture(A.MEDIA .. SHAPE[d.shape] .. "_edge"); b.edge:SetAllPoints(b.icon); U.Wear(b.edge, "line", 1, "tint")
-  if b.mask then b.mask:SetTexture(A.MEDIA .. SHAPE[d.shape], "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
-  b.cd:SetSwipeTexture(A.MEDIA .. SHAPE[d.shape])
+  -- (the four-cornered shapes follow the roundness; circle, six and cut are what they are)
+  local r = U.Roundness(); local four = d.shape == "key" or d.shape == "square" or d.shape == "rounded"
+  local file = four and (r > 0 and U.M .. "q" .. A.Clamp(math.floor(r / (math.min(w, h) / 2) * 8 + 0.5), 1, 8) or A.MEDIA .. "square") or A.MEDIA .. SHAPE[d.shape]
+  b.back:SetTexture(file); b.back:SetAllPoints(b.icon)
+  if four then U.Shape(b.edge, "e") else U.Shape(b.edge); b.edge:SetTextureSliceMargins(0, 0, 0, 0); b.edge.roundIs = nil; b.edge:SetTexture(A.MEDIA .. SHAPE[d.shape] .. "_edge") end
+  b.edge:SetAllPoints(b.icon); U.Wear(b.edge, "line", 1, "tint")
+  if b.mask then b.mask:SetTexture(file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
+  b.cd:SetSwipeTexture(file)
   b.halo:ClearAllPoints(); b.halo:SetPoint("TOPLEFT", b.icon, -w * 0.24, h * 0.24); b.halo:SetPoint("BOTTOMRIGHT", b.icon, w * 0.24, -h * 0.24)
   b.line:SetShown(line > 0); b.line:ClearAllPoints(); b.line:SetPoint("TOPLEFT", b.icon, "BOTTOMLEFT", 0, -1); b.line:SetPoint("TOPRIGHT", b.icon, "BOTTOMRIGHT", 0, -1); b.line:SetHeight(math.max(line - 2, 1))
   b.keyText:ClearAllPoints(); b.keyText:SetShown(d.keys ~= "none")
@@ -46,6 +51,7 @@ function K.Size(b, w, h)
   b.n:SetFont(U.BOLD, math.max(9, math.floor(h * 0.3)), "OUTLINE"); b.n:ClearAllPoints(); b.n:SetPoint("BOTTOMRIGHT", b.icon, -1, 1)
   b.word:ClearAllPoints(); b.word:SetPoint("BOTTOM", b.icon, 0, 1); b.word:SetWidth(w); b.word:SetJustifyH("CENTER")
   b.cd:SetHideCountdownNumbers(not d.numbers)
+  A:Fit(b, "button", h / 46)
 end
 -- "SHIFT-2" as the line has room for
 local SHORT = { MOUSEWHEELUP = "Wheel up", MOUSEWHEELDOWN = "Wheel dn", BUTTON3 = "Mouse 3", BUTTON4 = "Mouse 4", BUTTON5 = "Mouse 5", SPACE = "Space", BACKSPACE = "Back", CAPSLOCK = "Caps", NUMPADPLUS = "N +", NUMPADMINUS = "N -", NUMPADMULTIPLY = "N *", NUMPADDIVIDE = "N /", NUMPADDECIMAL = "N ." }
@@ -76,7 +82,7 @@ end
 local function lit(b, on)
   b.lit = on
   local how = A.db.glow
-  if on and how ~= "line" then b.halo:SetVertexColor(U.Hex(A.db.lit)); b.halo:Show(); if how == "pulse" then b.pulse:Play() else b.pulse:Stop() end else b.pulse:Stop(); b.halo:Hide() end
+  if on and how ~= "line" and not A.E.Get("button", "halo", "hide") then b.halo:SetVertexColor(U.Hex(A.db.lit)); b.halo:Show(); if how == "pulse" then b.pulse:Play() else b.pulse:Stop() end else b.pulse:Stop(); b.halo:Hide() end
   K.Line(b)
 end
 K.Lit = lit

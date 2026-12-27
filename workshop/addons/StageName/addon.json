@@ -1,1 +1,1 @@
-{"name": "Stage Name", "version": "0.1.1", "notes": "For streaming: one switch gives you a stage name, covers whispers and Battle.net names, and shows a small lamp while it is on.", "files": ["Swap.lua", "Main.lua"]}
+{"name": "Stage Name", "version": "0.2.0", "notes": "For streaming: one switch gives you a stage name, covers whispers and Battle.net names, and shows a small lamp while it is on.", "files": ["Swap.lua", "Main.lua"]}

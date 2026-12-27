@@ -58,7 +58,7 @@ end
 local function newIcon(parent)
   local f = CreateFrame("Frame", nil, parent)
   f.pic = U.Icon(f, 30); f.pic:SetPoint("TOPLEFT"); f.edge = U.Edge(f, "foot", 1)
-  f.cd = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate"); f.cd:SetAllPoints(f.pic); f.cd:SetDrawEdge(false); f.cd:SetDrawBling(false); f.cd:SetSwipeColor(0, 0, 0, 0.72)
+  f.cd = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate"); f.cd:SetAllPoints(f.pic); f.cd:SetDrawEdge(false); f.cd:SetDrawBling(false); f.cd:SetSwipeColor(0, 0, 0, 0.72); U.Sweep(f.cd)
   f.halo = f:CreateTexture(nil, "OVERLAY"); f.halo:SetTexture(U.M .. "halo"); f.halo:SetBlendMode("ADD"); f.halo:Hide()
   f.top = CreateFrame("Frame", nil, f); f.top:SetAllPoints(); f.top:SetFrameLevel(f.cd:GetFrameLevel() + 2)
   f.n = U.WorldText(f.top, 11, "text", true); f.n:SetPoint("BOTTOMRIGHT", f.pic, 1, 0)
@@ -67,6 +67,7 @@ local function newIcon(parent)
   g = f:CreateAnimationGroup(); a = g:CreateAnimation("Translation"); a:SetOffset(0, 9); a:SetDuration(0.15); a:SetOrder(1); a = g:CreateAnimation("Translation"); a:SetOffset(0, -9); a:SetDuration(0.3); a:SetOrder(2); f.lift = g
   f.bar = U.Bar(f, "accent", 0.6); f.bar:Hide()
   f.name = U.WorldText(f.bar, 12, "text", true); f.name:SetPoint("LEFT", 5, 0); f.name:SetPoint("RIGHT", -5, 0); f.name:SetWordWrap(false)
+  A:Part(f, "n", "How many you carry", f.n, { text = true }); A:Part(f, "guess", "Sign for a guess", f.guess, { text = true }); A:Part(f, "halo", "Ready glow", f.halo); A:Part(f, "name", "Name", f.name, { text = true })
   return f
 end
 local function shapeIcon(f, size, bar, w)
@@ -75,6 +76,7 @@ local function shapeIcon(f, size, bar, w)
   f.bar:SetShown(bar and true or false)
   if bar then f.bar:ClearAllPoints(); f.bar:SetPoint("LEFT", size + 3, 0); f.bar:SetSize(w, size) end
   f.n:SetFont(U.BOLD, math.max(8, size * 0.32), "OUTLINE")
+  A:Fit(f, bar and "bar" or "icon", size / 40)
 end
 local function show(f, e, s)
   local d = A.db
@@ -435,6 +437,9 @@ local function preview(box)
     end
   end
 end
-A:Setup({ name = "Any Second", slug = "anysecond", rev = 1, version = "0.1.0", rivals = { "EllesmereUICooldownManager" }, slash = { "anysecond", "any" }, words = "setup (and its name)", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 150, open = { setups = true, sounds = true }, check = check,
+local editor = { kinds = { { "icon", "Icon" }, { "bar", "Bar with a name" } }, make = function(h) local f = newIcon(h); f:SetPoint("CENTER"); return f end, size = function(k) return k == "bar" and 243 or 40, 40 end,
+  draw = function(f, k) shapeIcon(f, 40, k == "bar", 200); f.pic:SetTexture(136048); f.cd:SetCooldown(GetTime() - 4, 12); f.cd:SetHideCountdownNumbers(k == "bar" or not A.db.numbers); f.n:SetText("5"); f.guess:SetText("~"); f.halo:SetVertexColor(U.Hex(A.db.readyColour)); f.halo:Show(); f.name:SetText("A spell"); f.bar:SetMinMaxValues(0, 1); f.bar:SetValue(0.6) end,
+  rows = function() return { { "slider", "g.main.size", "Size: Main", 16, 80, 1 }, { "slider", "g.util.size", "Size: Utility", 16, 80, 1 }, { "slider", "g.buffs.size", "Size: Buffs", 16, 80, 1 }, { "slider", "g.extra.size", "Size: Trinkets", 16, 80, 1 }, { "toggle", "numbers", "Seconds on it" }, { "toggle", "count", "How many you carry" }, { "toggle", "grey", "Grey while it comes back" } } end }
+A:Setup({ editor = editor, name = "Any Second", slug = "anysecond", rev = 2, version = "0.2.0", rivals = { "EllesmereUICooldownManager" }, slash = { "anysecond", "any" }, words = "setup (and its name)", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 150, open = { setups = true, sounds = true }, check = check,
   start = function() for i, g in ipairs(NAMES) do local at = looks[1].values.pos[g[1]]; holder(g[1], "Any Second: " .. g[2], at[1], at[2]) end end,
   command = function(word, rest) if word == "setup" then for n in pairs(A.db.setups) do if n:lower() == rest:lower() then A:Set("setup", n); A:Print("setup " .. n .. "."); return true end end A:Print("no setup with that name."); return true end end })

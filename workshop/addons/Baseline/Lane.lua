@@ -22,6 +22,7 @@ function L.New(parent)
   f.bar = U.Bar(f.slot, "gold", 0.8); f.bar:SetPoint("TOPLEFT", f.slot, "BOTTOMLEFT", 0, -3); f.bar:SetPoint("TOPRIGHT", f.slot, "BOTTOMRIGHT", 0, -3); f.bar:SetHeight(4); f.bar:Hide()
   f.word = U.WorldText(f.slot, 11, "soft", true); f.word:SetPoint("BOTTOM", f.slot, "TOP", 0, 4)
   f.pool = {}
+  A:Part(f, "word", "The word Next", f.word, { text = true }); A:Part(f, "bar", "Time bar", f.bar, { noSize = true })
   return f
 end
 -- dir: 1 = towards the right
@@ -30,7 +31,9 @@ local function shape(f)
   local d = A.db.lane
   f:SetSize(A.db.w, d.size); fit(f.slot, d.size); f.slot:ClearAllPoints(); f.slot:SetPoint("CENTER", f, d.left and "RIGHT" or "LEFT", 0, 0)
   f.slot.tail:Hide()
+  A:Fit(f, "lane")
 end
+L.Shape = shape
 -- one icon on its way. t runs 0 to 1: a short push back, then off
 local function step(f, b, dt)
   b.t = b.t + dt / A.db.lane.time

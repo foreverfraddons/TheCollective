@@ -4,14 +4,14 @@ local S = {}
 A.S = S
 -- slug (ours on the shared base) or folder(s) + slash words (the ones that already stood alone)
 S.GROUPS = {
-  { "On the screen", { "eyecontact", "keyline", "anysecond", "runningonempty", "baseline", { "Toque", "The bars over everybody's heads", { "Toque", "CCPlates", "Overhead" }, { "toque", "ccplates" } } } },
+  { "On the screen", { "eyecontact", "keyline", "anysecond", "baseline", { "Toque", "The bars over everybody's heads", { "Toque", "CCPlates", "Overhead" }, { "toque", "ccplates" } } } },
   { "Group and fight", { "everybodyin", "badidea", "convene", { "HealAssist", "Healing frames", { "HealAssist" }, { "healassist" } }, { "Tally", "Damage and healing numbers", { "Tally", "CCMeter" }, { "tally", "ccmeter" } }, { "LeaderLockbox", "For who leads the raid", { "LeaderLockbox" }, { "lockbox", "leaderlockbox" } }, { "Radialz", "A wheel of buttons", { "Radialz" }, { "radialz" } } } },
   { "Talk and people", { "blahblah", "buddysystem", { "Psst!", "Whispers", { "Psst", "PsstMessenger", "CCMessenger" }, { "psst", "psstmsg", "ccmsg" } }, { "Lexicon", "Chat in your language", { "LexiconChat" }, { "lexicon" } } } },
   { "Quests and roads", { { "Questicus", "Quests, step by step", { "Questicus" }, { "questicus" } }, { "EverArrow", "The arrow that knows the way", { "EverArrow" }, { "everarrow" } }, { "EyeKneed", "I need a trainer, food, repairs", { "EyeKneed" }, { "eyekneed" } } } },
   { "Bags and work", { "shelflife", "tidbits", "goodhabits", { "B.O.A.B.", "Your bags", { "BOAB", "CCBOAB" }, { "boab" } }, { "AltOrders", "Work for your other characters", { "AltOrders" }, { "altorders" } }, { "MeFirst", "Auctions", { "MeFirst" }, { "mefirst" } }, { "Item Right-Click Menu", "A menu on items", { "ItemRightClickMenu" }, { "itemmenu" } }, { "Junk Drawer", "Buttons in one box", { "JunkDrawer", "CCButtonBox" }, { "junk", "ccbox" } }, { "Nudge", "Reminders", { "Nudge", "CCReminders" }, { "nudge", "ccrem" } } } },
   { "Looks and fun", { "freshpaint", "stagename", "happydance", "cattoy", { "Say Cheese", "Pictures", { "SayCheese", "CCPhotographer" }, { "saycheese", "ccphoto" } }, { "Welcome Mat", "Your login screen", { "WelcomeMat" }, { "welcomemat" } } } },
 }
-S.ABOUT = { eyecontact = "You, your target and bosses", keyline = "Action bars", anysecond = "Cooldowns", runningonempty = "Mana, rage, energy, casts", baseline = "Buffs before the fight", everybodyin = "Party and raid", badidea = "Who they are angry at", convene = "Summons for warlocks", blahblah = "Chat", buddysystem = "Friends", shelflife = "Icons at the edge", tidbits = "Small facts in a bar", goodhabits = "Chores done for you", freshpaint = "The game's own windows", cattoy = "Your mouse", stagename = "For streamers", happydance = "Little celebrations" }
+S.ABOUT = { eyecontact = "You, your target, bosses, and your own bars", keyline = "Action bars", anysecond = "Cooldowns", baseline = "Buffs before the fight", everybodyin = "Party and raid", badidea = "Who they are angry at", convene = "Summons for warlocks", blahblah = "Chat", buddysystem = "Friends", shelflife = "Icons at the edge", tidbits = "Small facts in a bar", goodhabits = "Chores done for you", freshpaint = "The game's own windows", cattoy = "Your mouse", stagename = "For streamers", happydance = "Little celebrations" }
 S.ORDER = {}
 for _, g in ipairs(S.GROUPS) do for _, x in ipairs(g[2]) do if type(x) == "string" then S.ORDER[#S.ORDER + 1] = x end end end
 -- colours of every window and bar. Copper is how everything starts.
@@ -23,7 +23,7 @@ S.COLOURS = {
   { id = "ink", name = "Ink", p = { bg = "000000", panel = "101010", line = "4a4a4a", accent = "ffffff", gold = "ffd75e", head = "000000", foot = "000000", chosen = "333333", button = "ffffff" } },
 }
 local BARS = { bar1 = { 0, -474 }, bar2 = { 0, -410 }, bar3 = { 0, -346 }, bar4 = { 930, 0 }, stance = { -210, -290 }, pet = { 480, -474 }, xp = { 0, -514 } }
-local function rest(o) for k, v in pairs({ keyline = { "base", BARS, v = { xp = false } }, tidbits = { "strip" }, shelflife = { "plank", v = { edge = "TOP", size = 36 } }, blahblah = { "panel" }, freshpaint = { "sheet" }, badidea = { "rows", { rows = { 770, -330 }, lane = { 0, 250 }, feet = { 0, -120 }, warn = { 0, 145 } } } }) do if o[k] == nil then o[k] = v end end return o end
+local function rest(o) for k, v in pairs({ keyline = { "base", BARS, v = { xp = false } }, tidbits = { "strip" }, shelflife = { "plank", v = { edge = "TOP", size = 36 } }, blahblah = { "panel" }, freshpaint = { "quiet", v = { sheet = "sheet" } }, badidea = { "rows", { rows = { 770, -330 }, lane = { 0, 250 }, feet = { 0, -120 }, warn = { 0, 145 } } } }) do if o[k] == nil then o[k] = v end end return o end
 S.LAYOUTS = {
   { id = "side", name = "Side by side", short = "You left, target right, bars between", about = "You at the left, your target at the right, what you run on in between.", set = rest({
     eyecontact = { "side", { player = { -330, -205 }, target = { 330, -205 }, targettarget = { 545, -190 }, focus = { -545, 40 }, pet = { -545, -190 }, boss = { 640, 190 } } },
@@ -48,4 +48,4 @@ S.LAYOUTS = {
 }
 -- the moments that can bring their own profile, the narrowest first
 S.WHEN = { { "bg", "In a battleground" }, { "raid20", "In a raid of more than 10" }, { "raid", "In any raid" }, { "dungeon", "In a dungeon" }, { "party", "In a party" }, { "town", "In a town or an inn" } }
-S.NAMES = { eyecontact = "Eye Contact", keyline = "Keyline", anysecond = "Any Second", runningonempty = "Running on Empty", baseline = "Baseline", everybodyin = "Everybody In", badidea = "Bad Idea", convene = "Convene", blahblah = "Blah Blah", buddysystem = "Buddy System", shelflife = "Shelf Life", tidbits = "Tidbits", goodhabits = "Good Habits", freshpaint = "Fresh Paint", cattoy = "Cat Toy", stagename = "Stage Name", happydance = "Happy Dance" }
+S.NAMES = { eyecontact = "Eye Contact", keyline = "Keyline", anysecond = "Any Second", baseline = "Baseline", everybodyin = "Everybody In", badidea = "Bad Idea", convene = "Convene", blahblah = "Blah Blah", buddysystem = "Buddy System", shelflife = "Shelf Life", tidbits = "Tidbits", goodhabits = "Good Habits", freshpaint = "Fresh Paint", cattoy = "Cat Toy", stagename = "Stage Name", happydance = "Happy Dance" }

@@ -1,7 +1,7 @@
 """Puts every addon together: kit + its own files + pictures -> dist/<Addon>. addons/<Addon>/addon.json says name, notes, version."""
 import json, os, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KIT = ["Core", "Widgets", "Arrange", "Window"]
+KIT = ["Core", "Widgets", "Arrange", "Editor", "Window"]
 LICENSE = open(f"{ROOT}/kit/LICENSE.txt").read()
 def build(a):
     src, dst = f"{ROOT}/addons/{a}", f"{ROOT}/dist/{a}"

@@ -56,6 +56,13 @@ def draw(c, out, box=None, back=(24, 30, 34), addon_root=None):
             if x + im.width <= 0 or y + im.height <= 0: return
             if x < 0 or y < 0: im = im.crop((max(0, -x), max(0, -y), im.width, im.height)); x, y = max(0, x), max(0, y)
             if im.width and im.height and x < img.width and y < img.height: img.alpha_composite(im, (x, y))
+    def masked(im, r, x, y):
+        for m in (r["_masks"].values() if r["_masks"] else []):
+            g = solve(m)
+            if not g or not m["_tex"]: continue
+            l, b, w, h = g; mm = tex(m["_tex"], addon_root).getchannel("A").resize((max(1, round(w)), max(1, round(h))), Image.BILINEAR)
+            lay = Image.new("L", im.size, 255); lay.paste(mm, (round(l - l0) - x, round(h0 - (b + h - b0)) - y)); im.putalpha(ImageChops.multiply(im.getchannel("A"), lay))
+        return im
     def region(r, a, clips):
         if not r["_shown"]: return
         got = solve(r)
@@ -96,7 +103,7 @@ def draw(c, out, box=None, back=(24, 30, 34), addon_root=None):
             if r["_grey"]: g = im.convert("L"); im = Image.merge("RGBA", (g, g, g, im.getchannel("A")))
             im = tint(im, col, a)
         else: return
-        place(im, x, y, clips)
+        place(masked(im, r, x, y), x, y, clips)
     def text(t, f, x, y, W, H, jh, jv, col, a, flags, clips, wrap, maxl, cut=False):
         import re
         base = tuple(int(max(0, min(1, v)) * 255) for v in col[:3])
@@ -143,7 +150,7 @@ def draw(c, out, box=None, back=(24, 30, 34), addon_root=None):
                 if f["_orient"] == "VERTICAL": ww, hh = w, h * fr; xx, yb = l, b + (h - hh if f["_rev"] else 0)
                 else: ww, hh = w * fr, h; xx, yb = l + (w - ww if f["_rev"] else 0), b
                 if ww >= 1 and hh >= 1:
-                    im = tint(tex(f["_bartex"]["_tex"], addon_root).resize((round(ww), round(hh))), col, a * f["_bartex"]["_alpha"]); place(im, round(xx - l0), round(h0 - (yb + hh - b0)), clips)
+                    im = tint(tex(f["_bartex"]["_tex"], addon_root).resize((round(ww), round(hh))), col, a * f["_bartex"]["_alpha"]); px, py = round(xx - l0), round(h0 - (yb + hh - b0)); place(masked(im, f["_bartex"], px, py), px, py, clips)
             if f["_kind"] == "Cooldown" and f["_cd"] and f["_SetDrawSwipe"] is not False:
                 got = solve(f); s0, d0 = f["_cd"][1], f["_cd"][2]; now = lua.eval("W.now")
                 if got and d0 > 0:

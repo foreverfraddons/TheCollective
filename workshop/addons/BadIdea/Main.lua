@@ -32,6 +32,7 @@ local function newRow(parent)
   r.name = U.NameText(r.bar, 12); r.name:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE"); r.name:SetPoint("LEFT", 21, 0); r.name:SetPoint("RIGHT", -92, 0); r.name:SetWordWrap(false)
   r.word = U.WorldText(r.bar, 11, "text"); r.word:SetPoint("RIGHT", -44, 0); r.word:SetJustifyH("RIGHT")
   r.pct = U.WorldText(r.bar, 12, "text", true); r.pct:SetPoint("RIGHT", -5, 0); r.pct:SetJustifyH("RIGHT")
+  A:Part(r, "sign", "Sign", r.sign); A:Part(r, "name", "Name", r.name, { text = true }); A:Part(r, "word", "Step in words", r.word, { text = true }); A:Part(r, "pct", "Percent", r.pct, { text = true })
   return r
 end
 local function buildRows(parent)
@@ -40,6 +41,7 @@ local function buildRows(parent)
   f.state = U.Text(f, 12, "text", true); f.state:SetPoint("TOPRIGHT", -9, -7)
   f.need = U.Text(f, 11, "soft"); f.line = U.Text(f, 11, "accent", true); f.line:SetText("Other enemies")
   f.rows, f.mobs = {}, {}
+  A:Part(f, "head", "Enemy's name", f.head, { text = true }); A:Part(f, "state", "Your step", f.state, { text = true }); A:Part(f, "need", "Room to spare", f.need, { text = true }); A:Part(f, "line", "Other enemies", f.line, { text = true })
   return f
 end
 local function sign(tex, step) tex:SetTexture(U.M .. T.STEP[step][3]); U.Wear(tex, stepColour(step)) end
@@ -85,6 +87,7 @@ local function drawRows(f, main, rows, mobs, role, mine)
   end
   for i = m + 1, #f.mobs do f.mobs[i]:Hide() end
   f:SetHeight(math.max(y + 6, 40))
+  A:Fit(f, "win"); for _, t in ipairs({ f.rows, f.mobs }) do for _, x in ipairs(t) do if x.parts then A:Fit(x, "row") end end end
 end
 local function buildLane(parent)
   local f = CreateFrame("Frame", nil, parent)
@@ -273,7 +276,10 @@ local pages = {
   { name = "Size and colour", { "slider", "w", "Width of the rows", 150, 420, 5 }, { "slider", "h", "Height of a row", 14, 34, 1 }, { "slider", "back", "Background", 0, 1, 0.05, function(v) return ("%d%%"):format(v * 100 + 0.5) end }, { "toggle", "class", "Bars in class colours", hint = "Off: in the colour of the step." },
     { "choice", "colours", "Colours", { { "normal", "Standard" }, { "blind", "For colour-blind eyes" } } }, { "slider", "laneW", "Length of the lane", 160, 800, 10, show = function() return A.db.lane end }, { "slider", "feetW", "Width of the curve", 120, 500, 10, show = function() return A.db.feet end } },
 }
-A:Setup({ name = "Bad Idea", slug = "badidea", rev = 1, version = "0.1.0", slash = { "badidea" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 210,
+local editor = { kinds = { { "win", "Window" }, { "row", "A row" } }, make = function(h, k) local f = k == "win" and buildRows(h) or newRow(h); f:SetPoint("CENTER"); return f end, size = function(k) return A.db.w, k == "win" and 190 or A.db.h end,
+  draw = function(f, k) if k == "win" then A.Example(f) else f:SetSize(A.db.w, A.db.h); f.bar:SetValue(72); f.bar:Tint(stepColour("pulling")); sign(f.sign, "pulling"); f.name:SetText("Fatedfr"); f.word:SetText("Pulling"); f.pct:SetText("72%"); A:Fit(f, "row") end end,
+  rows = function() return { { "slider", "w", "Width of the rows", 150, 420, 5 }, { "slider", "h", "Height of a row", 14, 34, 1 }, { "slider", "back", "Background", 0, 1, 0.05 }, { "toggle", "class", "Bars in class colours" } } end }
+A:Setup({ editor = editor, name = "Bad Idea", slug = "badidea", rev = 2, version = "0.2.0", slash = { "badidea" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 210,
   start = function()
     win, lane, feet, warn = buildRows(UIParent), buildLane(UIParent), buildFeet(UIParent), buildWarn(UIParent)
     for _, f in ipairs({ win, lane, feet, warn }) do f:SetFrameStrata("LOW"); f:Hide() end

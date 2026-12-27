@@ -38,3 +38,14 @@ W.loaded = W.loaded or {}; W.loaded.EllesmereUIActionBars = true; W.rangeCalls =
 --START
 assert(A.held == "EllesmereUIActionBars" and not A:Live()); W.Event("ACTIONBAR_SLOT_CHANGED", 0); KeylineButton1_1:SetAttribute("action", 73); A.K.Paint(KeylineButton1_1); assert(W.rangeCalls == 0)
 A.db.anyway = true; A:Switch(); assert(A:Live() and next(W.ranges) and not W.rangeBad); A.db.anyway = false; A:Switch(); assert(next(W.ranges) == nil and not W.rangeBad)
+--# each bar: rows, upright, corners, strength in and outside fights, fading with time; adding and taking away; quick keys
+local B, K = A.B, A.K; local f = B.Set(1)
+A:Set("bars.1.per", 6); W.Wait(0.2); local w, h = f:GetSize(); assert(w > h * 2); A:Set("bars.1.tall", true); W.Wait(0.2); local w2, h2 = f:GetSize(); assert(h2 > w2 * 2, w2 .. " " .. h2); local x1, y1 = f.b[1]:GetCenter(); local x2, y2 = f.b[2]:GetCenter(); assert(math.abs(x1 - x2) < 1 and y2 < y1); A:Set("bars.1.from", "br"); W.Wait(0.2); local x3, y3 = f.b[1]:GetCenter(); assert(x3 > x1 and y3 < y1)
+A:Set("bars.1.calm", 40); W.Wait(0.5); assert(math.abs(f:GetAlpha() - 0.4) < 0.01, f:GetAlpha()); W.Fight(true); W.Wait(0.6); assert(f:GetAlpha() == 1); W.Fight(false); W.Wait(0.1); assert(f:GetAlpha() < 1 and f:GetAlpha() > 0.4, "slowly"); W.Wait(0.6); assert(math.abs(f:GetAlpha() - 0.4) < 0.01)
+A:Set("bars.1.fade", true); A:Set("bars.1.rest", 0); W.Wait(0.5); assert(f:GetAlpha() == 0); W.Run(f.b[1], "OnEnter"); W.Wait(0.3); assert(f:GetAlpha() >= 0.9); W.Run(f.b[1], "OnLeave"); W.Wait(1); assert(f:GetAlpha() == 0); assert(A:Running() == 0, "nothing left running")
+A:Set("bars.1.mount", true); W.Wait(0.2)
+assert(A:Arrange(true, true)); W.Wait(0.2); assert(f:GetAlpha() == 1, "seen while you move it"); local p = A.pieces.bar1; A:PickBox(p); W.Wait(0.1); local list = A.E.PanelOf(p); assert(#list > 20); for i = 1, 12 do A:PickBox(A.pieces[i <= 10 and "bar" .. i or i == 11 and "stance" or "pet"]); W.Wait(0.05) end
+local i = A.AddBar(); W.Wait(0.4); assert(i and B.Set(i).used and A.hub.picked == A.pieces["bar" .. i], "a new bar, chosen"); K.Quick(); W.Wait(0.5); assert(K.binding and not A.arranging and f:GetFrameStrata() == "FULLSCREEN" and B.Set(1):GetAlpha() == 1); K.at = f.b[2]; K.Pressed("G"); assert(K.Store().G == "1:2"); K.Binding(false); W.Wait(0.5); assert(A.arranging and f:GetFrameStrata() == "LOW", "back to moving"); A:Arrange(false, true); W.Wait(0.2); assert(f:GetAlpha() == 0)
+A.hub.startArrange = nil; K.Quick(); W.Wait(0.2); W.Fight(true); W.Wait(0.2); assert(not K.binding and W.blocked == 0); W.Fight(false); W.Wait(0.3); assert(f:GetFrameStrata() == "LOW")
+--# a look and your own layouts know the new options too
+A:Set("bars.1.tall", true); A:Set("bars.1.fade", true); W.Wait(0.2); assert(A:KeepLayout("mine")); A:UseLook("base"); W.Wait(0.2); assert(A.db.bars[1].tall == false and A.db.bars[1].fade == false); A:UseLook("mine"); assert(A.db.bars[1].tall and A.db.bars[1].fade)

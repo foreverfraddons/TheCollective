@@ -1,4 +1,4 @@
--- The parts: every one draws itself in a holder of its own. "src" hands out the numbers, so the settings picture can use examples.
+-- Your own bars (they were an addon of their own, Running on Empty, before 0.3.0). Every one draws itself in a holder of its own. "src" hands out the numbers, so the settings picture can use examples.
 local _, A = ...
 local U = A.UI
 local R = {}
@@ -50,7 +50,7 @@ function REAL.power(bar, text, how, lim)
   local low = lim[t]
   local curve
   if low then
-    if t == 0 then curve = limitCurve(base, A.db.low, low / 100) else curve = limitCurve(A.db.ready, base, low / 100) end      -- (rage and energy light up when there is enough)
+    if t == 0 then curve = limitCurve(base, A.db.res.low, low / 100) else curve = limitCurve(A.db.res.ready, base, low / 100) end      -- (rage and energy light up when there is enough)
   end
   local col = curve and UnitPowerPercent("player", t, false, curve)
   if col then bar:SetStatusBarColor(col:GetRGB()) else bar:SetStatusBarColor(U.Hex(base)) end
@@ -63,7 +63,7 @@ end
 function REAL.inForm() return A.Plain(UnitPowerType("player"), 0) ~= 0 end
 function REAL.health(bar, text, how, low)
   bar:SetMinMaxValues(0, UnitHealthMax("player")); bar:SetValue(UnitHealth("player"))
-  local curve = low and limitCurve(HEALTH, A.db.low, low / 100)
+  local curve = low and limitCurve(HEALTH, A.db.res.low, low / 100)
   local col = curve and UnitHealthPercent("player", false, curve)
   if col then bar:SetStatusBarColor(col:GetRGB()) else bar:SetStatusBarColor(U.Hex(HEALTH)) end
   if how == "percent" then text:SetFormattedText("%.0f%%", UnitHealthPercent("player", false, percentCurve())) elseif how == "number" then text:SetText(AbbreviateNumbers(UnitHealth("player"))) else text:SetText("") end
@@ -71,10 +71,10 @@ end
 -- what the class counts: kind, amount, how many fit, is it low
 function REAL.count(class)
   if class == "ROGUE" or (class == "DRUID" and REAL.inForm()) then return "points", GetComboPoints("player", "target"), 5 end
-  if class == "WARLOCK" then local n = C_Item.GetItemCount(6265); return "shards", n, nil, n <= A.db.limits.shards end
+  if class == "WARLOCK" then local n = C_Item.GetItemCount(6265); return "shards", n, nil, n <= A.db.res.limits.shards end
   if class == "HUNTER" or class == "WARRIOR" or class == "ROGUE" then
     local id = GetInventoryItemID("player", 0)
-    if id then local n = C_Item.GetItemCount(id); return "ammo", n, nil, n <= A.db.limits.ammo end
+    if id then local n = C_Item.GetItemCount(id); return "ammo", n, nil, n <= A.db.res.limits.ammo end
   end
 end
 -- cost of the spell being cast, as mana
@@ -95,11 +95,11 @@ local function dress(bar, key, shape)
     bar.back:Hide()
     if not bar.shade then bar.shade = bar:CreateTexture(nil, "BACKGROUND"); bar.shade:SetAllPoints(); bar.shade:SetVertexColor(0.03, 0.03, 0.03, 0.75) end
     bar.shade:SetTexture(file); bar.shade:Show()
-    if bar.line then for i = 1, 4 do bar.line[i]:Hide() end end
+    if bar.line then bar.line:SetShown(false) end bar:Square(true)
   else
     bar:SetStatusBarTexture(U.M .. "bar"); bar:SetOrientation("HORIZONTAL")
     bar.back:Show(); if bar.shade then bar.shade:Hide() end
-    if bar.line then for i = 1, 4 do bar.line[i]:Show() end end
+    if bar.line then bar.line:SetShown(true) end bar:Square(false)
   end
 end
 local function newBar(f)
@@ -118,14 +118,14 @@ function MAKE.power(f)
   -- the piece of the bar the spell you are casting will use: a second bar, hung on the end of the first, that fills backwards
   local c = CreateFrame("StatusBar", nil, f.bar)
   f.cost = c
-  c:SetStatusBarTexture(U.M .. "bar"); c:SetStatusBarColor(1, 1, 1, 0.45); c:SetReverseFill(true); c:SetMinMaxValues(0, 1); c:SetValue(0); c:Hide()
+  c:SetStatusBarTexture(U.M .. "bar"); c:SetStatusBarColor(1, 1, 1, 0.45); c:SetReverseFill(true); c:SetMinMaxValues(0, 1); c:SetValue(0); c:Hide(); U.Clip(c:GetStatusBarTexture(), f.bar)
   -- marks at the price of your own spells
   f.marks = {}
 end
 function MAKE.points(f)
   f.bar = newBar(f)
   f.full = CreateFrame("StatusBar", nil, f.bar)          -- (only fills at five: from 4 to 5, all at once)
-  f.full:SetAllPoints(); f.full:SetStatusBarTexture(U.M .. "bar"); f.full:SetMinMaxValues(4, 5); f.full:SetValue(0)
+  f.full:SetAllPoints(); f.full:SetStatusBarTexture(U.M .. "bar"); f.full:SetMinMaxValues(4, 5); f.full:SetValue(0); U.Clip(f.full:GetStatusBarTexture(), f.bar)
   f.bar.top:SetFrameLevel(f.full:GetFrameLevel() + 2)
   f.cuts = {}
   for i = 1, 4 do f.cuts[i] = U.Flat(f.bar.top, "foot", 1, "ARTWORK"); f.cuts[i]:SetWidth(3) end
@@ -159,11 +159,16 @@ function R.New(parent, key)
   local f = CreateFrame("Frame", nil, parent)
   f.key = key
   MAKE[key](f)
+  if f.bar and key ~= "gcd" then A:Part(f, "text", key == "cast" and "Cast time" or "Number", f.bar.text, { text = true }) end
+  if f.name then A:Part(f, "name", "Spell name", f.name, { text = true }); A:Part(f, "icon", "Spell icon", f.icon); A:Part(f, "lag", "Connection delay", f.lag, { noMove = true, noSize = true }) end
+  if f.off then A:Part(f, "off", "Off hand", f.off, { noSize = true }) end
+  if f.t then for i, b in ipairs(f.t) do local n = ({ "Fire", "Earth", "Water", "Air" })[i]; A:Part(f, "t" .. i, n, b); A:Part(f, "i" .. i, n .. ": icon", b.icon); A:Part(f, "n" .. i, n .. ": time", b.text, { text = true }) end end
+  if f.bar then A:Part(f, "bar", "Bar", f.bar, { noMove = true, noSize = true }) end
   return f
 end
 -- size, shape, letters
 function R.Dress(f, k)
-  local p = A.db.parts[f.key]
+  local p = A.db.res.parts[f.key]
   k = k or 1
   f:SetSize(p.w * k, p.h * k)
   if f.bar then
@@ -184,11 +189,12 @@ function R.Dress(f, k)
     local w = (p.w * k - 9) / 4
     for i, b in ipairs(f.t) do b:ClearAllPoints(); b:SetPoint("LEFT", (i - 1) * (w + 3), 0); b:SetSize(w, p.h * k); b.icon:SetSize(p.h * k - 2, p.h * k - 2); b.text:SetFont(U.BOLD, math.max(8, p.font * k), "OUTLINE") end
   end
+  A:Fit(f, f.key, k)
 end
 function R.Marks(f, src)
-  local p = A.db.parts.power
+  local p = A.db.res.parts.power
   local n = 0
-  if A.db.marks and p.shape ~= "arc" and src.price then
+  if A.db.res.marks and p.shape ~= "arc" and src.price then
     for _, cost in ipairs(src.price()) do
       n = n + 1
       local m = f.marks[n]
@@ -205,11 +211,11 @@ function R.Marks(f, src)
 end
 function R.Count(f, kind, n, most, low)
   if kind == "points" then
-    f.bar:SetMinMaxValues(0, most); f.bar:SetValue(n); f.bar:Tint(A.db.pointColour)
-    f.full:SetValue(n); f.full:SetStatusBarColor(U.Hex(A.db.ready)); f.full:Show()
+    f.bar:SetMinMaxValues(0, most); f.bar:SetValue(n); f.bar:Tint(A.db.res.pointColour)
+    f.full:SetValue(n); f.full:SetStatusBarColor(U.Hex(A.db.res.ready)); f.full:Show()
     f.bar.text:SetText("")
   else
-    f.bar:SetMinMaxValues(0, 1); f.bar:SetValue(1); f.bar:Tint(low and A.db.low or (kind == "shards" and "8a5fc7" or "6b5a48"))
+    f.bar:SetMinMaxValues(0, 1); f.bar:SetValue(1); f.bar:Tint(low and A.db.res.low or (kind == "shards" and "8a5fc7" or "6b5a48"))
     f.full:Hide(); f.bar.text:SetText((kind == "shards" and "Shards " or "Ammo ") .. n)
   end
   for i = 1, 4 do f.cuts[i]:SetShown(kind == "points") end

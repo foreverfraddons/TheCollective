@@ -45,6 +45,7 @@ function S.UseLayout(id)
       if o[2] then local pos = A.Copy(a.db.pos); for k, at in pairs(o[2]) do pos[k] = { at[1], at[2] } end a.db.pos = pos end
       a.db.ties = {}
       for path, v in pairs(o.v or {}) do a:Set(path, v) end
+      if slug == "eyecontact" and a.Y and l.set.runningonempty then a.Y.Look(l.set.runningonempty[1], l.set.runningonempty[2]) end          -- (your own bars live in there)
     end
     if a.cfg.check then A.Try(a.cfg.check, a.db) end
     a:PlaceAll(); a:Changed("look")
@@ -68,7 +69,8 @@ function S.Paint()
   local p = A.Copy(c and c.p or {})
   if A.db.ownAccent then p.accent = A.db.accent end
   hub.palette = p; U.Palette(p)
-  for _, a in pairs(hub.addons) do if a.UI and a.UI ~= U then a.UI.Palette(p); if a.db and a:Live() then a:Changed("palette") end end end
+  hub.round = A.db.roundAll and A.db.round or nil          -- (one roundness for all of them)
+  for _, a in pairs(hub.addons) do if a.UI and a.UI.Reround then a.UI.Reround() end if a.UI and a.UI ~= U then a.UI.Palette(p); if a.db and a:Live() then a:Changed("palette") end end end
 end
 -- ---------------------------------------------------------------- one profile for all
 function S.Profile(name)
@@ -163,18 +165,22 @@ local function buildEdit()
   for i = -math.floor(w / 128), math.floor(w / 128) do local l = U.Flat(grid, i == 0 and "accent" or "line", i == 0 and 0.8 or 0.5, "BACKGROUND"); l:SetWidth(1); l:SetPoint("TOP", i * 64, 0); l:SetPoint("BOTTOM", i * 64, 0) end
   for i = -math.floor(h / 128), math.floor(h / 128) do local l = U.Flat(grid, i == 0 and "accent" or "line", i == 0 and 0.8 or 0.5, "BACKGROUND"); l:SetHeight(1); l:SetPoint("LEFT", 0, i * 64); l:SetPoint("RIGHT", 0, i * 64) end
   -- about the box you clicked
-  side = U.Panel(UIParent, "bg", "accent"); side:SetFrameStrata("TOOLTIP"); side:SetSize(250, 214); side:SetPoint("RIGHT", -20, -40); side:EnableMouse(true); side:SetMovable(true); side:SetClampedToScreen(true); side:RegisterForDrag("LeftButton"); side:SetScript("OnDragStart", side.StartMoving); side:SetScript("OnDragStop", side.StopMovingOrSizing)
+  side = U.Panel(UIParent, "bg", "accent"); side:SetFrameStrata("TOOLTIP"); side:SetSize(280, 214); side:SetPoint("RIGHT", -20, 0); side:EnableMouse(true); side:SetMovable(true); side:SetClampedToScreen(true); side:RegisterForDrag("LeftButton"); side:SetScript("OnDragStart", side.StartMoving); side:SetScript("OnDragStop", side.StopMovingOrSizing)
   side.t = U.Text(side, 14, "accent", true); side.t:SetPoint("TOPLEFT", 12, -12); side.t:SetPoint("RIGHT", -12, 0); side.t:SetWordWrap(false)
   local function p() return hub.picked end
   local function num(label, x, i) local t = U.Text(side, 12, "soft"); t:SetPoint("TOPLEFT", x, -45); t:SetText(label); local b = U.Edit(side, 80, "0", function(v) v = tonumber(v); local q = p(); if v and q then local at = { q.nowx or 0, q.nowy or 0 }; at[i] = v; q.addon:MoveTo(q.key, at[1], at[2]); A:FitBoxes() end end); b:SetPoint("TOPLEFT", x + 18, -39); return b end
-  side.x, side.y = num("x", 12, 1), num("y", 128, 2)
+  side.x, side.y = num("x", 12, 1), num("y", 143, 2)
   local function b(text, x, y, w2, fn) local q = U.Button(side, text, w2, function() if p() then fn(p()); A:FitBoxes(); side:Read() end end); q:SetPoint("TOPLEFT", x, y); return q end
-  b("To the middle", 12, -76, 110, function(q) q.addon:MoveTo(q.key, 0, q.nowy or 0) end); b("Mirror", 128, -76, 110, function(q) q.addon:MoveTo(q.key, -(q.nowx or 0), q.nowy or 0) end)
-  side.tie = b("Tie to...", 12, -108, 110, function(q) if q.addon.db.ties[q.key] then q.addon:Tie(q.key) else hub.tying = q; side.h:SetText("Now click the piece it should follow.") end end)
-  b("Put back", 128, -108, 110, function(q) q.addon:ResetPlace(q.key) end)
-  side.set = b("Its settings", 12, -140, 226, function(q) local slug = q.addon.cfg.slug; S.Edit(false); if S.Open then S.Open(slug == A.cfg.slug and "map" or slug) end end)
-  side.h = U.Text(side, 11, "soft"); side.h:SetPoint("TOPLEFT", 12, -176); side.h:SetPoint("RIGHT", -12, 0); side.h:SetWordWrap(true)
-  function side:Read() local q = p(); side:SetShown(S.editing and q ~= nil or false); if not q then return end side.t:SetText(q.label); if not side.x.box:HasFocus() then side.x.box:SetText(tostring(A.Round(q.nowx or 0))) end if not side.y.box:HasFocus() then side.y.box:SetText(tostring(A.Round(q.nowy or 0))) end side.tie.text:SetText(q.addon.db.ties[q.key] and "Untie" or "Tie to..."); side.h:SetText(q.o.size and "The wheel on the box changes its size. Arrow keys move one step." or "Arrow keys move one step, with Shift ten.") end
+  b("To the middle", 12, -76, 125, function(q) q.addon:MoveTo(q.key, 0, q.nowy or 0) end); b("Mirror", 143, -76, 125, function(q) q.addon:MoveTo(q.key, -(q.nowx or 0), q.nowy or 0) end)
+  side.tie = b("Tie to...", 12, -108, 125, function(q) if q.addon.db.ties[q.key] then q.addon:Tie(q.key) else hub.tying = q; side.h:SetText("Now click the piece it should follow.") end end)
+  b("Put back", 143, -108, 125, function(q) q.addon:ResetPlace(q.key) end)
+  side.set = b("Its settings", 12, -140, 256, function(q) local slug = q.addon.cfg.slug; S.Edit(false); if S.Open then S.Open(slug == A.cfg.slug and "map" or slug) end end)
+  side.s = U.Scroll(side); side.s:SetPoint("TOPLEFT", 12, -206); side.s:SetPoint("BOTTOMRIGHT", -8, 10); side.l = A.E.Lines(side.s, 256, function() C_Timer.After(0.05, function() A:FitBoxes(); if S.editing then side:Read() end end) end)
+  side.h = U.Text(side, 11, "soft"); side.h:SetPoint("TOPLEFT", 12, -172); side.h:SetPoint("RIGHT", -12, 0); side.h:SetWordWrap(true)
+  function side:Read() local q = p(); side:SetShown(S.editing and q ~= nil or false); if not q then side.of = nil return end
+    if side.of ~= q.id then side.of = q.id; local list, a = A.E.PanelOf(q); side.has = list ~= nil; side.s:SetShown(side.has); if list then side:SetHeight(500); side.l:Fill(q.id, list, a) end elseif side.has then side.l:Read() end
+    side:SetHeight(side.has and math.min(math.max(300, UIParent:GetHeight() - 220), side.l.h + 222) or 214)
+    side.t:SetText(q.label); if not side.x.box:HasFocus() then side.x.box:SetText(tostring(A.Round(q.nowx or 0))) end if not side.y.box:HasFocus() then side.y.box:SetText(tostring(A.Round(q.nowy or 0))) end side.tie.text:SetText(q.addon.db.ties[q.key] and "Untie" or "Tie to..."); side.h:SetText(q.o.size and "The wheel on the box changes its size. Arrow keys move one step." or "Arrow keys move one step, with Shift ten.") end
 end
 function S.Edit(on)
   on = on and true or false
@@ -186,7 +192,7 @@ function S.Edit(on)
   hub.picked = nil
   S.Each(function(a) watch(a); if on and a:Live() then a:Arrange(true, true) elseif a.arranging then a:Arrange(false, true) end end)
   watch(A); if on or A.arranging then A:Arrange(on, true) end
-  hub.endArrange = on and function() S.Edit(false) end or nil
+  hub.endArrange = on and function() S.Edit(false) end or nil; hub.startArrange = function() S.Edit(true) end
   hub.onPick = on and function() side:Read() end or nil
   bar:SetShown(on); side:Read(); if on then bar.size:Read() end if not on then grid:Hide(); bar.gr:Mark(false) end
   if S.window and on then S.window:Hide() end
@@ -196,7 +202,6 @@ end
 A:Always("PLAYER_REGEN_DISABLED", function() if S.editing then S.Edit(false); A:Print("a fight started: moving stopped, everything stays where you put it.") end end)
 -- ---------------------------------------------------------------- a picture of a layout: your screen, small, with names on it
 -- Drawn from the layout itself, not from what happens to be on the screen, so it is the same for everybody.
-local ROE = { stack = { health = { 0, -182, 240, 14 }, power = { 0, -200, 240, 18 }, cast = { 0, -260, 240, 18 } }, rail = { health = { -128, -190, 190, 12 }, power = { 128, -190, 190, 12 }, cast = { 0, -218, 220, 14 } }, arcs = { health = { -130, -20, 64, 256 }, power = { 130, -20, 64, 256 }, cast = { 0, -192, 200, 18 } } }
 local HP, FOE, MANA, COOL = "4cc065", "d0493c", "4f93ee", "e0a87f"
 local CLASS = { "3f7fe0", "c69b6d", "e8e8e8", "3fc7eb", "fff468" }
 local function plan(id)
@@ -231,17 +236,6 @@ local function plan(id)
     elseif look == "quiet" then add("box", x, y - 8, 240, 20, c); add("box", x, y - 25, 240, 7, MANA); add("text", x + d * 64, y + 24, who == "player" and "You" or "Your target", "text")
     else add("round", x + d * 115, y, 66, 66, who == "player" and "6f86a8" or "9a6a5a"); add("dot", x + d * 115, y + 10, 28, 28, "e2c4a2"); add("box", x - d * 33, y + 9, 226, 44, c); add("box", x - d * 33, y - 25, 226, 14, MANA); add("text", x + d * 70, y + 58, who == "player" and "You" or "Your target", "text") end
   end
-  -- what you run on
-  look, pos = of("runningonempty")
-  local r = ROE[look] or ROE.stack
-  if r == ROE.arcs then
-    for k, side in pairs({ health = "arcL", power = "arcR" }) do local x, y = at(pos, k, r[k][1], r[k][2]); add(side, x, y, 64, 256, k == "health" and HP or MANA) end
-    add("text", 178, 70, "Health and mana", "text", "LEFT")
-  else
-    local x, y
-    for _, k in ipairs({ "health", "power" }) do x, y = at(pos, k, r[k][1], r[k][2]); add("box", x, y, r[k][3], r[k][4], k == "health" and HP or MANA) end
-    if r == ROE.rail then add("text", 0, y + 26, "Health and mana", "text") else add("text", x, y - 30, "Health and mana", "text") end
-  end
   -- cooldowns
   look, pos = of("anysecond")
   if look == "wings" then for d = -1, 1, 2 do local x, y = at(pos, d < 0 and "left" or "right", d * 260, -60); for i = 1, 6 do add("round", x + ((i - 1) % 2 - 0.5) * 50, y + 50 - math.floor((i - 1) / 2) * 50, 44, 44, COOL) end if d > 0 then add("text", x + 60, y, "Cooldowns", "text", "LEFT") end end
@@ -264,7 +258,6 @@ function S.Picture(parent)
     f.id = id
     local w = f:GetWidth() or 0; if w < 50 then return end
     local k, n, m = (w - 2) / 1920, 0, 0
-    local roe = hub.addons.runningonempty
     for i, e in ipairs(plan(id)) do
       local kind, x, y = e[1], e[2] * k, e[3] * k
       if kind == "text" then
@@ -276,7 +269,7 @@ function S.Picture(parent)
         local t = f.p[n]; if not t then t = f:CreateTexture(nil, "ARTWORK"); f.p[n] = t end
         t:SetDrawLayer("ARTWORK", math.min(math.floor(n / 25), 7)); t:ClearAllPoints(); t:SetPoint("CENTER", x, y); t:SetSize(math.max(1.5, e[4] * k), math.max(1.5, e[5] * k))
         if t.SetTextureSliceMargins then t:SetTextureSliceMargins(0, 0, 0, 0) end
-        local arc = (kind == "arcL" or kind == "arcR") and roe and roe.MEDIA .. kind
+        local arc = nil
         if kind == "dot" then t:SetTexture(U.M .. "dot"); U.Wear(t, e[6], 1, "tint")
         elseif arc then t:SetTexture(arc); U.Wear(t, e[6], 1, "tint")
         else if kind == "arcL" or kind == "arcR" then t:SetWidth(math.max(2, 16 * k)) end U.Wear(t, e[6], 1, "flat"); t:SetVertexColor(1, 1, 1, 1) end

@@ -50,3 +50,19 @@ for k, (base, amp, col) in enumerate([(70, 16, (40, 48, 50)), (88, 12, (34, 42, 
     pts = [(x, base - amp * math.sin(x / (47 + 13 * k) + k * 2) - amp * .4 * math.sin(x / 19 + k)) for x in range(0, w + 4, 4)]
     d.polygon(pts + [(w, h), (0, h)], fill=col)
 save(gr.filter(ImageFilter.GaussianBlur(.6)), "ground")
+# ---- roundness: every rounded thing in every step. rN filled, eN thin line, fN line of two; margins N+3 (textures of 32)
+def rr(n, line=0):
+    def fn(d, s):
+        box = (0, 0, 32*s-1, 32*s-1)
+        if n == 0: d.rectangle(box, fill=None if line else 255, outline=255 if line else None, width=line*s or 1)
+        else: d.rounded_rectangle(box, n*s, fill=None if line else 255, outline=255 if line else None, width=line*s or 1)
+    return shape(32, 32, fn)
+for n in range(0, 13): save(rr(n), f"r{n}"); save(rr(n, 1), f"e{n}"); save(rr(n, 2), f"f{n}")
+# caps: masks for one end of a bar. k = eighths of half its height. White everywhere else.
+for k in range(1, 9):
+    r = 32 * k / 16
+    def cap(d, s, r=r): d.rounded_rectangle((0, 0, 64*s, 32*s-1), r*s, fill=255)
+    m = Image.new("L", (64*S, 32*S), 0); cap(ImageDraw.Draw(m), S); m = m.crop((0, 0, 32*S, 32*S)).resize((32, 32), Image.LANCZOS)
+    for name, im in (("L", m), ("R", m.transpose(Image.FLIP_LEFT_RIGHT)), ("T", m.transpose(Image.ROTATE_270)), ("B", m.transpose(Image.ROTATE_90))):
+        i = Image.new("RGBA", (32, 32), (255, 255, 255, 0)); i.putalpha(im); save(i, f"c{name}{k}")
+    save(shape(64, 64, lambda d, s, r=r: d.rounded_rectangle((0, 0, 64*s-1, 64*s-1), 2*r*s, fill=255)), f"q{k}")

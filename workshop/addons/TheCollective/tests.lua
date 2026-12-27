@@ -12,13 +12,12 @@
 --LOAD GoodHabits
 --LOAD HappyDance
 --LOAD Keyline
---LOAD RunningOnEmpty
 --LOAD ShelfLife
 --LOAD StageName
 --LOAD Tidbits
 --START
 local S = A.S; for _, id in ipairs({ "home", "layouts", "look", "moments", "profiles", "map", "flight" }) do S.Open(id); W.Wait(0.1) end
-local n = 0; for slug, a in pairs(A.hub.addons) do if a ~= A then n = n + 1; assert(S.ABOUT[slug], slug); S.Open(slug); W.Wait(0.1); local w, f = S.view(); assert(f[slug]:IsShown() and f[slug].collectivePage); assert(not a.mini or not a.mini:IsShown(), slug) end end assert(n == 17, n)
+local n = 0; for slug, a in pairs(A.hub.addons) do if a ~= A then n = n + 1; assert(S.ABOUT[slug], slug); S.Open(slug); W.Wait(0.1); local w, f = S.view(); assert(f[slug]:IsShown() and f[slug].collectivePage); assert(not a.mini or not a.mini:IsShown(), slug) end end assert(n == 16, n)
 A:ToggleWindow(); assert(not S.view():IsShown())
 --# layouts put every piece where they say, go back brings everything back, own layouts
 --LOAD AnySecond
@@ -34,13 +33,12 @@ A:ToggleWindow(); assert(not S.view():IsShown())
 --LOAD GoodHabits
 --LOAD HappyDance
 --LOAD Keyline
---LOAD RunningOnEmpty
 --LOAD ShelfLife
 --LOAD StageName
 --LOAD Tidbits
 --START
 local S, h = A.S, A.hub; local before = h.addons.eyecontact.db.style; h.addons.eyecontact:MoveTo("player", 11, 22)
-for _, l in ipairs(S.LAYOUTS) do assert(S.UseLayout(l.id)); W.Wait(0.2); for slug, o in pairs(l.set) do local a = assert(h.addons[slug], slug); assert(a:Look(o[1]), slug .. o[1]); for k, at in pairs(o[2] or {}) do assert(a.pieces[k], slug .. " " .. k); assert(a.db.pos[k][1] == at[1], slug .. k) end for p, v in pairs(o.v or {}) do assert(a:Get(p) == v, slug .. p) end end end
+for _, l in ipairs(S.LAYOUTS) do assert(S.UseLayout(l.id)); W.Wait(0.2); for slug, o in pairs(l.set) do if slug ~= "runningonempty" then local a = assert(h.addons[slug], slug); assert(a:Look(o[1]), slug .. o[1]); for k, at in pairs(o[2] or {}) do assert(a.pieces[k], slug .. " " .. k); assert(a.db.pos[k][1] == at[1], slug .. k) end for p, v in pairs(o.v or {}) do assert(a:Get(p) == v, slug .. p) end end end end
 assert(#S.Copies() == 5); h.addons.eyecontact:Set("low", 45); assert(S.Back(5) and #S.Copies() == 5 and h.addons.eyecontact.db.low == 45); W.Wait(0.2); assert(h.addons.eyecontact.db.pos.player[1] == 11 and h.addons.eyecontact.db.style == before)
 assert(S.KeepLayout("Mine")); S.UseLayout("quiet" and "close"); W.Wait(0.1); assert(h.addons.eyecontact.db.style == "quiet"); assert(S.UseLayout("Mine")); W.Wait(0.1); assert(h.addons.eyecontact.db.style == before and h.addons.eyecontact.db.pos.player[1] == 11); W.Fight(true); assert(S.UseLayout("side") == false); W.Fight(false)
 --# colours reach every addon
@@ -57,7 +55,6 @@ assert(S.KeepLayout("Mine")); S.UseLayout("quiet" and "close"); W.Wait(0.1); ass
 --LOAD GoodHabits
 --LOAD HappyDance
 --LOAD Keyline
---LOAD RunningOnEmpty
 --LOAD ShelfLife
 --LOAD StageName
 --LOAD Tidbits
@@ -77,7 +74,6 @@ A:Set("colour", "slate"); A.S.Paint(); assert(A.hub.addons.keyline.UI.c.accent =
 --LOAD GoodHabits
 --LOAD HappyDance
 --LOAD Keyline
---LOAD RunningOnEmpty
 --LOAD ShelfLife
 --LOAD StageName
 --LOAD Tidbits
@@ -98,7 +94,6 @@ h.onPick(e.pieces.player); e:PickBox(e.pieces.player); assert(h.picked == e.piec
 --LOAD GoodHabits
 --LOAD HappyDance
 --LOAD Keyline
---LOAD RunningOnEmpty
 --LOAD ShelfLife
 --LOAD StageName
 --LOAD Tidbits
@@ -119,7 +114,6 @@ local t = assert(S.ReadCode(code)); local ok, n = S.TakeCode(t, { tidbits = fals
 --LOAD GoodHabits
 --LOAD HappyDance
 --LOAD Keyline
---LOAD RunningOnEmpty
 --LOAD ShelfLife
 --LOAD StageName
 --LOAD Tidbits
@@ -170,7 +164,7 @@ c:ToggleWindow(); W.Wait(0.1)
 --START
 local S = A.S; local seen = {}
 for _, l in ipairs(S.LAYOUTS) do local words, key = {}, ""; for _, e in ipairs(S.Plan(l.id)) do if e[1] == "text" then words[e[4]] = true end key = key .. e[1] .. e[2] .. "," .. e[3] .. ";" end
-  for _, w in ipairs({ "You", "Your target", "Your group", "Health and mana", "Cooldowns", "Action bars", "Map", "Shortcuts" }) do assert(words[w], l.id .. " " .. w) end assert(not seen[key] and l.short and l.about); seen[key] = true end
+  for _, w in ipairs({ "You", "Your target", "Your group", "Cooldowns", "Action bars", "Map", "Shortcuts" }) do assert(words[w], l.id .. " " .. w) end assert(not seen[key] and l.short and l.about); seen[key] = true end
 A.sv.global.layouts.Bad = { eyecontact = 5, everybodyin = { look = {}, pos = "x" }, keyline = { pos = { bar1 = { "a" } } } }; assert(#S.Plan("Bad") > 40); assert(#S.Plan("nothing there") > 40)
 S.Setup(true); W.Wait(0.2); local _, _, ask = S.view(); assert(ask:IsShown())
 local empty = 0; local function walk(f) for _, t in ipairs({ f:GetRegions() }) do if t:GetObjectType() == "FontString" and t:GetText() == "Side by side" then empty = empty + 1 end end for _, c in ipairs({ f:GetChildren() }) do walk(c) end end walk(ask); assert(empty >= 2)

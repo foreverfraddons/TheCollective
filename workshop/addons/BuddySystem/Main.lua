@@ -24,6 +24,7 @@ local function newRow(parent)
   local r = CreateFrame("Button", nil, parent); r:SetHeight(34)
   r.bg = U.Flat(r, "chosen", 1); r.bg:SetAllPoints(); r.bg:SetAlpha(0)
   r.dot = U.Pic(r, "dot", 9, "good"); r.dot:SetPoint("LEFT", 8, 0); r.name = U.NameText(r, 13); r.name:SetPoint("TOPLEFT", 24, -4); r.name:SetWordWrap(false); r.sub = U.NameText(r, 11, "soft"); r.sub:SetPoint("BOTTOMLEFT", 24, 4); r.sub:SetPoint("RIGHT", -6, 0); r.sub:SetWordWrap(false); r.lvl = U.Text(r, 12, "soft"); r.lvl:SetPoint("TOPRIGHT", -8, -5); r.name:SetPoint("RIGHT", r.lvl, "LEFT", -4, 0); r.star = U.Pic(r, "star", 10, "gold"); r.star:SetPoint("BOTTOMRIGHT", -8, 5)
+  A:Part(r, "dot", "Online sign", r.dot); A:Part(r, "name", "Name", r.name, { text = true }); A:Part(r, "sub", "What they do", r.sub, { text = true }); A:Part(r, "lvl", "Level", r.lvl, { text = true }); A:Part(r, "star", "Favourite star", r.star)
   r:RegisterForClicks("AnyUp")
   r:SetScript("OnEnter", function() r.bg:SetAlpha(0.8) end); r:SetScript("OnLeave", function() r.bg:SetAlpha(chosen and r.p and chosen == r.p.key and 1 or 0) end)
   r:SetScript("OnClick", function(_, btn) if btn == "RightButton" then A.Menu_(r, r.p) else chosen = chosen ~= r.p.key and r.p.key or (A.db.style == "book" and chosen) or nil; A.Draw() end end)
@@ -36,7 +37,7 @@ local function fillRow(r, p)
   r.p = p
   r.dot:SetTexture(U.M .. (not p.on and "ring" or p.busy and "cross" or p.away and "diamond" or "dot")); U.Wear(r.dot, not p.on and "soft" or (p.away or p.busy) and "gold" or p.other and "7fb8e0" or "good")
   r.name:SetText(shown(p) .. (covered() and "" or p.nick and p.now and " |cffa6a6a6" .. p.now.name .. "|r" or p.now and p.bn and " |cffa6a6a6" .. p.now.name .. "|r" or "")); r.name:SetTextColor(U.Hex(p.class and U.ClassHex(p.class) or "ffffff"))
-  r.sub:SetText(p.on and (near(p) and "|cfff0c060Here with you|r  " or "") .. p.doing .. (p.rose and "  |cff40ff59+" .. p.rose .. " levels|r" or "") or B.Ago(p.seen)); r.lvl:SetText(p.lvl and p.lvl > 0 and p.lvl or ""); r.star:SetShown(p.star == true); r:SetAlpha(p.on and 1 or 0.6); r.bg:SetAlpha(chosen == p.key and 1 or 0)
+  r.sub:SetText(p.on and (near(p) and "|cfff0c060Here with you|r  " or "") .. p.doing .. (p.rose and "  |cff40ff59+" .. p.rose .. " levels|r" or "") or B.Ago(p.seen)); r.lvl:SetText(p.lvl and p.lvl > 0 and p.lvl or ""); r.star:SetShown(p.star == true); r:SetAlpha(p.on and 1 or 0.6); r.bg:SetAlpha(chosen == p.key and 1 or 0); A:Fit(r, "row")
 end
 function A.Menu_(owner, p)
   local o = {}
@@ -78,6 +79,7 @@ local function newWindow(parent, real)
   f.title = U.Text(f, 15, "accent", true); f.title:SetPoint("TOPLEFT", 12, -11); f.title:SetText("Buddy System"); f.n = U.Text(f, 12, "soft"); f.n:SetPoint("LEFT", f.title, "RIGHT", 8, -1)
   f.search = U.Edit(f, 150, "Search"); f.search:SetPoint("TOPLEFT", 10, -36); f.search:SetPoint("RIGHT", -10, 0); f.search.typed = function(v) if real then search = strtrim(v or ""); A.Draw() end end
   f.cols, f.card = {}, newCard(f)
+  A:Part(f, "title", "Title", f.title, { text = true }); A:Part(f, "n", "How many are on", f.n, { text = true }); A:Part(f, "search", "Search", f.search, { noSize = true })
   for i = 1, 4 do local s = U.Scroll(f); s.rows, s.heads = {}, {}; f.cols[i] = s; s:Hide() end
   return f
 end
@@ -96,7 +98,7 @@ local function paint(f, all)
   f:SetSize(d.w, d.h)
   local on, inG, off = 0, {}, {}
   for _, p in ipairs(all) do if p.on then on = on + 1 end if B.Match(p, search) then if p.on then local g = groupOf(p); inG[g] = inG[g] or {}; table.insert(inG[g], p) elseif groupOf(p) == "met" then inG.met = inG.met or {}; table.insert(inG.met, p) else off[#off + 1] = p end end end
-  f.n:SetText(on .. " on")
+  f.n:SetText(on .. " on"); A:Fit(f, "win")
   local cp; for _, p in ipairs(all) do if p.key == chosen then cp = p end end
   for i = 1, 4 do f.cols[i]:ClearAllPoints(); f.cols[i]:Hide() end f.card:ClearAllPoints()
   if d.style == "place" then
@@ -221,4 +223,7 @@ local pages = {
   { name = "Met lately", { "toggle", "met", "Remember people from your groups", hint = "With where and when. Only on your computer." }, { "slider", "keep", "Forget them after", 3, 120, 1, function(v) return v .. " days" end, hint = "Never the ones you starred or wrote a note about." }, { "button", function() wipe(B.Book().met); A:Changed("met") end, "Forget everybody I met", "Forget" } },
   { name = "Small and pop-ups", { "choice", "mini", "Always on the screen", { { "off", "Nothing" }, { "list", "A short list" }, { "faces", "Faces" }, { "line", "One line" } } }, { "slider", "miniRows", "People in it", 2, 15, 1, show = function() return A.db.mini == "list" or A.db.mini == "faces" end }, { "head", "Tell me when somebody comes on" }, { "choice", "pop", "Who", { { "star", "Favourites" }, { "all", "All friends" }, { "guild", "Friends and guild" }, { "none", "Nobody" } }, hint = "Never in a fight, and several at once become one." }, { "toggle", "popOff", "Also when they go" }, { "toggle", "sound", "With a sound" } },
 }
-A:Setup({ name = "Buddy System", slug = "buddysystem", rev = 1, version = "0.1.0", slash = { "buddy", "buddysystem" }, words = "list", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 220, command = function(w) if w == "list" then A.Open(); return true end end })
+local editor = { kinds = { { "row", "A friend" }, { "win", "The window" } }, make = function(h, k) local f = k == "row" and newRow(h) or newWindow(h, false); f:SetPoint("CENTER"); return f end, size = function(k) if k == "row" then return 300, 34 end return A.db.w, A.db.h end,
+  draw = function(f, k) if k == "win" then local s = search; search = ""; paint(f, example()); search = s; return end f:SetWidth(300); local p; for _, x in ipairs(example()) do if x.on and not p then p = x end end; p = p or example()[1]; local was = p.star; p.star = true; fillRow(f, p); p.star = was end,
+  rows = function() return { { "choice", "style", "Look", { { "list", "One list" }, { "place", "By place" }, { "book", "Address book" } } }, { "slider", "w", "Width", 280, 1100, 10 }, { "slider", "h", "Height", 320, 900, 10 } } end }
+A:Setup({ editor = editor, name = "Buddy System", slug = "buddysystem", rev = 2, version = "0.2.0", slash = { "buddy", "buddysystem" }, words = "list", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 220, command = function(w) if w == "list" then A.Open(); return true end end })

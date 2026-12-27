@@ -11,6 +11,7 @@
 Kit\Core.lua
 Kit\Widgets.lua
 Kit\Arrange.lua
+Kit\Editor.lua
 Kit\Window.lua
 Data.lua
 Screen.lua

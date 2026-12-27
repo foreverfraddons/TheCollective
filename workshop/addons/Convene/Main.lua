@@ -20,6 +20,7 @@ local function person(parent, i, real)
   local b = CreateFrame("Button", real and "ConvenePerson" .. i or nil, parent, real and "SecureActionButtonTemplate" or nil)
   b.bg = U.Round(b, "panel"); b.bg:SetAllPoints(); b.edge = U.Round(b, "line", 1, "BORDER", "edge"); b.edge:SetAllPoints()
   b.sign = U.Pic(b, "dot", 12, "gold", "OVERLAY"); b.name = U.NameText(b, 13); b.name:SetWordWrap(false); b.word = U.Text(b, 11, "soft"); b.word:SetWordWrap(false)
+  A:Part(b, "sign", "Sign", b.sign); A:Part(b, "name", "Name", b.name, { text = true }); A:Part(b, "word", "What they said", b.word, { text = true })
   if real then
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp"); b:SetAttribute("useOnKeyDown", false)
     b:HookScript("PreClick", function(_, btn) if btn == "LeftButton" and b.e and not InCombatLockdown() then if L.Shards() == 0 then A:Print("you have no soul shards.") return end L.Begin(b.e) end end)
@@ -65,7 +66,7 @@ local function draw(f, list, make, real, info)
   for _, x in ipairs({ f.next.sign, f.next.name, f.next.word }) do x:Hide() end
   U.Wear(f.next.bg, first and "chosen" or "panel"); U.Wear(f.next.edge, first and "accent" or "line")
   local n = 0
-  local function put(e, x, y, pw, ph, tile) n = n + 1; local b = make(n); if real then act(b, e) end b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, y); b:SetSize(pw, ph); fill(b, e, tile); b.name:SetPoint("RIGHT", tile and -4 or -math.min(170, pw * 0.5), 0); b:Show() end
+  local function put(e, x, y, pw, ph, tile) n = n + 1; local b = make(n); if real then act(b, e) end b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, y); b:SetSize(pw, ph); fill(b, e, tile); b.name:SetPoint("RIGHT", tile and -4 or -math.min(170, pw * 0.5), 0); A:Fit(b, "person"); b:Show() end
   f.title:ClearAllPoints(); f.shard:ClearAllPoints(); f.eta:ClearAllPoints(); f.warn:ClearAllPoints(); f.next:ClearAllPoints(); f.none:ClearAllPoints(); f.prog:ClearAllPoints()
   for _, b in ipairs({ f.up, f.more, f.help }) do b:ClearAllPoints(); b:SetShown(style ~= "strip" and style ~= "circle") end
   f.up:Mark(info.up); f.up.text:SetText(info.up and "Say it again" or "Summons are up")
@@ -187,6 +188,9 @@ local pages = {
     { "toggle", "words", "Other words count too", hint = "Only when that is all they wrote." }, edit("wordList", "Those words, with commas"), { "toggle", "tellPlace", "Whisper people their place in line" } },
   { name = "Being summoned", { "toggle", "card", "A small card on every character", hint = "Shows when a warlock with Convene is summoning: ask with one click, see your place in line." } },
 }
-A:Setup({ name = "Convene", slug = "convene", rev = 1, version = "0.1.0", slash = { "convene", "summon" }, words = "list", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 236,
+local editor = { kinds = { { "person", "A person" } }, make = function(h) local b = person(h, 1, false); b:SetPoint("CENTER"); return b end, size = function() return 300, A.db.h end,
+  draw = function(b) b:SetSize(300, A.db.h); fill(b, A.Fake()[1], false); b.name:SetPoint("RIGHT", -150, 0); A:Fit(b, "person") end,
+  rows = function() return { { "choice", "style", "Look", { { "list", "The list" }, { "strip", "The strip" }, { "board", "Raid board" }, { "circle", "The circle" } } }, { "slider", "w", "Width", 240, 900, 10 }, { "slider", "h", "Height of a row", 18, 40, 1 } } end }
+A:Setup({ editor = editor, name = "Convene", slug = "convene", rev = 2, version = "0.2.0", slash = { "convene", "summon" }, words = "list", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 236,
   command = function(w) if w == "list" then A.Open(); return true end end,
   start = function() pcall(C_ChatInfo.RegisterAddonMessagePrefix, L.PREFIX); pcall(C_ChatInfo.RegisterAddonMessagePrefix, L.OLD); hook(rawget(_G, "C_SummonInfo"), "ConfirmSummon", "A"); hook(rawget(_G, "C_SummonInfo"), "CancelSummon", "D") end })

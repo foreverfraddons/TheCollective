@@ -7,7 +7,7 @@ A.F = F
 local ROLE = { TANK = { "round", "4f8fe8" }, HEALER = { "diamond", "4fb85a" }, DAMAGER = { "point", "d8705c" } }
 local function raise(b) b.top:SetFrameLevel(b.hp:GetFrameLevel() + 8) end
 function F.Dress(b)
-  b.hp = U.Bar(b, "4fb85a", 0.85); b.pp = U.Bar(b, "4f8fe8", 0.85); b.line = U.Edge(b, "foot", 1)
+  b.hp = U.Bar(b, "4fb85a", 0.85); b.pp = U.Bar(b, "4f8fe8", 0.85); b.line = U.Edge(b, "foot", 1); b.hp:Within(b); b.pp:Within(b)
   b.top = CreateFrame("Frame", nil, b); b.top:SetAllPoints()
   b.name = U.NameText(b.top, 12); b.name:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE"); b.name:SetWordWrap(false)
   b.pct = U.WorldText(b.top, 11, "text"); b.state = U.WorldText(b.top, 11, "text", true)
@@ -16,6 +16,7 @@ function F.Dress(b)
   b.sign = U.Pic(b.top, "tick", 20, "good", "OVERLAY"); b.sign:SetPoint("CENTER"); b.sign:Hide()
   b.red = CreateFrame("Frame", nil, b.top); b.red:SetAllPoints(); b.red.e = U.Edge(b.red, "bad", 2); b.red:Hide()
   b.mine = CreateFrame("Frame", nil, b.top); b.mine:SetAllPoints(); b.mine.e = U.Edge(b.mine, "accent", 1); b.mine:Hide()
+  for _, q in ipairs({ { "name", "Name", b.name, { text = true } }, { "pct", "Percent", b.pct, { text = true } }, { "state", "Dead, offline...", b.state, { text = true } }, { "role", "Role", b.role }, { "lead", "Leader star", b.lead }, { "mark", "Raid mark", b.mark }, { "sign", "Ready check", b.sign }, { "pp", "Power bar", b.pp, { noSize = true } } }) do A:Part(b, q[1], q[2], q[3], q[4]) end
   raise(b)
 end
 -- c = layout of this size: look bars / seats / calm, w, h ...
@@ -42,6 +43,7 @@ function F.Shape(b, c, k)
   end
   b.role:SetSize(9 * k, 9 * k); b.mark:SetSize(math.min(18, h * 0.6), math.min(18, h * 0.6)); b.sign:SetSize(math.min(24, h * 0.7), math.min(24, h * 0.7))
   U.Wear(b.hp.back, c.look == "calm" and "7a2a26" or "foot", c.look == "calm" and 0.95 or 0.85, "flat")
+  for n, q in pairs(A.db.s) do if q == c then A:Fit(b, n, k) end end
 end
 local function classHex(u) local _, c = UnitClass(u); c = P(c); return c and U.ClassHex(c) or "9a9a9a" end
 F.ClassHex = classHex

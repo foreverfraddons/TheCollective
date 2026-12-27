@@ -162,7 +162,8 @@ function Texture:GetTexture() return self._tex end
 function Texture:SetColorTexture(r, g, b, a) self._flat, self._tex = { num(peek(r), "color"), peek(g), peek(b), peek(a) or 1 }, nil end
 function Texture:SetTexCoord(...) self._tc = { ... }; for _, v in ipairs(self._tc) do num(v, "SetTexCoord") end end
 function Texture:GetTexCoord() local c = self._tc or { 0, 1, 0, 1 }; if #c == 8 then return unpack(c) end return c[1], c[3], c[1], c[4], c[2], c[3], c[2], c[4] end
-function Texture:SetAtlas(a) self._atlas = a end
+function Texture:SetAtlas(a) self._atlas = a; if rawtype(a) == "string" then self._tex = "atlas:" .. a; self._flat = nil end end
+function Texture:GetAtlas() return self._atlas end
 function Texture:SetBlendMode(m) self._blend = m end
 function Texture:SetDesaturated(v) self._grey = peek(v) and true or false end
 function Texture:SetDesaturation(v) self._grey = peek(v) ~= 0 end
@@ -170,7 +171,8 @@ function Texture:SetTextureSliceMargins(l, t, r, b) self._slice = { l, t, r, b }
 function Texture:SetTextureSliceMode() end
 function Texture:SetRotation(r) self._rot = num(r, "SetRotation") end
 function Texture:SetGradient(dir, a, b) self._grad = { dir, a, b } end
-function Texture:AddMaskTexture() end
+function Texture:AddMaskTexture(m) if m == nil or m._kind ~= "MaskTexture" then error("AddMaskTexture needs a mask", 2) end self._masks = self._masks or {}; for _, q in ipairs(self._masks) do if q == m then error("mask twice", 2) end end self._masks[#self._masks + 1] = m end
+function Texture:RemoveMaskTexture(m) for i, q in ipairs(self._masks or {}) do if q == m then table.remove(self._masks, i) return end end end
 function Texture:SetPortraitToUnit() end
 inherit(Texture, Region)
 
@@ -181,7 +183,9 @@ function FontString:SetText(t) if not self._font then error("text without a font
 function FontString:SetFormattedText(f, ...) local a = { ... }; for i = 1, select("#", ...) do a[i] = peek(a[i]) end self:SetText(f:format(unpack(a))) end
 function FontString:GetText() return self._text end
 function FontString:SetTextColor(r, g, b, a) self._color = { num(peek(r), "color"), peek(g), peek(b), peek(a) or 1 } end
+function FontString:GetTextColor() local c = self._color or { 1, 0.82, 0, 1 }; return c[1], c[2], c[3], c[4] end
 function FontString:SetJustifyH(j) self._jh = j end
+function FontString:GetJustifyH() return self._jh or "CENTER" end
 function FontString:SetJustifyV(j) self._jv = j end
 function FontString:SetWordWrap(v) self._wrap = v end
 function FontString:SetMaxLines(n) self._max = n end
@@ -560,7 +564,7 @@ for n in ("CatToyDB CatToyWindow CatToy CatToyMinimapButton CommandCenter SetDes
 
 function Frame:CreateLine(n, l) local t = self:CreateTexture(n, l); t._line = true; return t end
 function Texture:SetThickness(v) if not self._line then error("SetThickness needs a line") end self._thick = v end function Texture:SetStartPoint() end function Texture:SetEndPoint() end
-function Texture:SetSnapToPixelGrid() end function Texture:SetTexelSnappingBias() end function Texture:SetTextureSliceMargins() end function Texture:SetTextureSliceMode() end
+function Texture:SetSnapToPixelGrid() end function Texture:SetTexelSnappingBias() end function Texture:SetTextureSliceMode() end
 
 -- the game counts who watches a slot; one time too often (either way) and the real game crashes, so here it is an error
 W.ranges, W.rangeCalls = {}, 0

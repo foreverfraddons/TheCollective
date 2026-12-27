@@ -1,0 +1,1 @@
+{"name": "Running on Empty", "version": "0.2.0", "notes": "What you run on, close to your character: health, mana, rage or energy, combo points, casts, swings, totems, ammo and shards.", "files": ["Parts.lua", "Main.lua"]}
