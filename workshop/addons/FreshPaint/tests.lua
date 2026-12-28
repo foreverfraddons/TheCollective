@@ -131,3 +131,78 @@ assert(D.V("edge", "ew", "own")[1]() == "own"); A.Tidy(A.db); assert(S.Get("merc
 A.db.ed = {}; A:ToggleWindow("Editor"); W.Wait(0.3); local P = E.P; P.kind = "w:merchant"; P.part = "back"; P:Read(); D.Scope.set(true); local row; for _, r in ipairs(P.S.lines.now) do if r.o[3] == "Strength" then row = r end end; P.S.lines.before(row.o); row.o[2][2](0.4); P.kind = "w:character"; P:Read(); P.undoB:Click(); W.Wait(0.2); assert(next(A.db.ed) == nil, "undone where it was done")
 A.db.ed = { ["w:merchant"] = { tab = { lc = {}, ew = "z", h = 0 / 0, col = "class", con = "zz", rnd = 12, o = 0, light = 5, mode = "x", foo = 1, s = 99, tex = "../x", hl = "-" }, edge = { ew = 1e9 } }, ["w:*"] = { back = { col = "-", o = "x" } } }; A.Tidy(A.db); local t = A.db.ed["w:merchant"].tab
 local n = 0; for _ in pairs(t) do n = n + 1 end assert(n == 4 and t.rnd == 12 and t.o == 0 and t.s == 1.8 and t.hl == "-", n); assert(A.db.ed["w:merchant"].edge.ew == 3 and next(A.db.ed["w:*"].back) == nil); A:Changed("ed"); W.Wait(0.2)
+--# the character window: the stone strip behind the level and the class picture behind the numbers go away, and come back when switched off
+W.window("CharacterFrame"); local f = CharacterFrame; local d = CreateFrame("Frame", "PaperDollFrame", f); d:SetAllPoints()
+local h = CreateFrame("Frame", nil, d); h:SetSize(398, 36); h:SetPoint("TOPLEFT", 0, -20); d.TopBackgroundStripHost = h
+for _, k in ipairs({ "TopBackgroundStrip", "TopBackgroundStripBottomEdge" }) do local t = h:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); t:SetTexture(374155); h[k] = t end
+local p = CreateFrame("Frame", "CharacterStatsPaneScrollBox", f); p:SetSize(233, 380); p:SetPoint("RIGHT"); p.ClassBackground = p:CreateTexture(nil, "BACKGROUND"); p.ClassBackground:SetAtlas("UI-Character-Info-Mage-BG"); p.ClassBackground:SetSize(233, 100)
+local m = CreateFrame("Frame", "CharacterModelScene", d); m:SetSize(398, 400); m:SetPoint("BOTTOMLEFT"); for _, k in ipairs({ "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight", "BackgroundOverlay" }) do m[k] = m:CreateTexture(nil, "BACKGROUND"); m[k]:SetSize(100, 100); m[k]:SetPoint("CENTER") end m.BackgroundOverlay:SetAlpha(0.2)
+--START
+CharacterFrame:Show(); W.Wait(0.7); local h, p = PaperDollFrame.TopBackgroundStripHost, CharacterStatsPaneScrollBox
+assert(h.TopBackgroundStrip:GetAlpha() == 0 and h.TopBackgroundStripBottomEdge:GetAlpha() == 0, "strip"); assert(p.ClassBackground:GetAlpha() == 0, "class picture")
+local m = CharacterModelScene; assert(m.BackgroundTopLeft:GetAlpha() == 0 and m.BackgroundBotRight:GetAlpha() == 0, "scenery"); m.BackgroundOverlay:SetAlpha(0.2); W.Wait(0.7); assert(m.BackgroundOverlay:GetAlpha() == 0, "the game writes it anew")
+A:Set("w.character", false); W.Wait(0.3); assert(h.TopBackgroundStrip:GetAlpha() == 1 and p.ClassBackground:GetAlpha() == 1 and math.abs(CharacterModelScene.BackgroundOverlay:GetAlpha() - 0.2) < 0.01, "given back")
+assert(h.TopBackgroundStripBottomEdge:GetAlpha() == 1, "edge given back"); for i = 1, 3 do A:Set("w.character", true); W.Wait(0.3); assert(h.TopBackgroundStrip:GetAlpha() == 0); A:Set("w.character", false); W.Wait(0.3); assert(h.TopBackgroundStrip:GetAlpha() == 1 and h.TopBackgroundStripBottomEdge:GetAlpha() == 1 and m.BackgroundTopLeft:GetAlpha() == 1, "round " .. i) end
+A:Set("w.character", true); W.Wait(0.3); CharacterFrame:Hide(); W.Fight(true); PaperDollFrame:HookScript("OnShow", function() end); m.BackgroundOverlay:SetAlpha(0.2); CharacterFrame:Show(); W.Wait(0.1); assert(m.BackgroundOverlay:GetAlpha() == 0, "opened in a fight"); W.Fight(false)
+--# the page buttons of the character window: six places, both sides, the menu, names, a fight, and all of it given back
+local f = CreateFrame("Frame", "CharacterFrame", UIParent); f:SetSize(631, 476); f:SetPoint("LEFT", UIParent, "LEFT", 16, 0); f:Hide()
+f.TitleContainer = CreateFrame("Frame", nil, f); f.TitleContainer:SetPoint("TOPLEFT", 58, -1); f.TitleContainer:SetPoint("TOPRIGHT", -24, -1); f.TitleContainer:SetHeight(20); local tt = f.TitleContainer:CreateFontString(nil, "OVERLAY"); tt:SetFont("Fonts\\FRIZQT__.TTF", 12); tt:SetPoint("TOP", 0, -5); tt:SetText("Vending"); f.TitleContainer.TitleText = tt
+f.ModeTabs = CreateFrame("Frame", "CharacterFrameModeTabs", f); f.ModeTabs:SetSize(64, 384); f.ModeTabs:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -30); f.ModeTabs.Tabs = {}; W.clicked = {}
+for i, n in ipairs({ "Character", "Reputation", "Skills", "PvP", "Currency", "Statistics" }) do
+  local t = CreateFrame("Frame", "CharacterFrameModeTab" .. i, f.ModeTabs); t:SetSize(64, 60); t.tooltipText = n; t:SetFrameLevel(5)
+  for _, k in ipairs({ "Background", "Icon", "SelectedTexture", "TabGlow", "HighlightTexture" }) do t[k] = t:CreateTexture(nil, "ARTWORK"); t[k]:SetSize(50, 50); t[k]:SetPoint("CENTER") end t.Icon:SetTexture(135000 + i * 13); t.TabGlow:SetAlpha(0); t.SelectedTexture:SetShown(i == 1)
+  t:SetScript("OnMouseUp", function(_, b, up) if b == "LeftButton" and up then W.clicked[#W.clicked + 1] = i; f:SetSelectedModeTabByFrame(i) end end); f.ModeTabs.Tabs[i] = t
+end
+function f:SetSelectedModeTabByFrame(i) for j, t in ipairs(self.ModeTabs.Tabs) do t.SelectedTexture:SetShown(j == i) end end
+function f:UpdateTabLayout() local prev; for _, t in ipairs(self.ModeTabs.Tabs) do t:ClearAllPoints(); if t:IsShown() then if prev then t:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -2) else t:SetPoint("TOPLEFT", self.ModeTabs, "TOPLEFT") end prev = t end end end f:UpdateTabLayout()
+--START
+local f, G, tabs = CharacterFrame, A.G, CharacterFrame.ModeTabs.Tabs; f:Show(); W.Wait(0.1); local r = G.real; assert(r and r.on and r.side == "right")
+local function X(t) local x, y, w, h = A.Spot(t); return x - w / 2, x + w / 2, y + h / 2, y - h / 2 end
+local function click(i) W.Run(tabs[i], "OnMouseUp", "LeftButton", true); W.Wait(0.1) end
+for _, side in ipairs({ "right", "left" }) do
+  f:ClearAllPoints(); if side == "left" then f:SetPoint("RIGHT", UIParent, "RIGHT", -16, 0) else f:SetPoint("LEFT", UIParent, "LEFT", 16, 0) end W.Wait(0.7)
+  local fl, fr, ft, fb = X(f)
+  for _, s in ipairs(G.STYLES) do
+    A:Set("pageStyle", s[1]); W.Wait(0.7); assert(r.style == s[1], s[1]); if G.SIDES[s[1]] then assert(r.side == side, s[1] .. " on the " .. side .. " is " .. tostring(r.side)) end
+    for i, t in ipairs(tabs) do
+      local l, q, top, bot = X(t); assert(t.Background:GetAlpha() == 0 and t.Icon:GetAlpha() == 0, "the game's own drawing")
+      if s[1] == "beside" then assert(side == "right" and l >= fr and l < fr + 10 or side == "left" and q <= fl and q > fl - 10, "beside " .. i)
+      elseif s[1] == "tuck" then local seen = side == "right" and q - fr or fl - l; assert(i == 1 and seen > 80 or i > 1 and seen > 20 and seen < 60, "tucked " .. i .. " " .. seen)
+      elseif s[1] == "rail" then assert(side == "right" and math.abs(l - fr) < 2 or side == "left" and math.abs(q - fl) < 2, "rail"); if i == 6 then assert(math.abs(bot - fb) < 3, "to the bottom") end
+      elseif s[1] == "bar" then assert(l >= fl and q < fr and top <= ft and bot > ft - 24, "title bar") else assert(not t:IsVisible(), "menu closed") end
+    end
+    if G.MENU[s[1]] then r.button:Click(); assert(tabs[3]:IsVisible() and r.menu:IsShown()); click(3); assert(not r.menu:IsShown() and W.clicked[#W.clicked] == 3 and r.button.text:GetText() == "Skills", "chosen"); r.button:Click(); r.menu:GetScript("OnEvent")(r.menu, "GLOBAL_MOUSE_DOWN"); assert(not r.menu:IsShown(), "a click elsewhere closes it"); click(1) end
+  end
+end
+-- names and the slide under the mouse
+A:Set("pageStyle", "tuck"); W.Wait(0.2); W.Run(tabs[4], "OnEnter"); W.Wait(1); local fl = X(f); local l = X(tabs[4]); assert(fl - l > 80, "slides out " .. fl - l); W.Run(tabs[4], "OnLeave"); W.Wait(1); l = X(tabs[4]); assert(fl - l < 60, "and back"); assert(r.clip:GetScript("OnUpdate") == nil, "rests")
+A:Set("pageSwap", false); W.Wait(0.2); assert(r.side == "right"); A:Set("pageSwap", true)
+-- one button goes, the game lines them up anew: ours again at once, also in a fight
+A:Set("pageStyle", "rail"); W.Wait(0.2); local h = tabs[1]:GetHeight(); W.Fight(true); tabs[5]:Hide(); f:UpdateTabLayout(); W.Wait(0.1); assert(tabs[1]:GetHeight() > h and tabs[1]:GetParent() == r.rail, "five buttons"); W.Fight(false); tabs[5]:Show(); f:UpdateTabLayout(); W.Wait(0.2)
+local st = A.B.known[f]; local n = #st.ours; W.Wait(1.2); assert(#st.ours == n and not st.seen[tabs[1]], "the brush leaves them alone")
+for i = 1, 3 do A:Set("w.character", false); W.Wait(0.3); for j, t in ipairs(tabs) do assert(t:GetParent() == f.ModeTabs and t:GetWidth() == 64 and t.Background:GetAlpha() == 1 and t.TabGlow:GetAlpha() == 0 and t:GetFrameLevel() == 5, "given back " .. j) end local x1, _, y1 = X(tabs[2]); local _, x2, _ = X(f); assert(math.abs(x1 - x2) < 1); assert(not r.box:IsShown()); A:Set("w.character", true); W.Wait(0.3); assert(tabs[1]:GetParent() == r.rail) end
+-- opened in a fight after something changed: the new place at once
+f:Hide(); A:Set("pageStyle", "beside"); W.Wait(0.2); W.Fight(true); A.db.pageStyle = "bar"; f:Show(); W.Wait(0.1); assert(r.style == "bar", "in a fight"); W.Fight(false); W.Wait(0.2)
+-- a long name in the narrow window: the icons keep off it
+f.TitleContainer.TitleText:SetText("Knight-Lieutenant Vendingmachine"); f:SetWidth(398); W.Wait(0.7); local mid = f:GetWidth() / 2 + 17 - f.TitleContainer.TitleText:GetStringWidth() / 2; local x1 = X(f); local _, x2 = X(tabs[6]); assert(x2 - x1 <= math.max(mid, 106), "off the name " .. x2 - x1 .. " " .. mid)
+--# the colours chosen for tabs in the editor also colour the page buttons
+--START
+local g = A.G.demo; if not g then A:ToggleWindow(); W.Wait(0.3); g = A.G.demo end assert(g, "the small window in the settings"); A:Set("pageStyle", "beside"); A.db.ed["w:character"] = { tab = { con = "112233", col = "445566" } }; g:Refresh(); local n = 0
+for _, q in ipairs(g.list) do local c = A.UI.Worn(q.k.bg); assert(c == "112233" or c == "445566", tostring(c)); if c == "112233" then n = n + 1 end end assert(n == 1, n)
+--# the six styles stand under "Tabs" of the character window in the editor, are drawn there, and can be undone
+--START
+A:ToggleWindow("Editor"); W.Wait(0.3); local P, D = A.E.P, A.D; P.kind = "w:character"; P.part = "tab"; P:Read(); W.Wait(0.2)
+local t; for _, r in ipairs(P.S.lines.now) do if r.o[1] == "tiles" and r.o.alone then t = r end end assert(t and #t.c.b == 6 and t:IsVisible(), "listed"); local ink; for _, r in ipairs(P.S.lines.now) do if r.o[3] == "The chosen one" then ink = r end end assert(ink and ink:IsVisible(), "the colours stay in sight")
+local g; for _, b in ipairs(t.c.b) do b:Click(); W.Wait(0.2); assert(A.db.pageStyle == b.v, b.v) end P.undoB:Click(); W.Wait(0.2); assert(A.db.pageStyle ~= "tiles", "undone " .. A.db.pageStyle)
+for _, k in ipairs({ "w:merchant", "w:character" }) do P.kind = k; P.part = "tab"; P:Read(); W.Wait(0.1); local n = 0; for _, r in ipairs(P.S.lines.now) do if r.o.alone and r:IsVisible() then n = n + 1 end end assert(n == (k == "w:character" and 1 or 0), k) end
+--# what you choose for Tabs shows on the six buttons: strength, roundness, line, letters
+--START
+CreateFrame("Frame"); A:ToggleWindow("Editor"); W.Wait(0.3); local g = A.G.demo or A.G.Example(CreateFrame("Frame", nil, UIParent), {}); g.host:SetSize(400, 300); A:Set("pageStyle", "tiles"); g:Refresh(); local k = g.list[2].k; local _, z = k.name:GetFont()
+A.db.ed["w:character"] = { tab = { rnd = 0, ew = 3, ec = "ff0000", s = 1.5, lc = "00ff00", o = 0.5, col = "0000ff" } }; g:Refresh()
+assert(tostring(k.bg:GetTexture()):find("r0$"), tostring(k.bg:GetTexture())); assert(#k.q.x == 2 and A.UI.Worn(k.q.x[1]) == "ff0000" and A.UI.Worn(k.bg) == "0000ff" and A.UI.Worn(k.name) == "00ff00"); local _, z2 = k.name:GetFont(); assert(z2 > z * 1.4, z2)
+A:Set("pageStyle", "bar"); g:Refresh(); A.db.ed = {}; A:Set("pageStyle", "tiles"); g:Refresh(); _, z2 = k.name:GetFont(); assert(z2 == z and not tostring(k.bg:GetTexture()):find("r0$") and A.UI.Worn(k.name) == "soft", "as it came")
+--# the part "Tabs" as it came takes the style along, and Undo brings it back; no light under the mouse means none
+--START
+A:ToggleWindow("Editor"); W.Wait(0.3); local P, D = A.E.P, A.D; D.Scope.set(true); P.kind = "w:character"; P.part = "tab"; P:Read(); A:Set("pageStyle", "rail"); A:Set("pageSize", 140); W.Wait(0.2)
+D.WipePart("tab"); W.Wait(0.2); assert(A.db.pageStyle == "beside" and A.db.pageSize == 100); P.undoB:Click(); W.Wait(0.2); assert(A.db.pageStyle == "rail" and A.db.pageSize == 140, "undone"); P.S.reset:Click(); W.Wait(0.2); assert(A.db.pageStyle == "beside"); P.undoB:Click(); W.Wait(0.2); assert(A.db.pageStyle == "rail")
+local g = A.G.demo or A.G.Example(CreateFrame("Frame", nil, UIParent), {}); g.host:SetSize(400, 300); A:Set("pageStyle", "tiles"); g:Refresh(); local k = g.list[2].k; g.hover = g.list[2].t; A.db.ed["w:character"] = { tab = { col = "0000ff" } }; g:Refresh(); assert(k.over:IsShown()); A.db.ed["w:character"].tab.light = false; g:Refresh(); assert(not k.over:IsShown() and A.UI.Worn(k.name) == "soft")

@@ -60,3 +60,67 @@ local g = p.box.grip; W.cursor = { 700, 300 }; g:GetScript("OnMouseDown")(g); W.
 A:UseProfile("other"); W.Wait(0.2); assert(A.db.follow); A:UseProfile("Default"); W.Wait(0.2); local x3, y3 = A.Spot(box); assert(math.abs(x3 - x2) < 1.5 and math.abs(y3 - y2) < 1.5 and math.abs(box:GetWidth() - w2) < 1, "back with the profile")
 A:ResetPlace("box"); W.Wait(0.2); assert(A.db.follow and math.abs(A.Spot(box) - x0) < 2); _, to = ChatFrame1EditBox:GetPoint(1); assert(to == ChatFrame1)
 A:Arrange(true); A:MoveTo("box", 0, 0); W.Wait(0.2); local pt = ChatFrame1EditBox:GetPoint(1); assert(pt == "TOPLEFT"); A:MoveTo("box", 0, -UIParent:GetHeight() / 2 + box:GetHeight() / 2 + 4); pt = ChatFrame1EditBox:GetPoint(1); assert(pt == "BOTTOMLEFT", "above it at the bottom of the screen"); A:ResetPlace("box"); assert(A.db.follow and math.abs(A.Spot(box) - x0) < 2, "at once"); A:Arrange(false)
+
+--# the side bar: four places, four styles, nothing outside, nothing over the lines or the tabs, the typing box stays free
+W.chatTypes(); ChatFrame1:ClearAllPoints(); ChatFrame1:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 140, 60); ChatFrame1:SetSize(430, 170); PsstMessenger = { UnreadMail = function() return W.unread or 0 end, ShowMessenger = function() W.shown = true end }
+--START
+W.Wait(0.3); local box = A.view(); local bar = box.side
+local function E(f) local x, y = A.Spot(f); local w, h = f:GetSize(); return x - w / 2, x + w / 2, y - h / 2, y + h / 2 end
+local function apart(a, b) local l, r, u, o = E(a); local l2, r2, u2, o2 = E(b); return r <= l2 + 0.6 or r2 <= l + 0.6 or o <= u2 + 0.6 or o2 <= u + 0.6 end
+local _, _, chatLow = E(ChatFrame1)
+for _, style in ipairs({ "panel", "list" }) do A:Set("style", style); for _, follow in ipairs({ true, false }) do A:Set("follow", follow); for _, side in ipairs({ "right", "left", "top", "bottom" }) do for _, st in ipairs({ "under", "badge", "bare", "beside" }) do for _, size in ipairs({ 12, 18, 30 }) do
+  A:Set("side", side); A:Set("sideStyle", st); A:Set("sideSize", size); W.Wait(0.05); local n, what = 0, table.concat({ style, tostring(follow), side, st, size }, " ")
+  local L, R, D, O = E(bar); local all = {}
+  for id, b in pairs(bar.b) do if b:IsShown() then n = n + 1; local l, r, u, o = E(b); assert(l >= L - 0.6 and r <= R + 0.6 and u >= D - 0.6 and o <= O + 0.6, what .. " " .. id .. " outside"); for _, c in ipairs(all) do assert(apart(b, c), what .. " " .. id .. " on another") end all[#all + 1] = b end end
+  assert(n == 10, what .. " " .. n); local bl, br, bd, bo = E(box); assert(L >= bl - 0.6 and R <= br + 0.6 and D >= bd - 0.6 and O <= bo + 0.6, what); assert(apart(bar, box.lines), what .. " over the lines"); for _, t in ipairs(box.tabs) do assert(apart(bar, t), what .. " over a tab") end
+  if follow then assert(bd >= chatLow - 30, what .. " over the typing box") end assert(box.lines:GetHeight() > 60 and box.lines:GetWidth() > 100, what .. " no room for lines")
+end end end end end
+A:Set("side", "off"); W.Wait(0.1); assert(not bar:IsShown()); A:Set("side", "right")
+--# the side bar shows the right numbers, colours them when needed, and its clicks do what the card says
+W.chatTypes(); W.guild = "Stinky"; W.player.money = 1243600; W.maybe.EyeKneed = 1; W.maybe.PsstMessenger = 1; W.unread = 0; ToggleGuildFrame = function() W.opened = "guild" end; ToggleFriendsFrame = function() W.opened = "friends" end; ToggleAllBags = function() W.opened = "bags" end
+C_FriendList = { GetNumFriends = function() return 2 end, GetFriendInfoByIndex = function(i) return { name = i == 1 and "Tamsin" or "Oswin", level = 60, area = "Orgrimmar", connected = i == 1 } end, ShowFriends = function() W.asked = (W.asked or 0) + 1 end }; C_BattleNet = {}
+PsstMessenger = { UnreadMail = function() return W.unread end, ShowMessenger = function() W.opened = "psst" end, Conversations = function() return { { with = "Borin-Emberfall", unread = W.unread } } end }
+QuickJoinToastButton = CreateFrame("Button", "QuickJoinToastButton", UIParent); QuickJoinToastButton:EnableMouse(true)
+--START
+W.Wait(0.5); local box = A.view(); local b = box.side.b; local function T(id) return b[id].n:GetText() end local function over(x, on) W.Run(b[x], on and "OnEnter" or "OnLeave") end
+assert(T("friends") == "1" and T("guild") == "1" and T("whisper") == "0" and T("mail") == "-" and T("gold") == "124g", T("friends") .. T("guild") .. T("gold")); assert(W.asked == 1)
+W.unread = 2; W.mail = true; W.Event("CHAT_MSG_WHISPER"); W.Wait(0.4); assert(T("whisper") == "2" and b.whisper.hot and T("mail") == "new" and b.mail.hot == "gold"); W.unread = 0; W.Wait(2.5); assert(T("whisper") == "0" and not b.whisper.hot, "read again")
+local function card() local c = A.S.CardView(); local o = {}; for _, r in ipairs(c.r) do if r.a:IsShown() then o[#o + 1] = r.a:GetText() .. "=" .. (r.b:GetText() or "") end end return c, table.concat(o, "; ") end
+over("friends", true); local c, s = card(); assert(c:IsShown() and s:find("Tamsin") and s:find("Orgrimmar") and not s:find("Oswin"), s); A.hub.stage = function() end; over("friends", true); c, s = card(); assert(not s:find("Tamsin"), "no names while streaming: " .. s); A.hub.stage = nil; over("friends"); assert(not c:IsShown())
+W.player.money = 1343600; W.Event("PLAYER_MONEY"); W.Wait(0.3); over("gold", true); c, s = card(); assert(T("gold") == "134g" and s:find("Since you logged in=%+10"), s); over("gold")
+for id, w in pairs({ friends = "friends", guild = "guild", bags = "bags", whisper = "psst" }) do W.opened = nil; b[id]:Click(); assert(W.opened == w, id) end
+W.Fight(true); W.opened = nil; b.guild:Click(); b.friends:Click(); b.bags:Click(); assert(W.opened == nil, "no game windows in a fight"); W.Fight(false)
+over("gear", true); c = card(); assert(c.foot:GetText() == ""); over("gear")
+EyeKneed = { ready = true, Data = { Load = function() return true end, PlayerPos = function() return { i = 1, x = 1, y = 1 } end }, Catalog = { Get = function(_, w) return { find = function() return { { pt = {}, repBlock = "no", name = "x" }, { pt = {}, name = w } } end } end }, Go = function(_, c, m) W.opened = c.name .. m; return true end }
+over("gear", true); c = card(); assert(c.foot:GetText():find("nearest repair")); b.gear:Click(); assert(W.opened == "repairguide"); b.mail:Click(); assert(W.opened == "mailguide"); EyeKneed.Catalog.Get = function() error("x") end; b.mail:Click()
+-- the game's friends button: away while we are on, back when we go or when you want it
+local q = QuickJoinToastButton; assert(q:GetAlpha() == 0 and not q:IsMouseEnabled()); q:SetAlpha(1); assert(q:GetAlpha() == 0); A:Set("gameFriends", true); W.Wait(0.1); assert(q:GetAlpha() == 1 and q:IsMouseEnabled()); A:Set("gameFriends", false); W.Wait(0.1); assert(q:GetAlpha() == 0); A:Set("on", false); W.Wait(0.1); assert(q:GetAlpha() == 1 and q:IsMouseEnabled()); A:Set("on", true); W.Wait(0.1); assert(q:GetAlpha() == 0)
+A:Set("bar.gold", false); A:Set("bar.tools", false); W.Wait(0.1); assert(not b.gold:IsShown() and not b.copy:IsShown() and b.gear:IsShown())
+--# the side bar with hidden numbers and names, and without Psst!
+W.chatTypes(); W.guild = "Stinky"; C_FriendList = { GetNumFriends = function() return 1 end, GetFriendInfoByIndex = function() return { name = W.Hide("Tamsin"), level = W.Hide(60), area = W.Hide("x"), connected = true } end, ShowFriends = function() end }; C_BattleNet = { GetFriendAccountInfo = function() return { battleTag = W.Hide("a#1"), gameAccountInfo = { isOnline = true, characterName = W.Hide("x"), characterLevel = W.Hide(1), areaName = W.Hide("x"), richPresence = W.Hide("x") } } end }; BNGetNumFriends = function() return 1 end
+GetMoney = function() return W.Hide(5) end; GetInventoryItemDurability = function() return W.Hide(5), W.Hide(5) end; HasNewMail = function() return W.Hide(true) end; GetNumGuildMembers = function() return W.Hide(5), W.Hide(5) end
+--START
+W.Wait(0.5); local b = A.view().side.b; assert(not b.whisper:IsShown()); for _, t in ipairs(A.S.list) do if t.id ~= "whisper" then W.Run(b[t.id], "OnEnter"); W.Run(b[t.id], "OnLeave") end end assert(#A.errs == 0, A.errs[1])
+
+--# the side bar stays on the screen and leaves room for the lines, follows a new size of the game's chat, and has no clock when it is off
+W.chatTypes(); ChatFrame1:ClearAllPoints(); ChatFrame1:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 35, 60); ChatFrame1:SetSize(430, 170); W.maybe.EyeKneed = 1; PsstMessenger = { UnreadMail = function() return W.unread or 0 end, ShowMessenger = function() end }
+--START
+W.Wait(0.3); local box = A.view(); local bar = box.side
+local function E(f) local x, y = A.Spot(f); local w, h = f:GetSize(); x, y = x + UIParent:GetWidth() / 2, y + UIParent:GetHeight() / 2; return x - w / 2, x + w / 2, y - h / 2, y + h / 2 end
+local function whole(what) local L, R, D, O = E(bar); assert(L >= -0.6 and R <= UIParent:GetWidth() + 0.6 and O <= UIParent:GetHeight() + 0.6, what .. " off the screen " .. L); for id, b in pairs(bar.b) do if b:IsShown() then local l, r, u, o = E(b); assert(l >= L - 0.6 and r <= R + 0.6 and u >= D - 0.6 and o <= O + 0.6, what .. " " .. id) end end end
+for _, style in ipairs({ "panel", "list" }) do A:Set("style", style); for _, side in ipairs({ "left", "right", "top" }) do for _, at in ipairs({ { "BOTTOMLEFT", 35, 60 }, { "BOTTOMRIGHT", -5, 60 }, { "TOPLEFT", 0, 0 } }) do
+  ChatFrame1:ClearAllPoints(); ChatFrame1:SetPoint(at[1], UIParent, at[1], at[2], at[3]); A:Set("side", side); A.OnRefresh(); W.Wait(0.05); whole(style .. side .. at[1]); assert(box.lines:GetWidth() >= 100 and box.lines:GetHeight() >= 60, style .. side .. at[1])
+end end end
+A:Set("style", "panel"); ChatFrame1:ClearAllPoints(); ChatFrame1:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 135, 60)
+for _, side in ipairs({ "right", "top" }) do A:Set("side", side); ChatFrame1:SetSize(430, 170); W.Wait(0.3); ChatFrame1:SetSize(300, 120); for _, f in ipairs(ChatFrame1._hooks and ChatFrame1._hooks.OnSizeChanged or {}) do f(ChatFrame1) end W.Wait(0.3); whole("smaller chat " .. side) end
+A:Set("follow", false); for _, style in ipairs({ "panel", "list" }) do for _, side in ipairs({ "left", "right", "top", "bottom" }) do for _, st in ipairs({ "under", "beside" }) do for _, size in ipairs({ 18, 30 }) do A:Set("style", style); A:Set("side", side); A:Set("sideStyle", st); A:Set("sideSize", size); A:Set("w", 260); A:Set("h", 100); W.Wait(0.05); local what = table.concat({ "small box", style, side, st, size }, " "); whole(what); assert(box.lines:GetWidth() >= 60 and box.lines:GetHeight() >= 30, what .. " " .. box.lines:GetWidth() .. " " .. box.lines:GetHeight()) end end end end
+A:Set("fade", false); W.Wait(6); assert(A:Running() == 0, A:Running()); W.unread = 1; W.Event("CHAT_MSG_WHISPER"); W.Wait(0.5); assert(A:Running() == 1); A:Set("bar.whisper", false); W.Wait(3); assert(A:Running() == 0, "icon off"); A:Set("side", "off"); A:Set("bar.whisper", true); W.Event("CHAT_MSG_WHISPER"); W.Wait(3); assert(A:Running() == 0, "bar off")
+W.player.money = 5000; W.Event("PLAYER_ENTERING_WORLD", true, false); W.player.money = 9000; W.Event("PLAYER_MONEY"); W.Event("PLAYER_ENTERING_WORLD", false, true); assert(A.sv.global.start[A.char] == 5000); W.Event("PLAYER_ENTERING_WORLD", true, false); assert(A.sv.global.start[A.char] == 9000)
+
+--# in a narrow box the tabs give way to the side bar, with unread counts too
+W.chatTypes()
+--START
+A:Set("follow", false); for _, k in ipairs({ "PARTY", "GUILD", "WHISPER", "LOOT" }) do W.gameChat("[x] Borin: y", k) end
+for _, w in ipairs({ 260, 320, 460 }) do for _, side in ipairs({ "right", "left" }) do for _, up in ipairs({ true, false }) do A:Set("tabsUp", up); A:Set("side", side); A:Set("sideStyle", "beside"); A:Set("w", w); A:Set("h", 160); W.Wait(0.05); local box = A.view(); local last
+  local function E(f) local x = A.Spot(f); return x - f:GetWidth() / 2, x + f:GetWidth() / 2 end local L, R = E(box.side); for i, t in ipairs(box.tabs) do local l, r = E(t); assert(side == "right" and r <= L + 0.6 or side == "left" and l >= R - 0.6 and r <= select(2, E(box)) + 0.6, w .. side .. i); assert(not last or l >= last - 0.6); last = r end
+end end end

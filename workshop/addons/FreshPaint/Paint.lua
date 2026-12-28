@@ -57,6 +57,8 @@ local was0 = setmetatable({}, { __mode = "k" })          -- (how strong the game
 local function strength(r) if was0[r] == nil then was0[r] = A.Plain(r:GetAlpha(), 1) or 1 end return was0[r] end
 local function sheet(st, r) st.sheet[r] = strength(r) end          -- (a sheet is only ever ours to dim)
 local function fade(st, r) if shut(r) or not r.SetAlpha or st.mine and st.mine[r] then return end if st.old[r] == nil then local other; for _, o in pairs(B.known) do if o ~= st and o.on and (o.old[r] ~= nil or o.sheet[r] ~= nil) then other = true break end end if not other then was0[r] = nil end st.old[r] = strength(r) end r:SetAlpha(0) end
+-- in a fight nothing new is painted, but what the game brings back goes away again: drawings only, never a frame
+local function hideAgain(st) for r in pairs(st.old) do if r:GetObjectType() == "Texture" then r:SetAlpha(0) end end end
 local function own(st, r, how) st.ours[#st.ours + 1] = r; st.mine = st.mine or {}; st.mine[r] = true; if how then st.again[#st.again + 1] = how; how() end return r end
 -- a box of ours behind something: filled, with a thin line. how(fill, line) colours it, again whenever the settings change
 -- part: which part of a window it is (Style.lua); on(): is it the chosen one; base: which fill it starts from
@@ -280,6 +282,14 @@ local function dress(f, w, st)
     if d.GetRegions then for _, r in ipairs({ d:GetRegions() }) do if r:GetObjectType() == "Texture" then fade(st, r) end end if k == "NineSlice" or k == "Border" then fade(st, d) end else fade(st, d) end
   end end
   if w.tip then return end
+  -- the character window is one colour throughout. The stone strip behind the level (the client gives a number for its picture, not a name, so it is found by its place), the scenery behind your character and the class picture behind the numbers all go
+  if w[1] == "character" then
+    local host, stats, m = f.TopBackgroundStripHost, rawget(_G, "CharacterStatsPaneScrollBox"), rawget(_G, "CharacterModelScene")
+    local function gone(p, ...) if type(p) == "table" and not shut(p) then for _, k in ipairs({ ... }) do if type(p[k]) == "table" then fade(st, p[k]) end end end end
+    gone(host, "TopBackgroundStrip", "TopBackgroundStripBottomEdge")
+    gone(stats, "ClassBackground"); gone(m, "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight", "BackgroundOverlay")
+  end
+  if f == rawget(_G, "CharacterFrame") then A.Try(A.G.Take, f, st) end          -- (its page buttons: Pages.lua)
   local W, H = f:GetSize(); W, H = A.Plain(W, 300), A.Plain(H, 300)
   walk(st, f, w, 0, W > 0 and W or 300, H > 0 and H or 300)
   for q, a in pairs(st.sheet) do q:SetAlpha(w.paperStays and a or 0) end
@@ -308,7 +318,7 @@ B.Look = look
 function B.Paint(f, w)
   if shut(f) or not f.GetRegions then return end
   local st = B.State(f)
-  if InCombatLockdown() then if st.on and w.paper and not w.paperStays then open[f] = w; job = job or A:Every(0.5, look); lighten(st, f, 0) end A:Safe("paint", function() B.All() end) return end
+  if InCombatLockdown() then if st.on and not w.tip then A.Try(hideAgain, st) end if st.on and f == rawget(_G, "CharacterFrame") then A.Try(A.G.Refresh) end if st.on and w.paper and not w.paperStays then open[f] = w; job = job or A:Every(0.5, look); lighten(st, f, 0) end A:Safe("paint", function() B.All() end) return end
   if not st.on then for _, r in ipairs(st.ours) do r:Show() end for i in pairs(st.clips or {}) do U.NoClip(i, false) end end
   st.on = true; dress(f, w, st)
   for r in pairs(st.old) do r:SetAlpha(0) end
@@ -319,6 +329,7 @@ function B.Strip(f)          -- back to the game's own look
   local st = B.known[f]
   if not st or not st.on then return end
   st.on = nil; open[f] = nil; if st.low then strip(st, f) end
+  if f == rawget(_G, "CharacterFrame") then A.Try(A.G.Give) end
   if st.coat then st.coat:Hide() end
   for r, a in pairs(st.old) do r:SetAlpha(a) end for r, a in pairs(st.sheet) do r:SetAlpha(a) end
   htmlBack(st)

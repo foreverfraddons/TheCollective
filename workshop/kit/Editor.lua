@@ -120,9 +120,9 @@ E.Get, E.Put = get, put
 function E.Hue(f) local all = f.edKind and A.db.ed and A.db.ed[f.edKind]; if not all then return end for _, p in ipairs(f.parts) do local v = all[p.id]; if v and (v.col == "class" or v.ec == "class" or (v.glow or 0) > 0 and not v.ec and not v.col) then A.Try(fit, p, v, f.edK or 1) end end end
 local undo = {}
 local function step(x) undo[#undo + 1] = x; if #undo > 60 then table.remove(undo, 1) end end
-local function mark() step({ ed = A.Copy(A.db.ed) }) end
+local function mark() local also = A.cfg.editor.also; step({ ed = A.Copy(A.db.ed), many = also and also() or nil }) end          -- (also: settings elsewhere that belong to a part, { path, value } each)
 local last = {}
-local function markSet(o) local q, t = o[2], GetTime(); if last[1] ~= q or t - last[2] > 1 then local c = A.cfg.editor.scoped; if type(q) == "table" and c and E.P and c(E.P.kind) then mark() elseif type(q) == "table" then step({ fn = q[2], v = A.Copy(q[1]()) }) else step({ path = q, v = A.Copy(A:Get(q)) }) end end last[1], last[2] = q, t end          -- (one pull at a slider is one step)
+local function markSet(o) local q, t = o[2], GetTime(); if last[1] ~= q or t - last[2] > 1 then local c = A.cfg.editor.scoped; if type(q) == "table" and c and not o.alone and E.P and c(E.P.kind) then mark() elseif type(q) == "table" then step({ fn = q[2], v = A.Copy(q[1]()) }) else step({ path = q, v = A.Copy(A:Get(q)) }) end end last[1], last[2] = q, t end          -- (one pull at a slider is one step)
 E.Mark = mark
 for _, m in ipairs({ "PROFILE", "LOOK" }) do A:Listen(m, function() wipe(undo) end) end
 -- ---------------------------------------------------------------- which settings belong to what
@@ -313,7 +313,7 @@ function E.Page(row)
   local function tool(t, w, fn, tip) local b = U.Button(tools, t, w, fn, 22); b:SetPoint("RIGHT", -bx, 0); bx = bx + w + 4; U.Hint(b, t, tip); return b end
   tool("Fit", 36, function() P.fitNow = true; P:Draw() end, "The whole thing in view."); tool("+", 24, function() zoom(P.zoom + 0.25) end, "Closer. The mouse wheel does it too."); tool("-", 24, function() zoom(P.zoom - 0.25) end, "Further away.")
   P.gridB = tool("Grid", 44, function() A.sv.global.edGrid = A.sv.global.edGrid == false; grid(); P:Side() end, "Parts settle on whole steps and on each other. Hold Shift for free moving.")
-  P.undoB = tool("Undo", 48, function() local u = table.remove(undo); if not u then return end if u.ed then A.db.ed = u.ed elseif u.many then for _, q in ipairs(u.many) do if type(q[1]) == "table" then q[1][2](q[2]) else A:Set(q[1], q[2]) end end elseif u.fn then u.fn(u.v) else A:Set(u.path, u.v) end last[1] = nil; sync() end, "One step back, also for the settings at the side.")
+  P.undoB = tool("Undo", 48, function() local u = table.remove(undo); if not u then return end if u.ed then A.db.ed = u.ed end if u.many then for _, q in ipairs(u.many) do if type(q[1]) == "table" then q[1][2](q[2]) else A:Set(q[1], q[2]) end end elseif u.fn then u.fn(u.v) elseif u.path then A:Set(u.path, u.v) end last[1] = nil; sync() end, "One step back, also for the settings at the side.")
   P.realB = cfg.open and tool("Open the real one", 118, function() local fn = cfg.open(P.kind); if fn then fn() end end, "The real window opens beside this one and changes while you work.") or nil
   if P.realB then tools:SetWidth(340) end
   -- empty ground: drag moves the view

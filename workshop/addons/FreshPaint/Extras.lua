@@ -89,8 +89,8 @@ function X.Redraw() if win and win:IsShown() then X.Self(true) end end
 -- a button of ours beside the character window
 local door
 function X.Door(f)
-  if not door then door = U.Button(UIParent, "Gear", 62, function() X.Self() end, 24); door:SetFrameStrata("HIGH"); U.Hint(door, "Your gear", "As a list, or around your character. Choose in Fresh Paint's settings.") end
-  door:ClearAllPoints(); door:SetPoint("TOPLEFT", f, "TOPRIGHT", 4, -30); door:SetShown(A.db.sheet ~= "sheet" and f:IsShown())
+  if not door then door = U.Button(UIParent, "Gear", 62, function() X.Self() end, 24); door:SetFrameStrata("HIGH"); door:SetClampedToScreen(true); U.Hint(door, "Your gear", "As a list, or around your character. Choose in Fresh Paint's settings.") end
+  door:ClearAllPoints(); door:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, 4); door:SetShown(A.db.sheet ~= "sheet" and f:IsShown())
   if not door.on then door.on = true; f:HookScript("OnHide", function() door:Hide() end) end
 end
 -- ---------------------------------------------------------------- the vendor: search dims what doesn't match, nothing moves

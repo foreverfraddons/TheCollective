@@ -58,7 +58,7 @@ local function grip(f, n)
     self.ox, self.oy = x - cx / s, y - cy / s
     V.moved[n] = true; self:SetScript("OnUpdate", drag)
   end)
-  g:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil); if self.x then A.db.at[n] = { self.x, self.y }; self.x = nil end end)
+  g:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil); if self.x then A.db.at[n] = { self.x, self.y }; self.x = nil; A:Fire("MOVED", f) end end)
   g:SetScript("OnHide", function(self) if self:GetScript("OnUpdate") then self:GetScript("OnDragStop")(self) end end)
   g:SetScript("OnMouseUp", function(_, b) if b == "RightButton" and IsShiftKeyDown() then V.Back(n) elseif bag and b == "LeftButton" and not g.x and type(f.PortraitButton) == "table" and f.PortraitButton.Click then f.PortraitButton:Click() end end)
   note(f, n)

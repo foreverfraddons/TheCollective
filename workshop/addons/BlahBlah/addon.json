@@ -1,1 +1,1 @@
-{"name": "Blah Blah", "version": "0.2.5", "notes": "The main chat box, redrawn: your own tabs, links you can click, copy and search, loot folded into one line, and a mark where you left off.", "files": ["Lines.lua", "Main.lua"]}
+{"name": "Blah Blah", "version": "0.3.0", "notes": "The main chat box, redrawn: your own tabs, links you can click, copy and search, loot folded into one line, a side bar with friends, guild, mail, gear, bags and gold, and a mark where you left off.", "files": ["Lines.lua", "Side.lua", "Main.lua"]}
