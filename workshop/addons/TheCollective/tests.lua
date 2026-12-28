@@ -14,10 +14,11 @@
 --LOAD Keyline
 --LOAD ShelfLife
 --LOAD StageName
+--LOAD Tally
 --LOAD Tidbits
 --START
 local S = A.S; for _, id in ipairs({ "home", "layouts", "look", "moments", "profiles", "map", "flight" }) do S.Open(id); W.Wait(0.1) end
-local n = 0; for slug, a in pairs(A.hub.addons) do if a ~= A then n = n + 1; assert(S.ABOUT[slug], slug); S.Open(slug); W.Wait(0.1); local w, f = S.view(); assert(f[slug]:IsShown() and f[slug].collectivePage); assert(not a.mini or not a.mini:IsShown(), slug) end end assert(n == 16, n)
+local n = 0; for slug, a in pairs(A.hub.addons) do if a ~= A then n = n + 1; assert(S.ABOUT[slug], slug); S.Open(slug); W.Wait(0.1); local w, f = S.view(); assert(f[slug]:IsShown() and f[slug].collectivePage); assert(not a.mini or not a.mini:IsShown(), slug) end end assert(n == 17, n)
 A:ToggleWindow(); assert(not S.view():IsShown())
 --# layouts put every piece where they say, go back brings everything back, own layouts
 --LOAD AnySecond
@@ -35,6 +36,7 @@ A:ToggleWindow(); assert(not S.view():IsShown())
 --LOAD Keyline
 --LOAD ShelfLife
 --LOAD StageName
+--LOAD Tally
 --LOAD Tidbits
 --START
 local S, h = A.S, A.hub; local before = h.addons.eyecontact.db.style; h.addons.eyecontact:MoveTo("player", 11, 22)
@@ -57,6 +59,7 @@ assert(S.KeepLayout("Mine")); S.UseLayout("quiet" and "close"); W.Wait(0.1); ass
 --LOAD Keyline
 --LOAD ShelfLife
 --LOAD StageName
+--LOAD Tally
 --LOAD Tidbits
 --START
 A:Set("colour", "slate"); A.S.Paint(); assert(A.hub.addons.keyline.UI.c.accent == "8fb8dc"); A:Set("ownAccent", true); A:Set("accent", "112233"); W.Wait(0.1); assert(A.hub.addons.tidbits.UI.c.accent == "112233"); A:Set("colour", "copper"); A:Set("ownAccent", false); A.S.Paint(); assert(A.hub.addons.tidbits.UI.c.accent == "e0a87f")
@@ -76,6 +79,7 @@ A:Set("colour", "slate"); A.S.Paint(); assert(A.hub.addons.keyline.UI.c.accent =
 --LOAD Keyline
 --LOAD ShelfLife
 --LOAD StageName
+--LOAD Tally
 --LOAD Tidbits
 --START
 local S, h = A.S, A.hub; assert(S.Edit(true)); W.Wait(0.2); local e = h.addons.eyecontact; assert(e.arranging and h.addons.keyline.arranging and not (e.arrangeBar and e.arrangeBar:IsShown())); local x = e.pieces.player.nowx; e:MoveTo("player", 100, 0); e:MoveTo("player", 120, 0); W.Wait(1); e:MoveTo("player", 300, 0)
@@ -96,6 +100,7 @@ h.onPick(e.pieces.player); e:PickBox(e.pieces.player); assert(h.picked == e.piec
 --LOAD Keyline
 --LOAD ShelfLife
 --LOAD StageName
+--LOAD Tally
 --LOAD Tidbits
 --START
 local S, h = A.S, A.hub; h.addons.tidbits:Set("clock24", false); h.addons.eyecontact:Set("low", 50); local code = S.Code(); assert(S.Profile("Raid")); assert(h.addons.keyline:Profile() == "Raid" and h.addons.eyecontact.db.low == 50); h.addons.tidbits:Set("clock24", true); h.addons.eyecontact:Set("low", 10)
@@ -116,6 +121,7 @@ local t = assert(S.ReadCode(code)); local ok, n = S.TakeCode(t, { tidbits = fals
 --LOAD Keyline
 --LOAD ShelfLife
 --LOAD StageName
+--LOAD Tally
 --LOAD Tidbits
 --START
 local S, h = A.S, A.hub; S.Profile("Town"); S.Profile("Default"); A.sv.global.moments.town = "Town"; W.resting = true; W.Event("PLAYER_UPDATE_RESTING"); W.Wait(1); assert(A:Profile() == "Default"); A.sv.global.momentsOn = true; S.Moment(); W.Wait(1); assert(A:Profile() == "Town" and h.addons.keyline:Profile() == "Town", A:Profile()); W.resting = false; W.Fight(true); W.Event("PLAYER_UPDATE_RESTING"); W.Wait(1); assert(h.addons.keyline:Profile() == "Town"); W.Fight(false); W.Wait(1); assert(h.addons.keyline:Profile() == "Default" and A:Profile() == "Default")
@@ -249,6 +255,7 @@ local J = W.junk(0); J.all = { { key = "plug:ldb:Foo", label = "Foo", owner = "F
 --LOAD Keyline
 --LOAD ShelfLife
 --LOAD StageName
+--LOAD Tally
 --LOAD Tidbits
 --START
 local S, h = A.S, A.hub
@@ -275,6 +282,7 @@ A.S.Edit(false); assert(hub.Moved == nil); hub.movers["psst:heads"] = nil
 --LOAD Keyline
 --LOAD ShelfLife
 --LOAD StageName
+--LOAD Tally
 --LOAD Tidbits
 --START
 local S, h = A.S, A.hub; assert(S.Edit(true)); W.Wait(5); assert(TheCollectiveLayoutEditor:IsShown() and TheCollectiveLayoutEditor:GetAlpha() == 1 and h.gridSnap == nil)
@@ -349,3 +357,13 @@ W.Wait(3); local S, h = A.S, A.hub; local b = h.addons.blahblah; assert(S.Edit(t
 local side; for _, f in ipairs({ UIParent:GetChildren() }) do if f.ph and f.pb then side = f end end assert(side:IsVisible() and side.up:IsVisible() and side.hasUp); local n = 0; for _, r in ipairs(side.lu.now) do if r:IsShown() then n = n + 1; assert(r.o[1] == "button") end end assert(n == 2, n); for _, r in ipairs(side.l.now) do assert(r.o[2] ~= "Settings") end
 local _, _, _, _, y1 = side.up:GetPoint(1); local _, _, _, _, y2 = side.ph:GetPoint(1); assert(y1 > y2, "above Place"); h.addons.keyline:PickBox(h.movers["blahblah:box"]); W.Wait(0.2); assert(not side.up:IsShown())
 b:MoveTo("box", 100, 100); b:Set("h", 333); W.Wait(1); S.KeepLayout("mine"); b:MoveTo("box", -50, 0); b:Set("h", 200); W.Wait(0.3); S.ResetPlaces(); W.Wait(0.3); assert(b.db.pos.box[1] == 100 and b.db.h == 333, b.db.h); S.Edit(false); b:Set("follow", true); W.Wait(0.2); S.UseLayout("mine"); W.Wait(0.3); assert(not b.db.follow and b.db.h == 333 and b.db.pos.box[1] == 100)
+
+--# the game's raid panel is gone from the login on, one switch brings it back, a fight waits, and the group frames leave it to the UI
+--LOAD EverybodyIn
+CreateFrame("Frame", "CompactRaidFrameManager", UIParent); CompactRaidFrameManager:SetSize(200, 200); CompactRaidFrameManager:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, -140); CompactRaidFrameManager.collapsed = false
+--START
+W.Wait(1); local f = CompactRaidFrameManager; assert(A.db.hideRaid and not f:IsVisible(), "gone at login"); local _, _, _, x = f:GetPoint(1); assert(x == -200, "folded in, so the raid frames stand where they stood")
+f:Hide(); f:Show(); assert(not f:IsVisible(), "the game shows it for a group: still gone")
+A:Set("hideRaid", false); W.Wait(0.2); assert(f:IsVisible() and f:GetParent() == UIParent, "back at once"); _, _, _, x = f:GetPoint(1); assert(x == 0, "open, as it was")
+W.Fight(true); A:Set("hideRaid", true); W.Wait(0.2); assert(f:IsVisible(), "never in a fight"); W.Fight(false); W.Wait(0.5); assert(not f:IsVisible(), "after it")
+A:Set("on", false); W.Wait(0.2); assert(f:IsVisible(), "UI off: the game's own"); A:Set("on", true); W.Wait(0.2); assert(not f:IsVisible())

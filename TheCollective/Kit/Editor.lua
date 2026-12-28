@@ -169,6 +169,7 @@ local function style(kind, id, p)
   end
   return o
 end
+E.Style = style
 function E.RowsFor(kind, id, p)
   local cfg, rows, seen = A.cfg.editor, {}, {}
   local function add(o) local p = idOf(o); if p then if seen[p] then return end seen[p] = true end rows[#rows + 1] = o end

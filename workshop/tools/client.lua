@@ -403,7 +403,7 @@ strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 date = os.date
 function GetCursorPosition() return W.cursor[1], W.cursor[2] end
 function IsShiftKeyDown() return W.shift == true end function IsControlKeyDown() return W.ctrl == true end function IsAltKeyDown() return W.alt == true end function IsModifierKeyDown() return W.shift or W.ctrl or W.alt or false end
-function IsMouseButtonDown() return false end
+function IsMouseButtonDown() return W.mouse == true end
 C_CVar = { GetCVar = function(k) return W.cvars[k] end, SetCVar = function(k, v) W.cvars[k] = rawtostring(v); return true end, GetCVarBool = function(k) return W.cvars[k] == "1" end }
 function PlaySound(id) W.sounds = (W.sounds or 0) + 1; W.lastSound = id; return true end function PlaySoundFile(f) if not f:find("Interface") then error("odd sound file") end W.files[f] = true; W.sounds = (W.sounds or 0) + 1; return true end
 SOUNDKIT = setmetatable({}, { __index = function(_, k) return 1 end })
@@ -452,7 +452,7 @@ function GetNumGroupMembers() return W.group or 0 end function IsInRaid() return
 function IsInInstance() return W.inst ~= nil, W.inst or "none" end function GetInstanceInfo() return "Place", W.inst or "none" end
 -- pictures, spells, items: filled by tests
 W.spells, W.items, W.cds, W.bags, W.gear, W.known = {}, {}, {}, {}, {}, {}
-C_Spell = { GetSpellName = function(id) local s = W.spells[id]; return s and s.name end, GetSpellTexture = function(id) local s = W.spells[id]; return s and (s.icon or 136000 + id % 90) end,
+C_Spell = { GetSpellName = function(id) local h = issecretvalue(id); local s = W.spells[W.Peek(id)]; if s and h then return W.Hide(s.name) end return s and s.name end, GetSpellTexture = function(id) local s = W.spells[id]; return s and (s.icon or 136000 + id % 90) end,
   GetSpellInfo = function(k) for id, s in pairs(W.spells) do if id == k or s.name == k then return { name = s.name, spellID = id, iconID = s.icon or 136000 + id % 90, castTime = s.cast or 0 } end end end,
   GetSpellCooldown = function(id) local c = W.cds[id]; local on = c ~= nil and c[1] + c[2] > W.now; return { startTime = W.combat and W.Hide(on and c[1] or 0) or (on and c[1] or 0), duration = W.combat and W.Hide(on and c[2] or 0) or (on and c[2] or 0), isActive = on, isOnGCD = on and c[3] == true, isEnabled = true, modRate = 1 } end,
   GetSpellCooldownDuration = function(id) local c = W.cds[id]; if c and c[1] + c[2] > W.now then return W.Duration(c[1], c[2]) end return W.Duration(0, 0) end,
@@ -626,3 +626,25 @@ function W.Press(b, btn)
 end
 
 function GetLocale() return "enUS" end
+
+-- the game's own damage meter: W.fights = { { id, name, sec, list = { { guid, name, class, amount, me = true, spells = { { id, amount, pet } } } } } }, the last one is the fight of now while W.combat
+W.fights = {}
+do
+  local function hid(v) if W.combat then return W.Hide(v) end return v end
+  local function session(f, k)
+    local l, sum, most = {}, 0, 0
+    for i, x in ipairs(f and f.list or {}) do sum = sum + x[4]; most = math.max(most, x[4]); l[i] = { sourceGUID = not x.me and hid(x[1]) or x[1], name = not x.me and hid(x[2]) or x[2], classFilename = x[3], specIconID = W.Hide(0), totalAmount = hid(x[4]), amountPerSecond = hid(x[4] / f[3]), isLocalPlayer = x.me == true, deathRecapID = x.recap or 0, deathTimeSeconds = hid(x.died or -1), classification = "", sourceDisplayType = 0 } end
+    return { combatSources = l, maxAmount = hid(most), totalAmount = hid(sum), durationSeconds = f and hid(f[3]) }
+  end
+  local function get(id) for _, f in ipairs(W.fights) do if f[1] == id then return f end end end
+  local function byType(t) local n = #W.fights; if t == 1 then return W.combat and W.fights[n] or nil elseif t == 2 then return W.fights[n] elseif t == 0 then return W.fights[n] and { 0, "All", 200, list = W.fights[n].list } end error("no such type", 2) end
+  local function source(f, guid)
+    if W.Peek(guid) ~= guid then error("a hidden value was handed over", 2) end
+    local l, sum, most = {}, 0, 0; for _, x in ipairs(f and f.list or {}) do if x[1] == guid then for i, s in ipairs(x.spells or {}) do sum = sum + s[2]; most = math.max(most, s[2]); l[i] = { spellID = hid(s[1]), totalAmount = hid(s[2]), amountPerSecond = hid(s[2] / f[3]), creatureName = hid(s[3] or ""), combatSpellDetails = { unitName = hid(s.unit or ""), unitClassFilename = s.class or "" } } end end end
+    return { combatSpells = l, maxAmount = hid(most), totalAmount = hid(sum) }
+  end
+  C_DamageMeter = { IsDamageMeterAvailable = function() return W.noMeter ~= true, "" end, GetAvailableCombatSessions = function() local o = {}; for i, f in ipairs(W.fights) do o[i] = { sessionID = f[1], name = f[2], durationSeconds = f[3] } end return o end,
+    GetCombatSessionFromID = function(id, k) return session(get(id), k) end, GetCombatSessionFromType = function(t, k) return session(byType(t), k) end,
+    GetCombatSessionSourceFromID = function(id, k, g) return source(get(id), g) end, GetCombatSessionSourceFromType = function(t, k, g) return source(byType(t), g) end, ResetAllCombatSessions = function() W.fights = {} end }
+end
+W.cvars.damageMeterEnabled = "1"

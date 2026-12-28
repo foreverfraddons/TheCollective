@@ -225,7 +225,7 @@ function A:UseLook(id)
   if not l then for path in pairs(A.Missing(values)) do local d, k = walk(A.cfg.defaults, path); local t, k2 = walk(A.db, path, true); if d then t[k2] = A.Copy(d[k]) end end end          -- (your own layout from before a setting existed: that one as it came)
   if values.pos then A.db.ties = A.Copy(values.ties or {}) end          -- (a look says where everything stands)
   A.db.look = id
-  clean(A.db, A.cfg.defaults); tidy(A.db)
+  clean(A.db, A.cfg.defaults); tidy(A.db); if A.cfg.check then try(A.cfg.check, A.db) end
   if A.PlaceAll then A:PlaceAll() end
   A:Fire("LOOK", id)
   A:Changed("look")
@@ -270,6 +270,7 @@ local function open(name)
   clean(p, A.cfg.defaults); tidy(p)
   if p.look ~= "custom" and not A:Look(p.look) and not A.sv.layouts[p.look] then p.look = "custom" end
   A.db = p
+  if A.cfg.check then try(A.cfg.check, p) end          -- (also a profile from before a setting existed)
 end
 function A:UseProfile(name, copyFrom)
   if type(name) ~= "string" or name == "" then return false end
@@ -483,6 +484,7 @@ function A:Setup(cfg)
   A.cfg = cfg
   cfg.open = cfg.open or {}
   cfg.open.pos, cfg.open.ties = true, true
+  if cfg.dress then cfg.open.ed = true; cfg.defaults.ed = cfg.defaults.ed or {} end          -- (parts can be dressed, the addon has its own place for that)
   if cfg.editor then cfg.open.ed = true; cfg.defaults.ed = cfg.defaults.ed or {}; table.insert(cfg.pages, 1, { name = "Editor", noPreview = true, { "custom", 452, function(row) return A.E.Page(row) end } }) end
   cfg.looks = cfg.looks or {}
   cfg.defaults.on = cfg.defaults.on ~= false
@@ -531,7 +533,6 @@ A:Always("ADDON_LOADED", function(name)
   for _, k in ipairs({ "profiles", "chars", "layouts", "global" }) do if type(sv[k]) ~= "table" then sv[k] = {} end end
   A.sv, A.char = sv, charKey()
   open(A:Profile())
-  if A.cfg.check then try(A.cfg.check, A.db) end
 end)
 A:Always("PLAYER_LOGIN", function()
   if not A.sv then return end
