@@ -5,17 +5,18 @@ local P = A.Plain
 local SIZES = { { "party", "Party", 5 }, { "r10", "Raid of 10", 10 }, { "r20", "Raid of 20", 20 }, { "r40", "Raid of 40", 40 } }
 local head, fav, pets, spots, bar = nil, nil, nil, {}, nil
 local pretend
-local function size(look, w, h, font, per, col) return { look = look, w = w, h = h, gap = 3, font = font, power = true, role = true, grow = col or "down", sort = "group", hot = math.max(9, math.floor(h * 0.4)), on = true } end
+local function size(look, w, h, font, per, col) return { look = look, w = w, h = h, gap = 3, font = font, power = true, role = true, grow = col or "down", sort = "group", hot = math.max(9, math.floor(h * 0.4)), pct = true, lvl = false, on = true } end
 local defaults = { s = { party = size("bars", 190, 36, 13), r10 = size("bars", 150, 28, 12), r20 = size("seats", 80, 40, 11, 5, "right"), r40 = size("seats", 64, 32, 10, 5, "right") }, now = "party", percent = true, fade = true, far = 0.45, aggro = true, hots = true, hotMax = 3, dispel = true, wash = 25,
   me = true, pets = false, hide = true, check = true, clicks = A.Copy(K.DEFAULT), spells = {}, fav = {}, favOn = false }
 local function look(id, name, about, t)
   local v = {}
-  for _, s in ipairs(SIZES) do local c = t[s[1]]; for i, k in ipairs({ "look", "w", "h", "font", "grow" }) do v["s." .. s[1] .. "." .. k] = c[i] end end
+  for _, s in ipairs(SIZES) do local c = t[s[1]]; for i, k in ipairs({ "look", "w", "h", "font", "grow" }) do v["s." .. s[1] .. "." .. k] = c[i] end local own = c[1] == "solid"; v["s." .. s[1] .. ".pct"], v["s." .. s[1] .. ".lvl"] = not own, own end
   return { id = id, name = name, about = about, values = v }
 end
 local B4, S4 = { party = { "bars", 190, 36, 13, "down" }, r10 = { "bars", 150, 28, 12, "down" }, r20 = { "bars", 120, 24, 11, "down" }, r40 = { "bars", 112, 20, 10, "down" } }, { party = { "seats", 92, 56, 12, "right" }, r10 = { "seats", 84, 48, 12, "right" }, r20 = { "seats", 80, 40, 11, "right" }, r40 = { "seats", 64, 32, 10, "right" } }
+local O4 = { party = { "solid", 170, 56, 13, "down" }, r10 = { "solid", 128, 54, 13, "right" }, r20 = { "solid", 112, 50, 12, "right" }, r40 = { "solid", 92, 36, 11, "right" } }
 local C4 = A.Copy(B4); for _, c in pairs(C4) do c[1] = "calm" end
-local looks = { look("mix", "To begin with", "Long bars for a party and a raid of 10, seats for the big ones.", { party = B4.party, r10 = B4.r10, r20 = S4.r20, r40 = S4.r40 }), look("bars", "Long bars", "Name, health and percent on one line.", B4), look("seats", "Seats", "Small boxes that fill from the bottom.", S4), look("calm", "Calm", "Dark bars, names in class colours. Missing health lights up red.", C4) }
+local looks = { look("mix", "To begin with", "Long bars for a party and a raid of 10, seats for the big ones.", { party = B4.party, r10 = B4.r10, r20 = S4.r20, r40 = S4.r40 }), look("bars", "Long bars", "Name, health and percent on one line.", B4), look("seats", "Seats", "Small boxes that fill from the bottom.", S4), look("solid", "Solid", "Deep, dull class colours. Level and name in the corner, the role under it.", O4), look("calm", "Calm", "Dark bars, names in class colours. Missing health lights up red.", C4) }
 local function check(db)
   for _, s in ipairs(SIZES) do local c = db.s[s[1]]; for k, v in pairs(defaults.s[s[1]]) do if type(c[k]) ~= type(v) then c[k] = v end end c.w, c.h, c.font, c.gap, c.hot = A.Clamp(c.w, 30, 320), A.Clamp(c.h, 12, 90), A.Clamp(c.font, 7, 24), A.Clamp(c.gap, 0, 20), A.Clamp(c.hot, 0, 30) end
   local o = {}; for _, n in ipairs(db.fav) do if type(n) == "string" and #o < 5 then o[#o + 1] = n end end db.fav = o
@@ -96,7 +97,7 @@ local function apply()
   kids(fav, function(b) adopt(b); b:SetSize(c.w, c.h); F.Shape(b, c); K.Dress(b); F.All(b); F.Auras(b) end)
   pets:ClearAllPoints(); pets:SetPoint("TOPLEFT", spots.pets); shape(pets, { w = c.w, h = math.max(16, c.h * 0.6), gap = c.gap, grow = c.grow }, 10, 40)
   if show and d.pets then pets:Show() end
-  kids(pets, function(b) adopt(b); b:SetSize(c.w, math.max(16, c.h * 0.6)); local q = A.Copy(c); q.h, q.power, q.role, q.hot = math.max(16, c.h * 0.6), false, false, 0; F.Shape(b, q); K.Dress(b); F.All(b) end)
+  kids(pets, function(b) adopt(b); b:SetSize(c.w, math.max(16, c.h * 0.6)); local q = A.Copy(c); q.h, q.power, q.role, q.hot, q.lvl = math.max(16, c.h * 0.6), false, false, 0, false; F.Shape(b, q); K.Dress(b); F.All(b) end)
   A.Pretend(live and (pretend or A.arranging) and k or nil)
   -- the game's own frames rest while ours are on
   if live and d.hide and not A.away then A.away = CreateFrame("Frame"); A.away:Hide(); local raid = d.s.r10.on and d.s.r20.on and d.s.r40.on; local list = {}; if d.s.party.on then list = { "CompactPartyFrame", "PartyFrame" } end if raid then list[#list + 1] = "CompactRaidFrameManager"; list[#list + 1] = "CompactRaidFrameContainer" end
@@ -114,9 +115,9 @@ local function example(b, c, i, k)
   F.Shape(b, c, k)
   local hex = U.ClassHex(CLASS[(i * 5) % 9 + 1])
   local hp = ({ 1, 0.64, 0.88, 0.31, 1, 0.95, 0.72, 0, 1, 0.8 })[(i - 1) % 10 + 1]
-  if c.look == "calm" then b.hp:SetStatusBarColor(0.13, 0.135, 0.14); b.name:SetTextColor(U.Hex(hex)) else local r, g, bl = U.Hex(hex); b.hp:SetStatusBarColor(r * 0.82, g * 0.82, bl * 0.82); b.name:SetTextColor(1, 1, 1) end
-  b.hp:SetMinMaxValues(0, 1); b.hp:SetValue(hp); b.pp:SetValue(1 - (i % 7) / 10); b.name:SetText(NAMES[(i - 1) % 20 + 1])
-  b.pct:SetText(hp > 0 and A.db.percent and ("%d%%"):format(hp * 100) or ""); b.state:SetText(hp == 0 and "Dead" or ""); b.state:SetTextColor(U.Hex("ff5c4d"))
+  if c.look == "calm" then b.hp:SetStatusBarColor(0.13, 0.135, 0.14); b.name:SetTextColor(U.Hex(hex)) else local r, g, bl = U.Hex(hex); local q = b.solid and 0.76 or 0.82; b.hp:SetStatusBarColor(r * q, g * q, bl * q); b.name:SetTextColor(1, 1, 1) end
+  b.hp:SetMinMaxValues(0, 1); b.hp:SetValue(hp); b.pp:SetValue(1 - (i % 7) / 10); b.name:SetText((c.lvl and (60 - i % 7) .. " " or "") .. NAMES[(i - 1) % 20 + 1])
+  b.pct:SetText(hp > 0 and A.db.percent and c.pct and ("%d%%"):format(hp * 100) or ""); b.state:SetText(hp == 0 and "Dead" or ""); b.state:SetTextColor(U.Hex("ff5c4d"))
   b.role:SetShown(c.role); F.Role(b.role, i % 5 == 1 and "TANK" or i % 5 == 2 and "HEALER" or "DAMAGER")
   b.lead:SetShown(i == 1); b.mark:Hide(); b.sign:Hide(); b.red:SetShown(i == 1 and A.db.aggro); b.mine:SetShown(i == 3); b:SetAlpha(i % 10 == 9 and A.db.fade and A.db.far or 1)
 end
@@ -168,7 +169,7 @@ A:On("READY_CHECK_FINISHED", function() counts(true); bar.job = A:Stop(bar.job);
 -- ---------------------------------------------------------------- events: only the frames of that person
 local function unitEvent(e, fn) A:On(e, function(u) u = P(u); local l = u and F.by[u]; if l then for b in pairs(l) do if b.c and b:IsVisible() then fn(b) end end end end) end
 unitEvent("UNIT_HEALTH", F.Health); unitEvent("UNIT_MAXHEALTH", F.Health); unitEvent("UNIT_CONNECTION", F.State); unitEvent("UNIT_FLAGS", F.State); unitEvent("INCOMING_RESURRECT_CHANGED", F.State); unitEvent("INCOMING_SUMMON_CHANGED", F.State)
-unitEvent("UNIT_POWER_UPDATE", F.Power); unitEvent("UNIT_MAXPOWER", F.Power); unitEvent("UNIT_DISPLAYPOWER", F.Power); unitEvent("UNIT_NAME_UPDATE", F.All); unitEvent("UNIT_THREAT_SITUATION_UPDATE", F.Aggro); unitEvent("UNIT_IN_RANGE_UPDATE", F.Range)
+unitEvent("UNIT_POWER_UPDATE", F.Power); unitEvent("UNIT_MAXPOWER", F.Power); unitEvent("UNIT_DISPLAYPOWER", F.Power); unitEvent("UNIT_NAME_UPDATE", F.All); unitEvent("UNIT_LEVEL", F.Name); unitEvent("UNIT_THREAT_SITUATION_UPDATE", F.Aggro); unitEvent("UNIT_IN_RANGE_UPDATE", F.Range)
 local function every(fn) return function() for _, b in ipairs(F.all) do if b.unit and b.c and b:IsVisible() then fn(b) end end end end
 A:On("RAID_TARGET_UPDATE", every(F.Signs)); A:On("PLAYER_TARGET_CHANGED", every(F.Signs)); A:On("PLAYER_ROLES_ASSIGNED", every(F.Signs)); A:On("PARTY_LEADER_CHANGED", every(F.Signs))
 local lastKey
@@ -206,10 +207,11 @@ local function favs(row)
   function r:Read() e.box:SetText(""); for i, b in ipairs(r.b) do b:SetShown(A.db.fav[i] ~= nil); b.text:SetText(A.db.fav[i] or "") end end
   return r
 end
+local LOOKS = { { "bars", "Long bars" }, { "seats", "Seats" }, { "solid", "Solid" }, { "calm", "Calm" } }
 local pct = function(v) return ("%d%%"):format(v * 100 + 0.5) end
 local pages = {
-  { name = "Each size", covered = true, { "custom", 42, sizes }, opt("choice", "look", "Look", { { "bars", "Long bars" }, { "seats", "Seats" }, { "calm", "Calm" } }), opt("slider", "w", "Width", 30, 320, 2), opt("slider", "h", "Height", 12, 90, 1), opt("slider", "gap", "Space between", 0, 20, 1), opt("slider", "font", "Letters", 7, 24, 1),
-    opt("choice", "grow", "Groups go", { { "down", "Down, next to each other" }, { "right", "Across, under each other" } }), opt("choice", "sort", "Sorted by", { { "group", "Group" }, { "role", "Role" }, { "class", "Class" } }), opt("toggle", "power", "Line for mana, rage or energy"), opt("toggle", "role", "Role icons"), opt("slider", "hot", "Size of your own buffs", 0, 30, 1), opt("toggle", "on", "Use Everybody In at this size") },
+  { name = "Each size", covered = true, { "custom", 42, sizes }, opt("choice", "look", "Look", LOOKS), opt("slider", "w", "Width", 30, 320, 2), opt("slider", "h", "Height", 12, 90, 1), opt("slider", "gap", "Space between", 0, 20, 1), opt("slider", "font", "Letters", 7, 24, 1),
+    opt("choice", "grow", "Groups go", { { "down", "Down, next to each other" }, { "right", "Across, under each other" } }), opt("choice", "sort", "Sorted by", { { "group", "Group" }, { "role", "Role" }, { "class", "Class" } }), opt("toggle", "power", "Line for mana, rage or energy"), opt("toggle", "role", "Role icons"), opt("toggle", "lvl", "Level in front of the name"), opt("toggle", "pct", "Health in percent at this size"), opt("slider", "hot", "Size of your own buffs", 0, 30, 1), opt("toggle", "on", "Use Everybody In at this size") },
   { name = "What it shows", { "toggle", "percent", "Health in percent" }, { "toggle", "fade", "Fade people who are far away" }, { "slider", "far", "How much stays of them", 0.1, 0.9, 0.05, pct, show = function() return A.db.fade end }, { "toggle", "aggro", "Red edge on who has the monster's attention" }, { "toggle", "hots", "Your own buffs on them" }, { "slider", "hotMax", "Buffs at most", 1, 4, 1 },
     { "toggle", "dispel", "What you can remove", hint = "The edge and a letter in the colour of its kind: magic, curse, poison, disease." }, { "slider", "wash", "Tint over the bar", 0, 80, 5, function(v) return v .. "%" end, show = function() return A.db.dispel end }, { "toggle", "check", "\"Everybody in?\" at a ready check" }, { "toggle", "me", "You too" }, { "toggle", "pets", "Pets" }, { "toggle", "hide", "Put the game's own group frames away", hint = "Counts after /reload." } },
   { name = "Clicks", { "text", "What a click on somebody does. Spells use the best rank you know. Changes wait until a fight is over." }, { "custom", 284, clicks } },
@@ -232,10 +234,10 @@ local function preview(box)
     for i = n + 1, #b do b[i]:Hide() end
   end
 end
-local function whole(k) local q = "s." .. k .. "."; return { { "choice", q .. "look", "Look", { { "bars", "Long bars" }, { "seats", "Seats" }, { "calm", "Calm" } } }, { "slider", q .. "w", "Width", 30, 320, 1 }, { "slider", q .. "h", "Height", 12, 90, 1 }, { "slider", q .. "gap", "Space between", 0, 20, 1 }, { "slider", q .. "font", "Letters", 7, 24, 1 }, { "toggle", q .. "power", "Power bar" }, { "toggle", q .. "role", "Role" }, { "slider", q .. "hot", "Your heals over time", 0, 30, 1 } } end
+local function whole(k) local q = "s." .. k .. "."; return { { "choice", q .. "look", "Look", LOOKS }, { "slider", q .. "w", "Width", 30, 320, 1 }, { "slider", q .. "h", "Height", 12, 90, 1 }, { "slider", q .. "gap", "Space between", 0, 20, 1 }, { "slider", q .. "font", "Letters", 7, 24, 1 }, { "toggle", q .. "power", "Power bar" }, { "toggle", q .. "role", "Role" }, { "toggle", q .. "lvl", "Level in front of the name" }, { "toggle", q .. "pct", "Health in percent at this size" }, { "slider", q .. "hot", "Your heals over time", 0, 30, 1 } } end
 local editor = { grip = function(k, id) return id == "*" and { w = "s." .. k .. ".w", h = "s." .. k .. ".h" } or nil end, part = function(k, id) local q = "s." .. k .. "."; local font = { "slider", q .. "font", "Letters of this size", 7, 24, 1 }
   return ({ name = { font, { "slider", q .. "w", "Width", 30, 320, 1 } }, pct = { { "toggle", "percent", "Health in percent" }, font }, state = { font }, role = { { "toggle", q .. "role", "Role icons" } }, pp = { { "toggle", q .. "power", "Line for mana, rage or energy" } }, sign = { { "toggle", "check", "\"Everybody in?\" at a ready check" } } })[id] end, kinds = { { "party", "Party" }, { "r10", "10" }, { "r20", "20" }, { "r40", "40" } }, make = function(h) local f = CreateFrame("Frame", nil, h); f:SetPoint("CENTER"); F.Dress(f); return f end, size = function(k) return A.db.s[k].w, A.db.s[k].h end, rows = whole,
   draw = function(f, k) local c = A.db.s[k]; f:SetSize(c.w, c.h); example(f, c, 1); f.red:Hide(); f.mark:SetTexCoord(0, 0.25, 0, 0.25); f.mark:Show(); f.sign:Show() end }
-A:Setup({ editor = editor, name = "Everybody In", slug = "everybodyin", rev = 6, version = "0.4.1", rivals = { "HealAssist", "EllesmereUIRaidFrames", "ElvUI", "Grid2", "VuhDo", "Cell" }, rival = function() if not A.CC("unitFrames.on") then return end local _, p = A.CC("unitFrames.units.party.on"); local _, r = A.CC("unitFrames.units.raid.on"); return (p ~= false or r ~= false) and "Command Center" or nil end, slash = { "everybodyin", "ebi" }, words = "test", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 200, open = { clicks = true, spells = true, fav = true }, check = check,
+A:Setup({ editor = editor, name = "Everybody In", slug = "everybodyin", rev = 7, version = "0.5.0", rivals = { "HealAssist", "EllesmereUIRaidFrames", "ElvUI", "Grid2", "VuhDo", "Cell" }, rival = function() if not A.CC("unitFrames.on") then return end local _, p = A.CC("unitFrames.units.party.on"); local _, r = A.CC("unitFrames.units.raid.on"); return (p ~= false or r ~= false) and "Command Center" or nil end, slash = { "everybodyin", "ebi" }, words = "test", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 200, open = { clicks = true, spells = true, fav = true }, check = check,
   command = function(w) if w == "test" then A.SetPretend(A.db.now); return true end end,
   start = function() buildBar(); A:Safe("build", build); lastKey = which() end })

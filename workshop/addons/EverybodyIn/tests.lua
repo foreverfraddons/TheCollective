@@ -28,3 +28,14 @@ A.db.fav = { "Borin" }; A:Set("favOn", true); W.Wait(0.2); assert(fav:IsShown() 
 --# the game's own role icons, white, and none for somebody without a role
 --START
 local t = UIParent:CreateTexture(); for r, n in pairs({ TANK = "Tank", HEALER = "Healer", DAMAGER = "DPS" }) do assert(A.F.Role(t, r) and t._atlas == "UI-LFG-RoleIcon-" .. n .. "-Micro-GroupFinder", tostring(t._atlas)) end assert(t._color[1] == 1 and not A.F.Role(t, "NONE"))
+--# the look Solid: level and name, no percent, matte bars, the game's crown; another look takes it all off again
+W.group = 3; W.units.party1 = { name = "Borin", class = "WARRIOR", role = "TANK", level = 44 }; W.units.party2 = { name = "\208\162\208\176\208\188", class = "MAGE", level = 12 }
+--START
+local by = {}; local function find() for _, b in ipairs(A.F.all) do if b.unit and b:IsVisible() then by[b.unit] = b end end end
+A:UseLook("solid"); W.Wait(0.3); find(); local b = by.party1; assert(b.name:GetText() == "44 Borin" and b.pct:GetText() == "" and tostring(b.hp:GetStatusBarTexture():GetTexture()):find("matte")); assert(b.name:GetFont():find("Bold"))
+assert(tostring(b.lead:GetTexture()):find("LeaderIcon")); A:Set("s.party.pct", true); W.Wait(0.3); assert(b.pct:GetText():find("%%"))
+W.Fight(true); UnitName = function() return W.Hide("Borin"), W.Hide("") end; W.Event("UNIT_NAME_UPDATE", "party1"); W.Event("UNIT_HEALTH", "party1"); W.Wait(0.2); W.Fight(false); assert(W.blocked == 0)
+for _, k in ipairs({ "r10", "r20", "r40", "party" }) do A.SetPretend(k); W.Wait(0.2) end A.SetPretend("party")
+A:UseLook("bars"); W.Wait(0.3); assert(not tostring(b.hp:GetStatusBarTexture():GetTexture()):find("matte") and b.name:GetFont() == STANDARD_TEXT_FONT and tostring(b.lead:GetTexture()):find("star") and not b.solid and b.name:GetText() == "Borin", tostring(b.name:GetText()))
+A.E.Put("party", "hp", "tex", "glass"); A:UseLook("solid"); W.Wait(0.3); assert(tostring(b.hp:GetStatusBarTexture():GetTexture()):find("glass"), "your own texture stays")
+A:UseLook("bars"); A:KeepLayout("Old"); local l = A.sv.layouts.Old; for k in pairs(l) do if k:find("%.pct$") or k:find("%.lvl$") then l[k] = nil end end A:UseLook("solid"); A:UseLook("Old"); W.Wait(0.2); assert(A.db.s.party.pct == true and A.db.s.party.lvl == false, "a layout from before")

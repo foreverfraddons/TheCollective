@@ -5,7 +5,7 @@ local P = A.Plain
 local F = {}
 A.F = F
 local PCOL = { [0] = "3f74cf", [1] = "d8483c", [2] = "d88a3c", [3] = "f0d23c" }
-local GREY = "6a6a6a"
+local GREY, DEEP = "6a6a6a", "006ac5"          -- (DEEP: mana in the look Solid)
 -- ---------------------------------------------------------------- curves: how something looks at a given health, without us knowing the health
 local curves = {}
 local function step(key, at, low, high)
@@ -39,10 +39,10 @@ function F.Curve(bar, file, flat)
 end
 F.CURVES = { arcs = true, close = true, crown = true }
 -- a text about health or power. how: pct, num, max (of), both, miss, none
-local SAY = { { "own", "As it came" }, { "pct", "72%" }, { "num", "1728" }, { "max", "1728 / 2400" }, { "both", "1728 - 72%" }, { "miss", "-672" }, { "none", "Nothing" } }
+local SAY = { { "own", "As it came" }, { "pct", "72%" }, { "num", "1728" }, { "max", "1728 / 2400" }, { "both", "1728 - 72%" }, { "line", "1728 || 72%" }, { "miss", "-672" }, { "none", "Nothing" } }
 local function short(v) if AbbreviateNumbers and type(v) == "number" then return AbbreviateNumbers(v) end return v end
 local function write(t, how, now, most, missing, pc)
-  if how == "pct" then t:SetFormattedText("%.0f%%", pc()) elseif how == "num" then t:SetText(short(now())) elseif how == "max" then t:SetFormattedText("%s / %s", short(now()), short(most())) elseif how == "both" then t:SetFormattedText("%s - %.0f%%", short(now()), pc())
+  if how == "pct" then t:SetFormattedText("%.0f%%", pc()) elseif how == "num" then t:SetText(short(now())) elseif how == "max" then t:SetFormattedText("%s / %s", short(now()), short(most())) elseif how == "both" then t:SetFormattedText("%s - %.0f%%", short(now()), pc()) elseif how == "line" then t:SetFormattedText("%s || %.0f%%", short(now()), pc())
   elseif how == "miss" then t:SetFormattedText("-%s", short(missing())) else t:SetText("") end
 end
 local function kindOf(b) return b.key:find("^boss") and "boss" or b.key end
@@ -59,6 +59,7 @@ function F.New(parent, key)
   b.key = key; b:SetAllPoints()
   b.hp = U.Bar(b, "4fb85a", 0.85); b.pp = U.Bar(b, PCOL[0], 0.85)
   b.hpLine = U.Edge(b.hp, "foot", 1); b.ppLine = U.Edge(b.pp, "foot", 1)
+  b.body = CreateFrame("Frame", nil, b); b.body.e = U.Edge(b.body, "000000", 1); b.body.e:SetShown(false)          -- (the look Solid: health and power are one box)
   -- healing on its way, and shields: two bars hung on the end of the health bar
   b.clip = CreateFrame("Frame", nil, b.hp); b.clip:SetAllPoints(); b.clip:SetClipsChildren(true)
   b.heal = CreateFrame("StatusBar", nil, b.clip); b.heal:SetStatusBarTexture(U.M .. "bar"); b.heal:SetStatusBarColor(0.45, 1, 0.5, 0.45); b.heal:SetMinMaxValues(0, 1); b.heal:SetValue(0); U.Clip(b.heal:GetStatusBarTexture(), b.hp)
@@ -156,6 +157,31 @@ local function curved(b, c, style, right, k, fs, ch)
   b.pp:SetShown(power); b.pow:SetShown(power)
   b.pct:SetJustifyH("CENTER")
 end
+-- the look Solid: health and power in one dark-edged box, dull deep colours, bold white letters with a shadow
+local CROWN = "Interface\\GroupFrame\\UI-Group-LeaderIcon"
+local function dressed(b, on)          -- (what only this look has: put on, and taken off again for another one)
+  if not on and not b.solid then return end
+  b.solid = on or nil
+  local host = on and b.body or nil
+  b.hp:Within(host); b.pp:Within(host); U.Clip(b.heal:GetStatusBarTexture(), host or b.hp); U.Clip(b.wall:GetStatusBarTexture(), host or b.hp)
+  for _, q in ipairs({ b.hp, b.pp, b.cast }) do U.OwnTex(q, on and "matte" or nil) end
+  b.body.e:SetShown(on)
+  for _, t in ipairs({ b.name, b.pct, b.pow, b.word, b.cast.t, b.cast.time }) do U.Drop(t, on) end
+  if on then b.lead:SetTexture(CROWN); U.Wear(b.lead, "ffffff", 1, "tint"); b.lead:SetSize(15, 15) else b.lead:SetTexture(U.M .. "star"); U.Wear(b.lead, "gold", 1, "tint"); b.lead:SetSize(11, 11) end
+end
+local function solid(b, c, right, k, fs, off, pw)
+  local near, far, s = right and "RIGHT" or "LEFT", right and "LEFT" or "RIGHT", right and -1 or 1
+  for _, r in ipairs({ b.hp, b.pp, b.body, b.name, b.pct, b.pow, b.word, b.mark, b.lead, b.eye }) do r:ClearAllPoints() end
+  b.body:SetPoint("TOP" .. near, b, s * off, 0); b.body:SetPoint("BOTTOM" .. far, b)
+  b.hp:SetPoint("TOPLEFT", b.body); b.hp:SetPoint("BOTTOMRIGHT", b.body, 0, pw); b.pp:SetPoint("TOPLEFT", b.hp, "BOTTOMLEFT"); b.pp:SetPoint("TOPRIGHT", b.hp, "BOTTOMRIGHT"); b.pp:SetHeight(math.max(pw, 1))
+  local x = math.max(5, 7 * k)
+  b.name:SetPoint("LEFT", b.hp, x, 0); b.name:SetPoint("RIGHT", b.hp, -x - fs * 3.2, 0); b.name:SetJustifyH("LEFT"); b.pct:SetPoint("RIGHT", b.hp, -x, 0)
+  b.pow:SetPoint("RIGHT", b.pp, -x + 1, 0); b.num:Hide(); b.lvl:Hide()
+  -- Dead, Offline, Elite: on the power bar, or over the name. Too low for that: only Dead, where the percent stands
+  b.wordLow = pw < 11 and c.h * k - pw < fs * 2 + 14 or nil
+  if pw >= 11 then b.word:SetPoint("LEFT", b.pp, x, 0) elseif b.wordLow then b.word:SetPoint("RIGHT", b.hp, -x, 0) else b.word:SetPoint("TOPLEFT", b.hp, x, -2) end
+  b.lead:SetPoint("TOPLEFT", b.body, 1, -1); b.mark:SetPoint("CENTER", b.body, "TOP", 0, 2); b.eye:SetPoint("CENTER", b.body, "TOPRIGHT", -13, 0)
+end
 -- which way: your choice for this bar, as far as its shape allows
 local function wayOf(b, id, def)
   local w = A.E.Get(kindOf(b), id, "to"); if not w then return def end
@@ -175,6 +201,7 @@ function F.Shape(b, c, style, right, k)
   if F.CURVES[style] then style = "quiet" end          -- (the others stay small and thin)
   b.c, b.style, b.right, b.curvy, b.hits = c, style, right, curvy, nil
   if not curvy then F.Curve(b.hp); F.Curve(b.pp) end
+  dressed(b, style == "solid")
   local w, h = c.w * k, c.h * k
   local big = c.pic ~= "none" and style ~= "quiet"
   local face = style == "face" and big
@@ -216,6 +243,7 @@ function F.Shape(b, c, style, right, k)
   local au, side = c.aura * k, right and "RIGHT" or "LEFT"
   b.auraBox:SetSize(math.max(1, c.auraMax * (au + 2)), math.max(1, au + (au > 0 and 4 + math.max(10 * k, au - 4 * k) or 0))); b.auraBox:SetPoint("BOTTOM" .. side, b, "TOP" .. side, 0, (style == "side" and 6 or 26) * k); b.auraBox:SetShown(c.aura > 0)
   if curvy then curved(b, c, curvy, right, k, fs, ch) end
+  if b.solid then b.name:SetFont(U.NameFont(), fs, "OUTLINE"); b.pow:SetFont(U.BOLD, math.max(8, math.min(fs - 2, A.Round(pw))), "OUTLINE"); solid(b, c, right, k, fs, off, pw) end
   -- which way they fill, and what is hung on the end of the health bar
   local side = curvy and (b.hp.curve == "HORIZONTAL" and "right" or "up") or back and "left" or "right"
   local way = wayOf(b, "hp", side); F.Run(b.hp, way); F.Run(b.pp, wayOf(b, "pp", side))
@@ -225,8 +253,9 @@ function F.Shape(b, c, style, right, k)
   -- the power bar can be shorter or longer than the health bar
   local pl = style == "quiet" and w or w - off - (face and 14 * k or 0); b.ppLong = pl / k
   local len = not curvy and A.E.Get(kindOf(b), "pp", "len")
-  if len then b.pp:ClearAllPoints(); if style == "quiet" then b.pp:SetPoint("BOTTOM" .. near, b) else b.pp:SetPoint("TOP" .. near, b.hp, "BOTTOM" .. near, 0, -2) end b.pp:SetSize(math.max(pl * len, 4), math.max(pw, 1)) end
-  b.hpLine:SetShown(not curvy); b.ppLine:SetShown(not curvy)
+  if len then b.pp:ClearAllPoints(); if style == "quiet" then b.pp:SetPoint("BOTTOM" .. near, b) else b.pp:SetPoint("TOP" .. near, b.hp, "BOTTOM" .. near, 0, b.solid and 0 or -2) end b.pp:SetSize(math.max(pl * len, 4), math.max(pw, 1)) end
+  local function line(id) return not curvy and (not b.solid or (A.E.Get(kindOf(b), id, "edge") or 0) > 0 or A.E.Get(kindOf(b), id, "ec") ~= nil) end          -- (Solid has one line round both, unless you want one)
+  b.hpLine:SetShown(line("hp")); b.ppLine:SetShown(line("pp"))
   overlay(b.low, b.hp, "bad", 0.8); overlay(b.hit, b.hp, "gold", 0.45)
   if A.db.beat then b.low.g:Play() else b.low.g:Stop() end
   A:Fit(b, b.key:find("^boss") and "boss" or b.key, k)
@@ -243,15 +272,16 @@ function F.Colour(b)
   local hex, word = hexOf(u)
   if P(UnitIsConnected(u), true) == false then hex, word = GREY, "Offline" end
   if P(UnitIsDeadOrGhost(u), false) then word = P(UnitIsGhost and UnitIsGhost(u), false) and "Ghost" or "Dead"; end
-  if b.style == "quiet" or A.db.dark then b.hp:SetStatusBarColor(0.2, 0.21, 0.22); if b.style == "quiet" then local r, g, bl = U.Hex(hex); b.hp:SetStatusBarColor(r * 0.85, g * 0.85, bl * 0.85) end b.name:SetTextColor(U.Hex(hex)) else local r, g, bl = U.Hex(hex); b.hp:SetStatusBarColor(r * 0.82, g * 0.82, bl * 0.82); b.name:SetTextColor(1, 1, 1) end
+  if b.style == "quiet" or A.db.dark then b.hp:SetStatusBarColor(0.2, 0.21, 0.22); if b.style == "quiet" then local r, g, bl = U.Hex(hex); b.hp:SetStatusBarColor(r * 0.85, g * 0.85, bl * 0.85) end b.name:SetTextColor(U.Hex(hex)) else local r, g, bl = U.Hex(hex); local q = b.solid and 0.7 or 0.82; b.hp:SetStatusBarColor(r * q, g * q, bl * q); b.name:SetTextColor(1, 1, 1) end
   if b.hex ~= hex then b.hex = hex; A.E.Hue(b) end
   local kind = P(UnitClassification and UnitClassification(u), "normal")
   local rare, elite = kind == "rare" or kind == "rareelite", kind == "elite" or kind == "rareelite"
   local boss = kind == "worldboss" or b.key:find("^boss")
   local w = word or (boss and "Boss" or rare and elite and "Rare elite" or rare and "Rare" or elite and "Elite") or ""
+  if b.solid and b.wordLow and word ~= "Dead" and word ~= "Ghost" then w = "" end
   b.word:SetText(w); b.word:SetTextColor(U.Hex((word == "Dead" or word == "Ghost") and "ff5c4d" or word and "a6a6a6" or rare and "c7c7cf" or "f0c060"))
   local e = not word and (boss or elite) and "gold" or not word and rare and "c7c7cf" or "foot"
-  b.hpLine:Key(e); b.pic.line:Key(e)
+  b.hpLine:Key(e); b.pic.line:Key(e); b.body.e:Key(e == "foot" and "000000" or e)
   local lv = P(UnitLevel(u)); b.lvl:SetText(lv and (lv > 0 and lv or "??") or "")
 end
 function F.Name(b) local n = UnitName(b.unit); if A.hub.nameOf then n = A.hub.nameOf(b.unit, n) or n end b.name:SetText(cut(b, n)) end
@@ -273,8 +303,8 @@ function F.Power(b)
   if b.c.pw <= 0 then return end
   local t = P(UnitPowerType(u), 0)
   local v = UnitPower(u, t)
-  b.pp:SetMinMaxValues(0, UnitPowerMax(u, t)); b.pp:SetValue(v); b.pp:SetStatusBarColor(U.Hex(PCOL[t] or PCOL[0]))
-  write(b.pow, A.db.numbers and (b.curvy or b.c.pw >= 11) and says(b, "pow", "num") or "none", function() return v end, function() return UnitPowerMax(u, t) end, function() return UnitPowerMissing(u, t) end, function() percent(u); return UnitPowerPercent(u, t, false, hundred) end)
+  b.pp:SetMinMaxValues(0, UnitPowerMax(u, t)); b.pp:SetValue(v); b.pp:SetStatusBarColor(U.Hex(b.solid and t == 0 and DEEP or PCOL[t] or PCOL[0]))
+  write(b.pow, A.db.numbers and (b.curvy or b.c.pw >= 11) and says(b, "pow", b.solid and t == 0 and "line" or "num") or "none", function() return v end, function() return UnitPowerMax(u, t) end, function() return UnitPowerMissing(u, t) end, function() percent(u); return UnitPowerPercent(u, t, false, hundred) end)
 end
 -- a 3D figure does not fade with the frame it stands in: it is told itself, and put away when nothing of it is left
 local function dressModel(b) b.model:SetPortraitZoom(1); if A.db.turn then b.model:SetFacing(b.right and -0.35 or 0.35) end end
@@ -411,11 +441,11 @@ function F.Example(b)
   local hex = e[2] and U.ClassHex(e[2]) or e.green and "4fb85a" or "c8483c"
   local r, g, bl = U.Hex(hex)
   local names = b.style == "quiet" or A.db.dark
-  if A.db.dark and b.style ~= "quiet" then b.hp:SetStatusBarColor(0.2, 0.21, 0.22) else b.hp:SetStatusBarColor(r * 0.82, g * 0.82, bl * 0.82) end
-  b.name:SetTextColor(names and r or 1, names and g or 1, names and bl or 1); b.hex = hex; A.E.Hue(b); b.name:SetText(cut(b, e[1])); b.hp:SetMinMaxValues(0, 1); b.hp:SetValue(e[3]); b.pp:SetValue(e[4]); b.pp:SetStatusBarColor(U.Hex(b.key == "targettarget" and PCOL[1] or PCOL[0]))
+  if A.db.dark and b.style ~= "quiet" then b.hp:SetStatusBarColor(0.2, 0.21, 0.22) else local q = b.solid and 0.7 or 0.82; b.hp:SetStatusBarColor(r * q, g * q, bl * q) end
+  b.name:SetTextColor(names and r or 1, names and g or 1, names and bl or 1); b.hex = hex; A.E.Hue(b); b.name:SetText(cut(b, e[1])); b.hp:SetMinMaxValues(0, 1); b.hp:SetValue(e[3]); b.pp:SetValue(e[4]); b.pp:SetStatusBarColor(U.Hex(b.key == "targettarget" and PCOL[1] or b.solid and DEEP or PCOL[0]))
   local function ex(t, id, def, share, all) local n = math.floor(share * all + 0.5); write(t, says(b, id, def), function() return tostring(n) end, function() return tostring(all) end, function() return tostring(all - n) end, function() return share * 100 end) end
-  ex(b.pct, "pct", "pct", e[3], 2400); ex(b.num, "num", A.db.numbers and "num" or "none", e[3], 2400); ex(b.pow, "pow", A.db.numbers and "num" or "none", e[4], 3000); if not A.db.numbers then b.num:SetText(""); b.pow:SetText("") end b.lvl:SetText(e[5]); b.word:SetText(e[6] or ""); b.word:SetTextColor(U.Hex("f0c060"))
-  local line = e[6] and "gold" or "foot"; b.hpLine:Key(line); b.pic.line:Key(line)
+  ex(b.pct, "pct", "pct", e[3], 2400); ex(b.num, "num", A.db.numbers and "num" or "none", e[3], 2400); ex(b.pow, "pow", A.db.numbers and (b.solid and "line" or "num") or "none", e[4], 3000); if not A.db.numbers then b.num:SetText(""); b.pow:SetText("") end b.lvl:SetText(e[5]); b.word:SetText(not (b.solid and b.wordLow) and e[6] or ""); b.word:SetTextColor(U.Hex("f0c060"))
+  local line = e[6] and "gold" or "foot"; b.hpLine:Key(line); b.pic.line:Key(line); b.body.e:Key(e[6] and "gold" or "000000")
   if b.pic:IsShown() then b.flat:SetShown(b.c.pic ~= "3d"); figure(b, b.c.pic, "player"); if b.c.pic == "3d" then elseif e[2] and b.c.pic == "class" then b.flat:SetAtlas("classicon-" .. e[2]:lower()) else SetPortraitTexture(b.flat, "player") end end
   b.eye:SetAlpha(A.db.eye and b.key == "target" and 1 or 0); b.heal:SetMinMaxValues(0, 1); b.heal:SetValue(A.db.heals and b.key == "player" and 0.12 or 0); b.wall:SetValue(0); U.Clip(b.wall:GetStatusBarTexture(), b.hp)
   b.low:SetAlpha(b.key:find("^boss") and A.db.last >= 31 and 1 or 0)

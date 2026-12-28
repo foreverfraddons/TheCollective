@@ -624,3 +624,5 @@ function W.Press(b, btn)
   local t = b:GetAttribute("type" .. s) or b:GetAttribute("type"); if t == "click" then local d = b:GetAttribute("clickbutton" .. s) or b:GetAttribute("clickbutton"); d:GetScript("OnClick")(d, btn) end
   if post then post(b, btn) end for _, fn in ipairs(b._hooks and b._hooks.PostClick or {}) do fn(b, btn) end
 end
+
+function GetLocale() return "enUS" end

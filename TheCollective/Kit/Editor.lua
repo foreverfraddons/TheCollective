@@ -78,7 +78,7 @@ local function fit(p, v, k)
       if wf ~= f or not near(wz, z) or wl ~= fl then if not r:SetFont(wf, wz, wl) then r:SetFont(m.f, wz, wl) end end
       if s ~= 1 or v.face or v.line then local a, b, c = r:GetFont(); m.tOurs = { a, b, c or "" } else m.tOurs = nil end
     end
-    if v.shade or m.shade then if not m.shade then local a, b = r:GetShadowOffset(); m.shade = { a or 0, b or 0 } end if v.shade then r:SetShadowOffset(1.5, -1.5); r:SetShadowColor(0, 0, 0, 0.9) else r:SetShadowOffset(m.shade[1], m.shade[2]); m.shade = nil end end
+    if v.shade or m.shade then if not m.shade then local a, b = r:GetShadowOffset(); m.shade = { a or 0, b or 0 } end if v.shade then r:SetShadowOffset(1.5, -1.5); r:SetShadowColor(0, 0, 0, 0.9) else r:SetShadowOffset(r.dropped and 1 or 0, r.dropped and -1 or 0); m.shade = nil end end
     if #at > 1 and v.side then m.j = m.j or r:GetJustifyH(); hold(r, "SetJustifyH", v.side) elseif m.j then hold(r, "SetJustifyH"); r:SetJustifyH(m.j); m.j = nil end
   elseif r.SetScale and r:GetObjectType() ~= "Texture" then          -- (done above)
   elseif s ~= 1 or m.wOurs then local w, h = r:GetSize(); if not near(w, m.wOurs) or not near(h, m.hOurs) then m.w, m.h = w, h end r:SetSize(m.w * s, m.h * s); if s ~= 1 then m.wOurs, m.hOurs = r:GetSize() else m.wOurs, m.hOurs = nil, nil end end

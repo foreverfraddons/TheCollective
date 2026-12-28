@@ -14,6 +14,7 @@ end
 local function dress(a, x)
   if type(x) ~= "table" then return end
   for path, v in pairs(x.v or {}) do a:Set(path, A.Copy(v)) end
+  if x.v and next(x.v) and a.Missing then for path in pairs(a.Missing(x.v)) do local d = a.cfg.defaults; for k in path:gmatch("[^%.]+") do d = type(d) == "table" and d[tonumber(k) or k] end if d ~= nil then a:Set(path, A.Copy(d)) end end end          -- (saved before a setting existed)
   a.db.pos, a.db.ties = A.Copy(x.pos or {}), A.Copy(x.ties or {}); a.db.look = x.look or "custom"; a.Tidy(a.db)
   if a.cfg.check then A.Try(a.cfg.check, a.db) end
   for key, p in pairs(a.pieces or {}) do if p.o.back and not a.db.pos[key] then local knows; for _, k in ipairs(p.o.keep or {}) do if x.v and x.v[k] ~= nil then knows = true end end if not knows then p.o.back() end end end          -- (saved before a piece could stand on its own)
@@ -365,6 +366,7 @@ local function plan(id)
         end end
         add("text", look == "arcs" and x + d * 20 or 0, look == "arcs" and -172 or far and 185 or -172, who == "player" and "You" or "Your target", "text")
       end
+    elseif look == "solid" then add("round", x, y + 8, 210, 62, c); add("box", x, y - 31, 206, 16, MANA); add("text", x - 60, y + 8, who == "player" and "You" or "Target", "text")
     elseif look == "quiet" then add("box", x, y - 8, 240, 20, c); add("box", x, y - 25, 240, 7, MANA); add("text", x + d * 64, y + 24, who == "player" and "You" or "Your target", "text")
     else add("round", x + d * 115, y, 66, 66, who == "player" and "6f86a8" or "9a6a5a"); add("dot", x + d * 115, y + 10, 28, 28, "e2c4a2"); add("box", x - d * 33, y + 9, 226, 44, c); add("box", x - d * 33, y - 25, 226, 14, MANA); add("text", x + d * 70, y + 58, who == "player" and "You" or "Your target", "text") end
   end

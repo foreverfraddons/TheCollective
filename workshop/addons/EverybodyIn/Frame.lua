@@ -21,10 +21,20 @@ function F.Dress(b)
   for _, q in ipairs({ { "hp", "Health bar", b.hp, { noMove = true, noSize = true, bar = true } }, { "name", "Name", b.name, { text = true } }, { "pct", "Percent", b.pct, { text = true } }, { "state", "Dead, offline...", b.state, { text = true } }, { "role", "Role", b.role }, { "lead", "Leader star", b.lead }, { "mark", "Raid mark", b.mark }, { "sign", "Ready check", b.sign }, { "pp", "Power bar", b.pp, { noSize = true, bar = true } } }) do A:Part(b, q[1], q[2], q[3], q[4]) end
   raise(b)
 end
--- c = layout of this size: look bars / seats / calm, w, h ...
+-- what only the look Solid has: put on, and taken off again
+local CROWN = "Interface\\GroupFrame\\UI-Group-LeaderIcon"
+local function dressed(b, on)
+  if not on and not b.solid then return end
+  b.solid = on or nil
+  U.OwnTex(b.hp, on and "matte" or nil); U.OwnTex(b.pp, on and "matte" or nil)
+  for _, t in ipairs({ b.name, b.pct, b.state }) do U.Drop(t, on) end
+  b.line:Key(on and "000000" or "foot"); b.mine.e:Key(on and "f2f2f2" or "accent")
+  if on then b.lead:SetTexture(CROWN); U.Wear(b.lead, "ffffff", 1, "tint"); b.lead:SetSize(13, 13) else b.lead:SetTexture(U.M .. "star"); U.Wear(b.lead, "gold", 1, "tint"); b.lead:SetSize(10, 10) end
+end
+-- c = layout of this size: look bars / seats / calm / solid, w, h ...
 function F.Shape(b, c, k)
   k = k or 1
-  b.c = c
+  b.c = c; dressed(b, c.look == "solid")
   local w, h = c.w * k, c.h * k
   local pw = c.power and math.max(2, math.floor(h * 0.12)) or 0
   b.hp:ClearAllPoints(); b.hp:SetPoint("TOPLEFT"); b.hp:SetPoint("BOTTOMRIGHT", 0, pw)
@@ -39,6 +49,13 @@ function F.Shape(b, c, k)
     b.name:SetPoint("LEFT", b.hp, c.role and h < 48 * k and rs + 3 or 3, 5 * k); b.name:SetPoint("RIGHT", b.hp, -3, 5 * k); b.name:SetJustifyH("CENTER")
     b.pct:SetPoint("BOTTOM", b.hp, 0, 3 * k); b.state:SetPoint("BOTTOM", b.hp, 0, 3 * k)
     b.role:SetPoint("TOPLEFT", 2, -2); b.lead:SetPoint("TOPRIGHT", -2, -2); b.mark:SetPoint("TOP", 0, 5)
+  elseif b.solid then          -- (level and name in the corner, the role under it, the rest stays empty)
+    b.name:SetFont(U.NameFont(), fs, "OUTLINE"); b.pct:SetFont(U.BOLD, math.max(8, fs - 1), "OUTLINE")
+    local low = h - pw < fs * 2 + 8          -- (too low for two lines: everything on one)
+    if low then b.name:SetPoint("LEFT", b.hp, 4, 0); b.name:SetPoint("RIGHT", b.hp, -4, 0) else b.name:SetPoint("TOPLEFT", b.hp, 4 * k, -4 * k); b.name:SetPoint("RIGHT", b.hp, -4, 0) end
+    b.name:SetJustifyH("LEFT"); rs = A.Clamp(h * 0.3, 9 * k, 16 * k)
+    b.pct:SetPoint(low and "RIGHT" or "BOTTOMRIGHT", b.hp, -4, low and 0 or 4 * k); b.state:SetPoint(low and "RIGHT" or "BOTTOMRIGHT", b.hp, -4, low and 0 or 4 * k)
+    if low then b.role:SetPoint("BOTTOMRIGHT", b.hp, 0, 0) else b.role:SetPoint("BOTTOMLEFT", b.hp, 0, 0) end b.lead:SetPoint("CENTER", b, "TOPLEFT", 6, 2); b.mark:SetPoint("CENTER", b, "TOP", 0, 0)
   else
     b.name:SetPoint("LEFT", b.hp, c.role and 20 * k or 6, 0); b.name:SetPoint("RIGHT", b.hp, -46 * k, 0); b.name:SetJustifyH("LEFT")
     b.pct:SetPoint("RIGHT", b.hp, -5, 0); b.state:SetPoint("RIGHT", b.hp, -5, 0)
@@ -59,20 +76,20 @@ function F.Colour(b)
   local hex = classHex(u)
   if P(UnitIsConnected(u), true) == false then hex = GREY end
   if c.look == "calm" then b.hp:SetStatusBarColor(0.13, 0.135, 0.14); b.name:SetTextColor(U.Hex(hex))
-  else local r, g, bl = U.Hex(hex); b.hp:SetStatusBarColor(r * 0.82, g * 0.82, bl * 0.82); b.name:SetTextColor(1, 1, 1) end
+  else local r, g, bl = U.Hex(hex); local q = b.solid and 0.76 or 0.82; b.hp:SetStatusBarColor(r * q, g * q, bl * q); b.name:SetTextColor(1, 1, 1) end
 end
 function F.Health(b)
   local u = b.unit
   if not u then return end
   b.hp:SetMinMaxValues(0, UnitHealthMax(u)); b.hp:SetValue(UnitHealth(u))
-  if b.word then b.pct:SetText("") elseif A.db.percent then b.pct:SetFormattedText("%.0f%%", percent(u)) else b.pct:SetText("") end
+  if b.word then b.pct:SetText("") elseif A.db.percent and b.c and b.c.pct then b.pct:SetFormattedText("%.0f%%", percent(u)) else b.pct:SetText("") end
 end
 local PCOL = { [0] = "4f8fe8", [1] = "d8483c", [2] = "d88a3c", [3] = "f0d23c" }
 function F.Power(b)
   local u = b.unit
   if not (u and b.c and b.c.power) then return end
   local t = P(UnitPowerType(u), 0)
-  b.pp:SetMinMaxValues(0, UnitPowerMax(u, t)); b.pp:SetValue(UnitPower(u, t)); b.pp:SetStatusBarColor(U.Hex(PCOL[t] or PCOL[0]))
+  b.pp:SetMinMaxValues(0, UnitPowerMax(u, t)); b.pp:SetValue(UnitPower(u, t)); b.pp:SetStatusBarColor(U.Hex(b.solid and t == 0 and "006ac5" or PCOL[t] or PCOL[0]))
 end
 -- the word over the bar: offline, dead, summoned, being raised, far
 function F.State(b)
@@ -95,7 +112,8 @@ function F.Name(b)
   if not u then return end
   local n = UnitName(u)
   if A.hub.nameOf then n = A.hub.nameOf(u, n) or n end                -- (Stage Name covers names while you stream)
-  b.name:SetText(n)
+  local lv = b.c and b.c.lvl and P(UnitLevel(u), 0) or 0
+  if lv > 0 and type(n) ~= "nil" then b.name:SetFormattedText("%d %s", lv, n) else b.name:SetText(n) end
 end
 function F.Signs(b)
   local u, c = b.unit, b.c

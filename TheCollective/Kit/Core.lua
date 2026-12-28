@@ -213,6 +213,7 @@ function A:Look(id)
   for _, l in ipairs(A.cfg.looks) do if l.id == id then return l end end
 end
 -- a look only changes the settings it names, everything else stays yours
+function A.Missing(values) local o = {}; for path in pairs(A.lookKeys) do if path ~= "pos" and values[path] == nil then o[path] = true end end return o end
 function A:UseLook(id)
   local l = A:Look(id)
   local values = l and l.values or (A.sv.layouts[id])
@@ -221,6 +222,7 @@ function A:UseLook(id)
     local t, k = walk(A.db, path, true)
     t[k] = A.Copy(v)
   end
+  if not l then for path in pairs(A.Missing(values)) do local d, k = walk(A.cfg.defaults, path); local t, k2 = walk(A.db, path, true); if d then t[k2] = A.Copy(d[k]) end end end          -- (your own layout from before a setting existed: that one as it came)
   if values.pos then A.db.ties = A.Copy(values.ties or {}) end          -- (a look says where everything stands)
   A.db.look = id
   clean(A.db, A.cfg.defaults); tidy(A.db)

@@ -432,7 +432,7 @@ function U.Bar(parent, key, alpha)
 end
 -- a thin dark line round something on the game world
 -- ---------------------------------------------------------------- what a bar can look like: textures of ours, and those other addons share
-U.TEXTURES = { { "flat", "Flat" }, { "smooth", "Smooth" }, { "glass", "Glass" }, { "shine", "Shine" }, { "lit", "Edge light" }, { "brushed", "Brushed" }, { "grain", "Grain" }, { "stripes", "Stripes" }, { "blocks", "Blocks" } }
+U.TEXTURES = { { "flat", "Flat" }, { "smooth", "Smooth" }, { "matte", "Matte" }, { "glass", "Glass" }, { "shine", "Shine" }, { "lit", "Edge light" }, { "brushed", "Brushed" }, { "grain", "Grain" }, { "stripes", "Stripes" }, { "blocks", "Blocks" } }
 U.FONTS = { { "plain", "Overpass", U.FONT }, { "bold", "Overpass bold", U.BOLD }, { "game", "The game's", STANDARD_TEXT_FONT }, { "narrow", "Narrow", "Fonts\\ARIALN.TTF" } }
 local function shared() local L = rawget(_G, "LibStub"); if not L then return end local ok, m = pcall(L, "LibSharedMedia-3.0", true); return ok and m or nil end
 -- kind: "statusbar" or "font". The names other addons brought, as lines for a menu
@@ -445,6 +445,12 @@ function U.BarFile(v)
 end
 function U.FontFile(v) for _, x in ipairs(U.FONTS) do if x[1] == v then return x[3] end end return find("font", v) end
 U.WAYS = { right = { "HORIZONTAL", false }, left = { "HORIZONTAL", true }, up = { "VERTICAL", false }, down = { "VERTICAL", true } }
+-- the texture a look gives a bar; what somebody chose for it goes over that. nil: the plain one again
+function U.OwnTex(b, tex) if b.texOwn == tex or b.curve then return end b.texOwn = tex; b.texIs = U.BarFile(tex); b:GetStatusBarTexture():SetTexture(b.texIs) end
+-- the letters of a look with a drop shadow. Names: Overpass where people write with Latin letters, else the game's own font (never by the name itself: that can be hidden)
+function U.Drop(t, on) if on then t:SetShadowColor(0, 0, 0, 0.9); t:SetShadowOffset(1, -1); t.dropped = true elseif t.dropped then t.dropped = nil; t:SetShadowOffset(0, 0) end end
+local LATIN = { enUS = 1, enGB = 1, deDE = 1, frFR = 1, esES = 1, esMX = 1, ptBR = 1, itIT = 1 }
+function U.NameFont() return LATIN[GetLocale()] and U.BOLD or STANDARD_TEXT_FONT end
 -- v: tex, rnd (0 to 8), edge (0 to 3), ec, glow, back, bc, col, to. nil: as it came. line: the U.Edge round it; hue: a class colour for "class"; steer: the addon turns the bar itself
 function U.Skin(b, v, line, hue, steer)
   local t = b:GetStatusBarTexture()
@@ -456,7 +462,7 @@ function U.Skin(b, v, line, hue, steer)
     if b.shade then local r, g, bl = hex(ink(v.bc) or "080808"); b.shade:SetVertexColor(r, g, bl, v.back or 0.75) end
     return
   end
-  local file = U.BarFile(v.tex); if b.texIs ~= file then b.texIs = file; t:SetTexture(file) end
+  local file = U.BarFile(v.tex or b.texOwn); if b.texIs ~= file then b.texIs = file; t:SetTexture(file) end
   if v.rnd then U.Clip(b.back, b); U.Clip(t, b); U.OwnRound(b, v.rnd); b.mineRound = true elseif b.mineRound then b.mineRound = nil; U.OwnRound(b, nil); local h = b.inside; b:Within(h) end
   line = line or b.edge
   if not line and (v.edge or v.ec) then line = U.Edge(b, "foot", 1); line.made = true; b.edge = line end

@@ -92,6 +92,9 @@ spots = [[random.random() for _ in range(W // 2)] for _ in range(H // 2)]
 tex("grain", lambda x, v: 222 - 28 * v - 58 * spots[int(round(v * (H - 1))) // 2][x // 2] ** 2)
 tex("stripes", lambda x, v: (236 if ((x + v * (H - 1)) % 16) < 8 else 188) - 26 * v)
 tex("blocks", lambda x, v: 92 if x % 16 >= 14 else 244 - 44 * v)
+# matte: nearly even, with very soft clouds in it
+mr = random.Random(9); mc = Image.new("L", (16, 5)); mc.putdata([mr.randrange(256) for _ in range(80)]); mc = mc.resize((W, H), Image.BICUBIC); mp = mc.load()
+tex("matte", lambda x, v: 245 + 10 * mp[x, int(round(v * (H - 1)))] / 255)
 g = Image.new("L", (64, 64), 0); ImageDraw.Draw(g).rounded_rectangle((12, 12, 51, 51), 7, outline=255, width=4); g = g.filter(ImageFilter.GaussianBlur(4)).point(lambda v: min(255, int(v * 2.4)))
 i = Image.new("RGBA", (64, 64), (255, 255, 255, 0)); i.putalpha(g); i.save(os.path.join(bars, "soft.tga"))
 for n in (14, 16, 18, 20, 22, 26, 30): big(n, 1).save(os.path.join(bars, f"e{n}.tga"))
