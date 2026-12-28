@@ -8,6 +8,7 @@ local PARTS = { "Background", "SelectedTexture", "TabGlow", "HighlightTexture", 
 local MENU = { list = true, tiles = true }
 local SIDES = { beside = true, tuck = true, rail = true }
 G.MENU, G.SIDES = MENU, SIDES
+local LOOSE = { beside = true, tuck = true }          -- (these two can be dragged to any place; the others belong to the frame of the window)
 local O = {}; O.__index = O
 local function set(t, on) t:SetShown(on and true or false) end
 
@@ -41,16 +42,62 @@ local function skin(o, t, i)
   k.name = U.NameText(k, 13); k.name:SetWordWrap(false)
   t:HookScript("OnEnter", function() if o.on then o.hover = t; o:Looks() end end)
   t:HookScript("OnLeave", function() if o.hover == t then o.hover = nil; if o.on then o:Looks() end end end)
-  t:HookScript("OnMouseUp", function(_, b, inside) if o.on and b == "LeftButton" and inside ~= false then if MENU[o.style] and not o.demo then o:Open(false) end o:Looks() end end)
+  if not o.demo then t:RegisterForDrag("LeftButton"); t:HookScript("OnDragStart", function() if o.on then o:Drag() end end) end
+  t:HookScript("OnMouseUp", function(_, b, inside) if o.on and not o.demo and b == "RightButton" and IsShiftKeyDown() and LOOSE[o.style] then A:Set("pageAt", {}) return end if o.on and b == "LeftButton" and inside ~= false then if MENU[o.style] and not o.demo then o:Open(false) end o:Looks() end end)
   return k
 end
 -- which side has more room: the one towards the middle of the screen. Near the middle it stays where it is
 function O:Side()
+  local at = self:At(); if at then return at.side end
   if self.demo or not A.db.pageSwap then return "right" end
   local x = A.Spot(self.host); x = A.Plain(x)
   if not x then return self.side or "right" end
   if self.side and math.abs(x) < 25 then return self.side end
   return x > 0 and "left" or "right"
+end
+-- where you dragged them: the side they open to, and how far from their own place at that side
+function O:At()
+  local at = not self.demo and LOOSE[A.db.pageStyle] and A.db.pageAt; if at and (at.side == "left" or at.side == "right") and tonumber(at.x) and tonumber(at.y) then return at end
+end
+function O:Put()          -- (the two that can stand anywhere: only their place)
+  local L = self.side == "left"; local near, far = L and "RIGHT" or "LEFT", L and "LEFT" or "RIGHT"; local at = self.drag or self:At(); local x, y = at and at.x or 0, at and at.y or 0
+  if self.style == "tuck" then self.clip:ClearAllPoints(); self.clip:SetPoint("TOP" .. near, self.host, "TOP" .. far, x, y - 34 * self:Small())
+  elseif self.style == "beside" then for i, q in ipairs(self.list or {}) do local w = q.t:GetWidth(); local gap = 6 * self:Small(); q.t:ClearAllPoints(); q.t:SetPoint("TOP" .. near, self.host, "TOP" .. far, x + (L and -gap or gap), y - (i - 1) * (w + gap)) end end
+end
+-- drag one and all of them come along. While they hang on the mouse nothing of them can be hit, so letting go is never a click on a page
+function O:Drag()
+  if self.drag or not LOOSE[self.style] or not self.free() then return end
+  local at = self:At(); local function mouse() local s = self.host:GetEffectiveScale(); local x, y = GetCursorPosition(); return x / s, y / s end
+  local mx, my = mouse(); local bx, by = at and at.x or 0, at and at.y or 0
+  self.drag = { x = bx, y = by, side = self.side }
+  for _, q in ipairs(self.list) do q.t:SetHitRectInsets(9999, 9999, 9999, 9999) end
+  self.clip:SetScript("OnUpdate", nil); self:Raise()
+  self.box:SetScript("OnUpdate", function()
+    if not self.on or not self.free() then self:Drop(true) return end
+    if not IsMouseButtonDown("LeftButton") then self:Drop() return end
+    local x, y = mouse(); self.drag.x, self.drag.y = bx + x - mx, by + y - my; self:Put()
+  end)
+end
+function O:Drop(no)
+  local d = self.drag; self.drag, self.hover = nil, nil; self.box:SetScript("OnUpdate", nil)
+  if not d then return end
+  self.sign = nil
+  if no or not self.on then if self.on then A:Safe("pages", G.Refresh) end return end
+  -- they open away from the middle of the window; that can be the other side now
+  local w, e = A.Plain(self.host:GetWidth(), 0) or 0, self.style == "tuck" and self.peek or self.list[1] and self.list[1].t:GetWidth() + 12 or 0
+  local near = d.side == "left" and d.x or w + d.x          -- (their end at the window, from the window's left)
+  local side = near + (d.side == "left" and -e or e) / 2 < w / 2 and "left" or "right"
+  if side ~= d.side then near = near + (d.side == "left" and -e or e) end
+  local at = { side = side, x = A.Round(A.Clamp(side == "left" and near or near - w, -4000, 4000)), y = A.Round(A.Clamp(d.y, -4000, 4000)) }
+  if math.abs(at.x) < 12 then at.x = 0 end          -- (close to the edge: back on it; and at their own place: as they came)
+  if at.x == 0 and math.abs(at.y) < 12 then A.db.pageAt = {}; if self:Side() ~= side then A.db.pageAt = { side = side, x = 0, y = 0 } end else A.db.pageAt = at end
+  self:Refresh(); A:Changed("pageAt")
+end
+-- over the window's own parts when they stand somewhere on it
+function O:Raise()
+  if self.style ~= "tuck" and self.style ~= "beside" then return end
+  local top = (self.drag or self:At()) and math.min((self.host:GetFrameLevel() or 1) + 520, 9000)
+  for _, q in ipairs(self.list or {}) do q.t:SetFrameLevel(top or (q.t:GetParent():GetFrameLevel() or 1) + 2); q.k:SetFrameLevel(q.t:GetFrameLevel() + 1) end
 end
 local function title(o)          -- the window's name in the middle of its top edge: { left end, right end } from the window's left
   local t = o.titleText; local w = A.Plain(o.host:GetWidth(), 0) or 0; local n = t and A.Plain(t.GetUnboundedStringWidth and t:GetUnboundedStringWidth() or t:GetStringWidth(), 0) or 0
@@ -85,11 +132,11 @@ function O:Layout()
   end
   local n = math.max(#l, 1)
   if s == "beside" then
-    local w = A.Round(42 * z); local gap = 6 * self:Small()
-    for i, q in ipairs(l) do q.t:SetParent(self.box); q.t:SetSize(w, w); q.t:SetPoint("TOP" .. near, self.host, "TOP" .. far, L and -gap or gap, -(i - 1) * (w + gap)); face(q.k, colour, colour and w - 4 or A.Round(w * 0.55), "CENTER", q.k, "CENTER", 0, 0) end
+    local w = A.Round(42 * z)
+    for i, q in ipairs(l) do q.t:SetParent(self.box); q.t:SetSize(w, w); face(q.k, colour, colour and w - 4 or A.Round(w * 0.55), "CENTER", q.k, "CENTER", 0, 0) end
   elseif s == "tuck" then
     local h, w = A.Round(32 * z), A.Round(wide + 52 * z); self.peek, self.full, self.wide = A.Round(34 * z), w - 8, w
-    self.clip:ClearAllPoints(); self.clip:SetPoint("TOP" .. near, self.host, "TOP" .. far, 0, -34 * self:Small()); self.clip:SetSize(w, n * (h + 5)); local gap = 5 * self:Small()
+    self.clip:SetSize(w, n * (h + 5)); local gap = 5 * self:Small()
     for i, q in ipairs(l) do q.t:SetParent(self.clip); q.t:SetSize(w, h); q.y = -(i - 1) * (h + gap); face(q.k, colour, A.Round((colour and 22 or 19) * z), far, q.k, far, (L and 8 or -8) * z, 0); q.k.name:SetPoint(far, q.k, far, (L and 37 or -37) * z, 0) end
   elseif s == "rail" then
     local w = A.Round(38 * z); local h = (high - 2) / n
@@ -113,7 +160,7 @@ function O:Layout()
   for _, q in ipairs(l) do local par = q.t:GetParent(); q.t:SetFrameLevel(s == "bar" and top or (par:GetFrameLevel() or 1) + 2); q.k:SetFrameLevel(q.t:GetFrameLevel() + 1) end
   -- our background of the window takes the rail in, so both have one outline
   if self.coat then local w = s == "rail" and A.Round(38 * z) or 0; self.coat:ClearAllPoints(); self.coat:SetPoint("TOPLEFT", self.host, L and -w or 0, 0); self.coat:SetPoint("BOTTOMRIGHT", self.host, L and 0 or w, 0); if w > 0 then U.Clip(self.rail.bg, self.coat) end for _, q in ipairs(l) do for _, t in ipairs({ q.k.cut, q.k.mark }) do if w > 0 then U.Clip(t, self.coat) end U.NoClip(t, w == 0) end end end
-  self.list = l; self.box:Show(); self:Looks(true)
+  self.list = l; self:Put(); self:Raise(); self.box:Show(); self:Looks(true)
 end
 -- colours, names and the slide: on every change of the page or under the mouse
 function O:Looks(now)
@@ -129,7 +176,7 @@ function O:Looks(now)
     k.q = k.q or { e = k.edge, new = function() return k:CreateTexture(nil, "BORDER") end }; B.S.Lines(k.q, e or (on or lit) and "accent" or "line", (flat or s == "list" and not (ew and ew > 0)) and 0 or 1, ew, rnd)
     U.Wear(k.icon, (on or lit) and "accent" or "soft"); U.Wear(k.name, mine("lc") or (on or lit) and "text" or "soft"); k.pic:SetAlpha((on or lit) and 1 or 0.85)
     if s ~= "tuck" then set(k.name, s == "list" or s == "tiles") end
-    q.want = (on or over) and self.full or self.peek
+    q.want = over and self.full or self.peek          -- (the page you are on stays tucked in too: its colours say which it is)
   end
   if s == "bar" then self:Bar() elseif s == "tuck" then self:Slide(now) elseif MENU[s] then
     local q = self:Page(); local t = q and q.k.label or ""; local b = self.button; b.text:SetText(t); local w = math.max(A.Plain(b.text:GetStringWidth(), 0) or 0, 10) + 32; local _, right, all = title(self)
@@ -145,9 +192,10 @@ function O:Bar()
 end
 local function out(o, q, v)
   local L = o.side == "left"; q.at = v; set(q.k.name, v > o.peek + 6); q.t:ClearAllPoints(); q.t:SetPoint(L and "TOPRIGHT" or "TOPLEFT", o.clip, L and "TOPRIGHT" or "TOPLEFT", (L and 1 or -1) * (o.wide - v), q.y)
-  q.t:SetHitRectInsets(L and 0 or o.wide - v, L and o.wide - v or 0, 0, 0)          -- (the part under the window doesn't take clicks)
+  if not o.drag then q.t:SetHitRectInsets(L and 0 or o.wide - v, L and o.wide - v or 0, 0, 0) end          -- (the part under the window doesn't take clicks)
 end
 function O:Slide(now)
+  if self.drag then return end          -- (they hang on the mouse: nothing slides)
   if now then for _, q in ipairs(self.list) do out(self, q, q.want) end return end
   self.clip:SetScript("OnUpdate", function(c, dt)
     local busy
@@ -155,15 +203,16 @@ function O:Slide(now)
     if not busy then c:SetScript("OnUpdate", nil) end
   end)
 end
-function O:Sign() local d = A.db; local ids = ""; for i, t in ipairs(self.tabs) do if t:IsShown() then ids = ids .. i end end return table.concat({ tostring(mine("s")), tostring(mine("face")), tostring(mine("line")), tostring(mine("shade")), tostring(mine("side")), d.pageStyle, tostring(d.pageColour), d.pageSize, self:Side(), ids, A.Round(A.Plain(self.host:GetWidth(), 0) or 0), A.Round(A.Plain(self.host:GetHeight(), 0) or 0) }, "|") end
+function O:Sign() local d = A.db; local ids = ""; for i, t in ipairs(self.tabs) do if t:IsShown() then ids = ids .. i end end return table.concat({ tostring(mine("s")), tostring(mine("face")), tostring(mine("line")), tostring(mine("shade")), tostring(mine("side")), d.pageStyle, tostring(d.pageColour), d.pageSize, self:Side(), self:At() and self:At().x or "", self:At() and self:At().y or "", ids, A.Round(A.Plain(self.host:GetWidth(), 0) or 0), A.Round(A.Plain(self.host:GetHeight(), 0) or 0) }, "|") end
 function O:Refresh()
+  if self.drag then return end
   self.was = self.was or {}; self.on = true
   local s = self:Sign(); if s ~= self.sign then self.sign = s; self:Layout() else self:Looks() end
 end
 -- back to the game: its parents, sizes, places and pictures
 function O:Give()
   if not self.on then return end
-  self.on, self.sign, self.hover, self.list = nil, nil, nil, nil; self.menu:Hide(); self.box:Hide(); self.clip:SetScript("OnUpdate", nil)
+  self:Drop(true); self.on, self.sign, self.hover, self.list = nil, nil, nil, nil; self.menu:Hide(); self.box:Hide(); self.clip:SetScript("OnUpdate", nil)
   local prev
   for _, t in ipairs(self.tabs) do
     local w = self.was[t]
@@ -177,14 +226,16 @@ end
 
 -- ---------------------------------------------------------------- the lines to choose with: on their own page, and in the editor under "Tabs" of the character window
 G.LINES = { { "choice", "pageStyle", "Where the buttons are", G.STYLES }, { "slider", "pageSize", "Size of the buttons", 80, 140, 5, function(v) return v .. "%" end, show = function() return A.db.pageStyle ~= "bar" end }, { "toggle", "pageSwap", "Swap sides by themselves", hint = "They stand on the side towards the middle of the screen. Off: always on the right.", show = function() return SIDES[A.db.pageStyle] end }, { "toggle", "pageColour", "Icons in colour", hint = "The game's own pictures. Off: plain icons that match the window.", show = function() return A.db.pageStyle ~= "rail" and A.db.pageStyle ~= "bar" end } }
+local BACK = { "button", function() A:Set("pageAt", {}) end, "Back to their own place", "Put back", hint = "Drag one of the buttons and all of them come along. Shift and right-click one also puts them back.", show = function() return LOOSE[A.db.pageStyle] end }
+table.insert(G.LINES, BACK)
 G.PAGE = { name = "Character pages", { "text", "The buttons for Character, Reputation, Skills, PvP, Currency and Statistics. They work in every one of these places. You find the same in the editor: Character, then Tabs." }, unpack(G.LINES) }
 -- (in the editor all six are in sight at once; a second click on one puts them beside the window again)
 local SHORT = { beside = "Beside", tuck = "Tucked under", rail = "Rail", bar = "Title bar", list = "Menu", tiles = "Menu, tiles" }
 local six = {}; for i, s in ipairs(G.STYLES) do six[i] = { s[1], SHORT[s[1]], STANDARD_TEXT_FONT } end
-G.EDIT = { { "tiles", { function() return A.db.pageStyle end, function(v) A:Set("pageStyle", v == "own" and "beside" or v) end }, "font", six, alone = true }, G.LINES[2], G.LINES[3], G.LINES[4] }
-local KEYS = { "pageStyle", "pageSize", "pageSwap", "pageColour" }
+G.EDIT = { { "tiles", { function() return A.db.pageStyle end, function(v) A:Set("pageStyle", v == "own" and "beside" or v) end }, "font", six, alone = true }, G.LINES[2], G.LINES[3], G.LINES[4], BACK }
+local KEYS = { "pageStyle", "pageSize", "pageSwap", "pageColour", "pageAt" }
 function G.Now() local o = {}; for i, k in ipairs(KEYS) do o[i] = { k, A.db[k] } end return o end
-function G.Wipe() for _, k in ipairs(KEYS) do A.db[k] = A.cfg.defaults[k] end A:Changed("pageStyle") end
+function G.Wipe() for _, k in ipairs(KEYS) do A.db[k] = A.Copy(A.cfg.defaults[k]) end A:Changed("pageStyle") end
 -- a drawn window with the six buttons, to look at
 local NAMES = { "Character", "Reputation", "Skills", "PvP", "Currency", "Statistics" }
 local ART = { "INV_Misc_Head_Orc_01", "INV_SideTab_Reputation2_c60", "Ability_Racial_JackofAllTrades", "INV_SideTab_Honor_Horde_c60", "INV_SideTab_Currency_c60", "INV_SideTab_Stats_c60" }
@@ -206,7 +257,7 @@ function G.Take(f, st)
   local m = f.ModeTabs; local tabs = type(m) == "table" and m.Tabs
   if type(tabs) ~= "table" or not tabs[1] then return end
   if not real then
-    real = G.New(f, tabs, { coat = st.coat, titleText = f.TitleContainer and f.TitleContainer.TitleText }); G.real = real
+    real = G.New(f, tabs, { coat = st.coat, titleText = f.TitleContainer and f.TitleContainer.TitleText, free = free }); G.real = real
     -- the game lines its buttons up anew when one of them comes or goes, and marks the page you are on
     if f.UpdateTabLayout then hooksecurefunc(f, "UpdateTabLayout", function() if real.on then real.sign = nil; if free() then A.Try(real.Refresh, real) else A:Safe("pages", G.Refresh) end end end) end
     if f.SetSelectedModeTabByFrame then hooksecurefunc(f, "SetSelectedModeTabByFrame", function() if real.on then A.Try(real.Looks, real) end end) end

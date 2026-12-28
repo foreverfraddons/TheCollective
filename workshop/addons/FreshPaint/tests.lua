@@ -167,7 +167,7 @@ for _, side in ipairs({ "right", "left" }) do
     for i, t in ipairs(tabs) do
       local l, q, top, bot = X(t); assert(t.Background:GetAlpha() == 0 and t.Icon:GetAlpha() == 0, "the game's own drawing")
       if s[1] == "beside" then assert(side == "right" and l >= fr and l < fr + 10 or side == "left" and q <= fl and q > fl - 10, "beside " .. i)
-      elseif s[1] == "tuck" then local seen = side == "right" and q - fr or fl - l; assert(i == 1 and seen > 80 or i > 1 and seen > 20 and seen < 60, "tucked " .. i .. " " .. seen)
+      elseif s[1] == "tuck" then local seen = side == "right" and q - fr or fl - l; assert(seen > 20 and seen < 60, "tucked " .. i .. " " .. seen)
       elseif s[1] == "rail" then assert(side == "right" and math.abs(l - fr) < 2 or side == "left" and math.abs(q - fl) < 2, "rail"); if i == 6 then assert(math.abs(bot - fb) < 3, "to the bottom") end
       elseif s[1] == "bar" then assert(l >= fl and q < fr and top <= ft and bot > ft - 24, "title bar") else assert(not t:IsVisible(), "menu closed") end
     end
@@ -176,7 +176,18 @@ for _, side in ipairs({ "right", "left" }) do
 end
 -- names and the slide under the mouse
 A:Set("pageStyle", "tuck"); W.Wait(0.2); W.Run(tabs[4], "OnEnter"); W.Wait(1); local fl = X(f); local l = X(tabs[4]); assert(fl - l > 80, "slides out " .. fl - l); W.Run(tabs[4], "OnLeave"); W.Wait(1); l = X(tabs[4]); assert(fl - l < 60, "and back"); assert(r.clip:GetScript("OnUpdate") == nil, "rests")
-A:Set("pageSwap", false); W.Wait(0.2); assert(r.side == "right"); A:Set("pageSwap", true)
+A:Set("pageSwap", false); W.Wait(0.2); assert(r.side == "right"); A:Set("pageSwap", true); W.Wait(0.2)
+assert(A.UI.Worn(tabs[1].hub or r.skins[tabs[1]].bg) == "chosen" and A.UI.Worn(r.skins[tabs[2]].bg) ~= "chosen", "tucked in, still lit")
+-- dragged: all of them come, letting go is no click, they open away from the window, and they stay when it is opened again
+IsMouseButtonDown = function() return W.held == true end
+local function drag(dx, dy) local k = f:GetEffectiveScale(); W.cursor = { 900, 500 }; W.held = true; W.Run(tabs[2], "OnDragStart"); W.Wait(0.1); W.cursor = { 900 + dx * k, 500 + dy * k }; W.Run(tabs[2], "OnLeave"); W.Wait(0.2); assert(r.drag and tabs[2]:GetHitRectInsets() == 9999, "nothing of it can be hit"); W.held = false; W.Wait(0.3) end
+for _, s in ipairs({ "tuck", "beside" }) do
+  A:Set("pageStyle", s); W.Wait(0.3); local a1, a2, at = X(tabs[2]); drag(-120, -60); local b1, b2, bt = X(tabs[2]); assert(math.abs(b1 - a1 + 120) < 2 and math.abs(bt - at + 60) < 2, s .. " " .. b1 - a1 .. " " .. bt - at); assert(A.db.pageAt.x == -120 and A.db.pageAt.side == "left" and r.box:GetScript("OnUpdate") == nil)
+  f:Hide(); W.Wait(0.1); f:Show(); W.Wait(0.7); assert(math.abs(X(tabs[2]) - b1) < 2, "stays")
+  local fl, fr = X(f); drag(fr - fl + 300, 0); assert(A.db.pageAt.side == "right", "the other side"); W.Run(tabs[2], "OnEnter"); W.Wait(0.6); local _, q = X(tabs[2]); assert(q > fr, "opens outwards"); W.Run(tabs[2], "OnLeave"); W.Wait(0.6)
+  IsShiftKeyDown = function() return true end; W.Run(tabs[2], "OnMouseUp", "RightButton", true); IsShiftKeyDown = function() return false end; W.Wait(0.4); assert(next(A.db.pageAt) == nil); assert(math.abs(X(tabs[2]) - a1) < 2, "put back"); drag(5, 6); assert(next(A.db.pageAt) == nil, "a little is nothing")
+end
+W.held = true; W.Run(tabs[2], "OnDragStart"); W.Wait(0.1); A:Set("w.character", false); W.Wait(0.4); assert(not r.drag and tabs[2]:GetParent() == f.ModeTabs); W.held = false; A:Set("w.character", true); W.Wait(0.4)
 -- one button goes, the game lines them up anew: ours again at once, also in a fight
 A:Set("pageStyle", "rail"); W.Wait(0.2); local h = tabs[1]:GetHeight(); W.Fight(true); tabs[5]:Hide(); f:UpdateTabLayout(); W.Wait(0.1); assert(tabs[1]:GetHeight() > h and tabs[1]:GetParent() == r.rail, "five buttons"); W.Fight(false); tabs[5]:Show(); f:UpdateTabLayout(); W.Wait(0.2)
 local st = A.B.known[f]; local n = #st.ours; W.Wait(1.2); assert(#st.ours == n and not st.seen[tabs[1]], "the brush leaves them alone")

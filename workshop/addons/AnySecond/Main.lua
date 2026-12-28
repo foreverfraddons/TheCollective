@@ -11,7 +11,7 @@ local NAMES = { { "main", "Main" }, { "util", "Utility" }, { "buffs", "Buffs" },
 local function group(size, per, kind) return { size = size, per = per, kind = kind or "icons", hide = false, w = 200 } end
 local function setup() return { main = {}, util = {}, buffs = {}, extra = { { t = "slot", id = 13 }, { t = "slot", id = 14 } }, bars = {} } end
 local defaults = {
-  style = "rows", when = "always", rest = 45, ready = "flash", readyColour = "ffd75e", sound = "none", calm = false, short = 3, numbers = true, grey = true, count = true, gapLess = true, back = true, span = 15,
+  style = "rows", click = false, when = "always", rest = 45, ready = "flash", readyColour = "ffd75e", sound = "none", calm = false, short = 3, numbers = true, grey = true, count = true, gapLess = true, back = true, span = 15,
   g = { main = group(40, 10), util = group(30, 12), buffs = group(30, 12), extra = group(30, 6), bars = group(20, 1, "bars") },
   setups = { ["First"] = setup() }, sounds = {}, setup = "First", filled = false, now = "main", runW = 420, wingW = 170,
 }
@@ -109,24 +109,24 @@ local function flash(f)
 end
 
 -- ---------------------------------------------------------------- the holders
-local function holder(k, label, x, y) local f = CreateFrame("Frame", nil, UIParent); f:SetFrameStrata("LOW"); f:SetSize(120, 30); f.icons = {}; f.k = k; groups[k] = f; A:Piece(k, f, label, x, y, { size = defaults.g[k] and "g." .. k .. ".size" or nil, on = function() return f.used end }); return f end
+local function holder(k, label, x, y) local f = CreateFrame("Frame", nil, UIParent); f:SetFrameStrata("LOW"); f:SetSize(120, 30); f.icons = {}; f.k = k; groups[k] = f; A:Piece(k, f, label, x, y, { size = defaults.g[k] and "g." .. k .. ".size" or nil, on = function() return f.used end, placed = function() A.C.Write() end }); return f end
 local function entries(k) return set()[k] or {} end
 local function used(k)
-  local style = A.db.style
+  local style = A.C.Style()
   if style == "runway" then return k == "runway" or k == "buffs" or k == "extra" or k == "bars" end
   if style == "wings" then return k == "left" or k == "right" or k == "extra" or k == "bars" end
   return k ~= "runway" and k ~= "left" and k ~= "right"
 end
 local function rows(k)
-  local f, g = groups[k], A.db.g[k]
+  local f, g = groups[k], A.db.g[k]; local fixed, now = A.C.Fixed(f), {}; if fixed then g = fixed.g end          -- (icons you can click keep their places for the whole fight, also when they are ready or used up)
   local n, bar = 0, g.kind == "bars"
   local gap = 3
   local per = bar and 1 or math.max(1, g.per)
-  for _, e in ipairs(entries(k)) do
-    if T.Have(e) or A.arranging then
+  for _, e in ipairs(fixed and fixed.list or entries(k)) do
+    if fixed or T.Have(e) or A.arranging then
       local s = state[T.Key(e)]
-      if not (g.hide and not (s and s.on) and not A.arranging and f.lit ~= T.Key(e)) then
-        n = n + 1
+      if fixed or A.db.click and k ~= "buffs" or not (g.hide and not (s and s.on) and not A.arranging and f.lit ~= T.Key(e)) then
+        n = n + 1; now[n] = e
         local x = f.icons[n] or newIcon(f); f.icons[n] = x
         shapeIcon(x, g.size, bar, g.w); show(x, e, s); x:Show()
       end
@@ -144,6 +144,7 @@ local function rows(k)
     f.icons[i]:ClearAllPoints(); f.icons[i]:SetPoint("TOP", f, "TOP", x, -row * (g.size + gap))
   end
   f.used = n > 0 and used(k); f.n = n
+  if not InCombatLockdown() then f.fixed = now end
 end
 local function wing(k)
   local f, n = groups[k], 0
@@ -204,10 +205,10 @@ local function visible()
   for k, f in pairs(groups) do f:SetShown(A:Live() and used(k) and f.used ~= false and a > 0); f:SetAlpha(a) end
 end
 local function draw()
-  for _, g in ipairs(NAMES) do if used(g[1]) then rows(g[1]) end end
+  for _, g in ipairs(NAMES) do if used(g[1]) then rows(g[1]) else groups[g[1]].used, groups[g[1]].fixed = false, nil end end
   if used("left") then wing("left"); wing("right") end
   if used("runway") then runway(); if groups.runway.moving and not moving then moving = A:Every(0, slide) elseif not groups.runway.moving then moving = A:Stop(moving) end else moving = A:Stop(moving) end
-  visible()
+  visible(); A.C.Write()
 end
 
 -- ---------------------------------------------------------------- looking: at events, and five times a second while something counts
@@ -276,11 +277,11 @@ function A.OnRefresh()
   for i, g in ipairs({ { "runway", "Runway", 0, -330 }, { "left", "Coming back", -260, -60 }, { "right", "Running out", 260, -60 } }) do if not groups[g[1]] then holder(g[1], g[2], g[3], g[4]) end end
   mineOnly(); local s = set()
   if not s.filled then local m, u = T.Suggest(); if #m + #u > 0 then s.filled = true; if #s.main == 0 and #s.util == 0 then s.main, s.util = m, u end end end
-  look(); draw(); A:PlaceAll()
+  look(); draw(); A:PlaceAll(); A.C.Write()
 end
 function A.OnArrange() draw() end
 function A.OnOn() fight = InCombatLockdown() end
-function A.OnOff() job, moving = A:Stop(job), A:Stop(moving); wipe(state); for _, f in pairs(groups) do f:Hide() end end
+function A.OnOff() job, moving = A:Stop(job), A:Stop(moving); wipe(state); for _, f in pairs(groups) do f:Hide() end A.C.Write() end
 A:On("SPELL_UPDATE_COOLDOWN", look)
 A:On("BAG_UPDATE_COOLDOWN", look)
 A:On("PLAYER_EQUIPMENT_CHANGED", function() look(); draw() end)
@@ -297,7 +298,7 @@ A:OnUnit("UNIT_SPELLCAST_SUCCEEDED", "player", function(_, _, id)
   look()
 end)
 A:On("PLAYER_REGEN_DISABLED", function() fight = true; begin(); visible() end)
-A:On("PLAYER_REGEN_ENABLED", function() fight = false; finish(); look(); visible() end)
+A:On("PLAYER_REGEN_ENABLED", function() fight = false; finish(); look(); if next(A.C.all) then draw() else visible() end end)
 A.groups = groups
 
 -- ---------------------------------------------------------------- settings
@@ -393,7 +394,7 @@ local pages = {
     { "edit", function(v) v = strtrim(v):sub(1, 24); if v ~= "" and not A.db.setups[v] then A.db.setups[v] = A.Copy(set()); A:Set("setup", v) end end, "New setup, starting as a copy of this one", "A name, then Enter", hint = "One for each way you play. Change with /anysecond setup and its name." },
     { "button", function() local n = 0; for _ in pairs(A.db.setups) do n = n + 1 end if n > 1 then A.db.setups[A.db.setup] = nil; A.db.setup = next(A.db.setups); A:Changed("setup") else A:Print("one setup stays.") end end, "Delete this setup", "Delete", adv = true },
     { "button", function() local m, u = T.Suggest(); local s = set(); s.main, s.util = m, u; A:Changed("setups") end, "Fill Main and Utility from my spellbook", "Fill" } },
-  { name = "Bars" },
+  { name = "Bars", { "toggle", "click", "Click to cast", hint = "Click an icon to use it. They then stay in place in a fight, ready or not." }, { "text", "Buffs can't be clicked, and neither can the icons that move on the runway or in the wings.", show = function() return A.db.click end } },
   { name = "When ready", { "choice", "ready", "An icon that is ready", READY }, { "colour", "readyColour", "Its colour" }, { "choice", "sound", "Sound in a fight", SOUNDS, hint = "Never two at once. A spell can have its own: click it on the Spells page." },
     { "slider", "short", "Skip cooldowns under", 0, 30, 1, function(v) return v .. " s" end }, { "toggle", "calm", "Calm", hint = "Nothing jumps." },
     { "head", "On the screen" }, { "choice", "when", "Shows", { { "always", "Always" }, { "fight", "Only in a fight" } } }, { "slider", "rest", "Strength between fights", 10, 100, 5, pct, show = function() return A.db.when == "always" end },
@@ -439,7 +440,7 @@ local function preview(box)
 end
 local editor = { grip = function(k, id) return id == "*" and { w = k == "bar" and "g.main.w" or "g.main.size", h = "g.main.size" } or nil end, parts = { n = { "count" }, halo = { "ready", "readyColour", "calm" }, name = { "g.main.w", "g.util.w", "g.buffs.w", "g.extra.w" } }, kinds = { { "icon", "Icon" }, { "bar", "Bar with a name" } }, make = function(h) local f = newIcon(h); f:SetPoint("CENTER"); return f end, size = function(k) local g = A.db.g.main; return k == "bar" and g.w + g.size + 3 or g.size, g.size end,
   draw = function(f, k) shapeIcon(f, A.db.g.main.size, k == "bar", A.db.g.main.w); f.pic:SetTexture(136048); f.cd:SetCooldown(GetTime() - 4, 12); f.cd:SetHideCountdownNumbers(k == "bar" or not A.db.numbers); f.n:SetText("5"); f.guess:SetText("~"); f.halo:SetVertexColor(U.Hex(A.db.readyColour)); f.halo:Show(); f.name:SetText("A spell"); f.bar:SetMinMaxValues(0, 1); f.bar:SetValue(0.6) end,
-  rows = function() return { { "slider", "g.main.size", "Size: Main", 16, 80, 1 }, { "slider", "g.util.size", "Size: Utility", 16, 80, 1 }, { "slider", "g.buffs.size", "Size: Buffs", 16, 80, 1 }, { "slider", "g.extra.size", "Size: Trinkets", 16, 80, 1 }, { "toggle", "numbers", "Seconds on it" }, { "toggle", "count", "How many you carry" }, { "toggle", "grey", "Grey while it comes back" } } end }
-A:Setup({ editor = editor, name = "Any Second", slug = "anysecond", rev = 5, version = "0.4.0", rivals = { "EllesmereUICooldownManager" }, slash = { "anysecond", "any" }, words = "setup (and its name)", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 150, open = { setups = true, sounds = true }, check = check,
+  rows = function() return { { "toggle", "click", "Click to cast" }, { "slider", "g.main.size", "Size: Main", 16, 80, 1 }, { "slider", "g.util.size", "Size: Utility", 16, 80, 1 }, { "slider", "g.buffs.size", "Size: Buffs", 16, 80, 1 }, { "slider", "g.extra.size", "Size: Trinkets", 16, 80, 1 }, { "toggle", "numbers", "Seconds on it" }, { "toggle", "count", "How many you carry" }, { "toggle", "grey", "Grey while it comes back" } } end }
+A:Setup({ editor = editor, name = "Any Second", slug = "anysecond", rev = 6, version = "0.5.0", rivals = { "EllesmereUICooldownManager" }, slash = { "anysecond", "any" }, words = "setup (and its name)", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 150, open = { setups = true, sounds = true }, check = check,
   start = function() for i, g in ipairs(NAMES) do local at = looks[1].values.pos[g[1]]; holder(g[1], "Any Second: " .. g[2], at[1], at[2]) end end,
   command = function(word, rest) if word == "setup" then for n in pairs(A.db.setups) do if n:lower() == rest:lower() then A:Set("setup", n); A:Print("setup " .. n .. "."); return true end end A:Print("no setup with that name."); return true end end })

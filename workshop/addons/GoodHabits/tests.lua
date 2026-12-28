@@ -90,3 +90,6 @@ do
   A:Set("court.size", 60); W.Wait(0.3); assert(b:GetWidth() == 60)
   A:Set("h.giveBuff", false); W.Wait(0.5); assert(W.cvars.nameplateShowFriendlyPlayers == "0" and W.cvars.nameplateShowOnlyNameForFriendlyPlayerUnits == "0", "put back")
 end
+--# the courtesies have their own page with their own switches; the other choices are called QoL
+A:ToggleWindow(); W.Wait(0.2); local P = A.window.body.collectivePage; local names = {}; for _, p in ipairs(A.cfg.pages) do names[p.name] = p end assert(names.QoL and names.Courtesies and not names.Choices); for _, o in ipairs(names.QoL) do assert(not tostring(o[2]):find("court") and o[2] ~= "healAt" and o[2] ~= "thankHow") end
+P:OpenNamed("Courtesies"); W.Wait(0.1); for _, k in ipairs({ "giveBuff", "buffBack", "heal", "thank" }) do A:Set("h." .. k, true); W.Wait(0.2); assert(A.db.h[k]) end assert(#A.errs == 0)

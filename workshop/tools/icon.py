@@ -10,6 +10,7 @@ def B(d, s, x0, y0, x1, y1, r=5, f=255, o=None, w=4): d.rounded_rectangle((x0 * 
 def C(d, s, x, y, r, f=255, o=None, w=4): d.ellipse(((x - r) * s, (y - r) * s, (x + r) * s, (y + r) * s), fill=f if o is None else None, outline=o, width=int(w * s))
 def star(d, s, x, y, r, f=255): d.polygon([((x + (r if i % 2 == 0 else r * .42) * math.sin(i * math.pi / 5)) * s, (y - (r if i % 2 == 0 else r * .42) * math.cos(i * math.pi / 5)) * s) for i in range(10)], fill=f)
 SH = {
+ "secondnature": lambda d, s: (C(d, s, 32, 32, 24, o=255, w=4.5), d.polygon([(36 * s, 12 * s), (20 * s, 35 * s), (31 * s, 35 * s), (27 * s, 52 * s), (45 * s, 27 * s), (34 * s, 27 * s)], fill=255)),
  "happydance": lambda d, s: (star(d, s, 32, 30, 20), C(d, s, 12, 14, 4), C(d, s, 53, 13, 3), C(d, s, 51, 50, 4), C(d, s, 13, 49, 3), L(d, s, [(27, 48), (24, 58)], 4), L(d, s, [(37, 48), (42, 57)], 4)),
  "goodhabits": lambda d, s: (B(d, s, 12, 8, 52, 56, 7, o=255, w=4.5), L(d, s, [(20, 23), (25, 28), (33, 18)], 4), L(d, s, [(20, 42), (25, 47), (33, 37)], 4), L(d, s, [(40, 24), (44, 24)], 4), L(d, s, [(40, 43), (44, 43)], 4)),
  "tidbits": lambda d, s: (B(d, s, 5, 24, 59, 40, 5, o=255, w=4), B(d, s, 11, 29, 21, 35, 2), B(d, s, 27, 29, 37, 35, 2), B(d, s, 43, 29, 53, 35, 2)),

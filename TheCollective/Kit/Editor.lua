@@ -120,9 +120,9 @@ E.Get, E.Put = get, put
 function E.Hue(f) local all = f.edKind and A.db.ed and A.db.ed[f.edKind]; if not all then return end for _, p in ipairs(f.parts) do local v = all[p.id]; if v and (v.col == "class" or v.ec == "class" or (v.glow or 0) > 0 and not v.ec and not v.col) then A.Try(fit, p, v, f.edK or 1) end end end
 local undo = {}
 local function step(x) undo[#undo + 1] = x; if #undo > 60 then table.remove(undo, 1) end end
-local function mark() step({ ed = A.Copy(A.db.ed) }) end
+local function mark() local also = A.cfg.editor.also; step({ ed = A.Copy(A.db.ed), many = also and also() or nil }) end          -- (also: settings elsewhere that belong to a part, { path, value } each)
 local last = {}
-local function markSet(o) local q, t = o[2], GetTime(); if last[1] ~= q or t - last[2] > 1 then local c = A.cfg.editor.scoped; if type(q) == "table" and c and E.P and c(E.P.kind) then mark() elseif type(q) == "table" then step({ fn = q[2], v = A.Copy(q[1]()) }) else step({ path = q, v = A.Copy(A:Get(q)) }) end end last[1], last[2] = q, t end          -- (one pull at a slider is one step)
+local function markSet(o) local q, t = o[2], GetTime(); if last[1] ~= q or t - last[2] > 1 then local c = A.cfg.editor.scoped; if type(q) == "table" and c and not o.alone and E.P and c(E.P.kind) then mark() elseif type(q) == "table" then step({ fn = q[2], v = A.Copy(q[1]()) }) else step({ path = q, v = A.Copy(A:Get(q)) }) end end last[1], last[2] = q, t end          -- (one pull at a slider is one step)
 E.Mark = mark
 for _, m in ipairs({ "PROFILE", "LOOK" }) do A:Listen(m, function() wipe(undo) end) end
 -- ---------------------------------------------------------------- which settings belong to what
@@ -137,6 +137,12 @@ function E.PartsOf(kind) local p = A.cfg.editor.parts; if type(p) == "function" 
 local function plain(o, kind) local l = o.line; if type(l) == "function" then l = l(kind) end return l or o end
 local function byPath(kind) local o = {}; for _, pg in ipairs(A.cfg.pages) do for _, r in ipairs(pg) do r = plain(r, kind); local p = idOf(r); if p and not o[p] then o[p] = r end end end return o end
 -- what every bar and every text can have. p: the part itself
+-- which way a bar grows: a button for each way it can go, the one it goes now lit
+local WAYS, STAND, LIE = { { "right", "Right" }, { "left", "Left" }, { "up", "Up" }, { "down", "Down" } }, { { "up", "Up" }, { "down", "Down" } }, { { "right", "Right" }, { "left", "Left" } }
+function E.WayRow(kind, id, r, words)
+  local function own() return r.way or r:GetOrientation() == "VERTICAL" and "up" or r:GetReverseFill() and "left" or "right" end
+  return { "ways", { function() local x, l = get(kind, id, "to"), r.curve and (r.curve == "VERTICAL" and STAND or LIE) or WAYS; for _, w in ipairs(l) do if w[1] == x then return x end end return own() end, function(x) put(kind, id, "to", get(kind, id, "to") ~= x and x or nil) end }, words, function() return r.curve and (r.curve == "VERTICAL" and STAND or LIE) or WAYS end }
+end
 local function style(kind, id, p)
   local o = {}
   local function v(key, def) return { function() local x = get(kind, id, key); if x == nil then return def end return x end, function(x) if x == def then x = nil end put(kind, id, key, x) end } end
@@ -147,16 +153,14 @@ local function style(kind, id, p)
   local function other(key, def) return { function() local x = get(kind, id, key); return type(x) == "string" and x:find("^sm:") and x or def end, function(x) put(kind, id, key, x ~= def and x or nil) end } end
   if p.o.bar then
     local function flat() return not p.r.curve end
-    add({ "head", "Size and shape" }); o.first = 2
+    if p.o.to ~= false then add(E.WayRow(kind, id, p.r, "Grows to the")) end          -- (open, above the categories)
+    add({ "head", "Size and shape" })
     add({ "slider", v("rnd", -1), "Roundness of this bar", -1, 8, 1, function(x) return x < 0 and "As all" or x == 0 and "Square" or x == 8 and "Round" or tostring(x) end, show = flat })
-    if p.o.to ~= false then
-      add({ "choice", v("to", "own"), "Fills to the", function() if p.r.curve then local up = p.r.curve == "VERTICAL"; return { { "own", "As the look" }, { up and "up" or "right", up and "Top" or "Right" }, { up and "down" or "left", up and "Bottom" or "Left" } } end return { { "own", "As the look" }, { "right", "Right" }, { "left", "Left" }, { "up", "Top" }, { "down", "Bottom" } } end })
-    end
     add({ "head", "Texture", show = flat }); add({ "tiles", v("tex", "own"), "tex", U.TEXTURES }); add({ "choice", other("tex", "own"), "From other addons", list("statusbar", "own"), show = more("statusbar") })
     add({ "head", "Border", show = flat }); add({ "choice", v("edge", "own"), "Line round it", { { "own", "As it came" }, { 0, "None" }, { 1, "Thin" }, { 2, "Medium" }, { 3, "Thick" } } }); add({ "ink", v("ec"), "Its colour", class = p.o.hue ~= nil }); add({ "slider", v("glow", 0), "Glow round it", 0, 1, 0.05, function(x) return x == 0 and "None" or pc(x) end })
     add({ "head", "Colours" }); add({ "ink", v("col"), "The bar", class = p.o.hue ~= nil }); add({ "ink", v("bc"), "Behind it" }); add({ "slider", v("back", 0.85), "Strength behind it", 0, 1, 0.05, pc })
   elseif p.o.text then
-    add({ "head", "Letters" }); o.first = 2
+    add({ "head", "Letters" })
     add({ "tiles", v("face", "own"), "font", U.FONTS }); add({ "choice", other("face", "own"), "From other addons", list("font", "own"), show = more("font") })
     add({ "choice", v("line", "own"), "Dark edge", { { "own", "As it came" }, { "none", "None" }, { "thin", "Thin" }, { "thick", "Thick" } } }); add({ "toggle", v("shade", false), "Shadow" }); add({ "choice", v("side", "own"), "Lines up", { { "own", "As it came" }, { "LEFT", "Left" }, { "CENTER", "Middle" }, { "RIGHT", "Right" } } })
     add({ "ink", v("col"), "Colour", class = p.o.hue ~= nil })
@@ -175,9 +179,12 @@ function E.RowsFor(kind, id, p)
     for _, path in ipairs(E.PartsOf(kind)[id] or {}) do if all[path] then add(all[path]) end end
     local st = p and style(kind, id, p) or {}
     if #st == 0 then if rows[1] and rows[1][1] ~= "head" then table.insert(rows, 1, { "head", "Settings" }) end return rows end
-    local o = { st[1] }; for _, r in ipairs(rows) do o[#o + 1] = r end for i = 2, #st do o[#o + 1] = st[i] end          -- (what the addon has for it comes first, in the first category)
+    local n = 1; while st[n] and st[n][1] ~= "head" do n = n + 1 end
+    local o = {}; for i = 1, math.min(n, #st) do o[i] = st[i] end for _, r in ipairs(rows) do o[#o + 1] = r end for i = n + 1, #st do o[#o + 1] = st[i] end          -- (what the addon has for it comes first, in the first category)
     return o
   end
+  local f = E.P and E.P.kind == kind and E.P.obj and E.P.obj()          -- (the bars of the whole thing: which way each grows, first and open)
+  if f then for _, q in ipairs(f.parts) do if q.o.bar and q.o.to ~= false then add(E.WayRow(kind, q.id, q.r, q.label .. " grows to the")) end end end
   for _, o in ipairs(cfg.rows and cfg.rows(kind) or {}) do add(o) end
   if #A.cfg.looks > 0 then
     local l = { { "custom", "Your own" } }; for _, x in ipairs(A.cfg.looks) do l[#l + 1] = { x.id, x.name } end
@@ -224,6 +231,16 @@ function E.Lines(holder, w, done)
         elseif kind == "edit" then local t = U.Text(r, 12, "text"); t:SetPoint("TOPLEFT", 0, -4); t:SetWidth(w - 16); t:SetWordWrap(false); t:SetText(o[3]); r:SetHeight(54); r.e = U.Edit(r, w - 16, o[4], function(v) o[2](v); if done then done() end end); r.e:SetPoint("BOTTOMLEFT", 0, 4)
         elseif kind == "tiles" then
           r.c = U.Tiles(r, w - 16, o[4], o[3], o[2][1], function(v) if L.before then L.before(o) end o[2][2](v); if done then done() end L:Read() end); r.c:SetPoint("TOPLEFT", 0, -3); r:SetHeight(r.c:GetHeight() + 8)
+        elseif kind == "ways" then
+          local t = U.Text(r, 12, "text"); t:SetPoint("TOPLEFT", 0, -4); t:SetText(o[3]); r:SetHeight(54); r.c = { b = {} }
+          function r.c:Read()
+            local l, now = o[4](), o[2][1](); local bw = (w - 16 - (#l - 1) * 5) / #l
+            for i, q in ipairs(l) do
+              local b = r.c.b[i] or U.Button(r, "", 60, function() local z = r.c.l[i][1]; if L.before then E.Mark() end o[2][2](z); if done then done() end L:Read() end, 25); r.c.b[i] = b; U.Hint(b, "Which way it grows", "A click on the one that is lit gives the choice back to the look.")
+              b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", (i - 1) * (bw + 5), 4); b:SetWidth(bw); b.text:SetText(q[2]); b:Mark(q[1] == now); b.way = q[1]; b:Show()
+            end
+            for i = #l + 1, #r.c.b do r.c.b[i]:Hide() end r.c.l = l
+          end
         elseif kind == "ink" then
           local t = U.Text(r, 12, "text"); t:SetPoint("LEFT"); t:SetText(o[3])
           local function set(v) if L.before then L.before(o) end o[2][2](v); if done then done() end L:Read() end
@@ -313,7 +330,7 @@ function E.Page(row)
   local function tool(t, w, fn, tip) local b = U.Button(tools, t, w, fn, 22); b:SetPoint("RIGHT", -bx, 0); bx = bx + w + 4; U.Hint(b, t, tip); return b end
   tool("Fit", 36, function() P.fitNow = true; P:Draw() end, "The whole thing in view."); tool("+", 24, function() zoom(P.zoom + 0.25) end, "Closer. The mouse wheel does it too."); tool("-", 24, function() zoom(P.zoom - 0.25) end, "Further away.")
   P.gridB = tool("Grid", 44, function() A.sv.global.edGrid = A.sv.global.edGrid == false; grid(); P:Side() end, "Parts settle on whole steps and on each other. Hold Shift for free moving.")
-  P.undoB = tool("Undo", 48, function() local u = table.remove(undo); if not u then return end if u.ed then A.db.ed = u.ed elseif u.many then for _, q in ipairs(u.many) do if type(q[1]) == "table" then q[1][2](q[2]) else A:Set(q[1], q[2]) end end elseif u.fn then u.fn(u.v) else A:Set(u.path, u.v) end last[1] = nil; sync() end, "One step back, also for the settings at the side.")
+  P.undoB = tool("Undo", 48, function() local u = table.remove(undo); if not u then return end if u.ed then A.db.ed = u.ed end if u.many then for _, q in ipairs(u.many) do if type(q[1]) == "table" then q[1][2](q[2]) else A:Set(q[1], q[2]) end end elseif u.fn then u.fn(u.v) elseif u.path then A:Set(u.path, u.v) end last[1] = nil; sync() end, "One step back, also for the settings at the side.")
   P.realB = cfg.open and tool("Open the real one", 118, function() local fn = cfg.open(P.kind); if fn then fn() end end, "The real window opens beside this one and changes while you work.") or nil
   if P.realB then tools:SetWidth(340) end
   -- empty ground: drag moves the view

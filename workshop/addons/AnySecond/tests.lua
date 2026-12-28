@@ -28,3 +28,20 @@ assert(A.groups.extra.n == 2)
 --# setups, and damaged ones
 A.db.setups.Raid = A.Copy(A.Set_()); SlashCmdList.ANYSECOND("setup raid"); assert(A.db.setup == "Raid")
 A.db.setups = { Bad = { main = { 4, { t = "x", id = 1 }, { t = "spell", id = 3 } } }, [5] = 1 }; A.cfg.check(A.db); A:Changed("x"); W.Wait(0.2); assert(#A.Set_().main == 1)
+--# click to cast: off until asked for; each icon has its button, in its place, with what it shows; nothing moves in a fight
+W.spells[1] = { name = "Shock", base = 6 }; W.spells[2] = { name = "Fire Nova", base = 15 }; W.known[1] = true; W.known[2] = true; W.items[5512] = { id = 5512, name = "Healthstone" }; W.bags[0] = { { itemID = 5512, stackCount = 1 } }; W.gear[13] = { id = 77 }; W.items[77] = { id = 77, name = "Charm", spell = 5 }
+--START
+A.PutSpell(A.T.Find("Healthstone"), "extra"); W.Wait(0.3); assert(not next(A.C.all), "nothing protected while it is off")
+A:Set("click", true); W.Wait(0.3); local m, x = A.C.all.main, A.C.all.extra; assert(m.b[1]:GetAttribute("*type1") == "spell" and m.b[1]:GetAttribute("spell") == "Shock" and m.b[2]:GetAttribute("spell") == "Fire Nova")
+assert(x.b[1]:GetAttribute("item") == "13" and x.b[2]:GetAttribute("item") == "item:5512")
+local function same() for i = 1, 2 do local a, b = A.Spot(m.b[i]); local c, d = A.Spot(A.groups.main.icons[i]); assert(math.abs(a - c) < 0.6 and math.abs(b - d) < 0.6, a .. " " .. c .. " " .. b .. " " .. d) end end same()
+A:Set("g.main.hide", true); A:Set("g.main.size", 60); W.Wait(0.3); same(); assert(A.groups.main.n == 2, "ready ones stay")
+A:Set("when", "fight"); W.Wait(0.2); assert(m._drivers.visibility == "[combat]show;hide")
+W.Fight(true); W.bags[0] = {}; W.Event("BAG_UPDATE_DELAYED"); A:Set("click", false); A:Set("click", true); W.Wait(0.5); assert(A.groups.extra.n == 2, "used up, still in its place"); assert(W.blocked == 0); same()
+W.Fight(false); W.Wait(0.3); assert(A.groups.extra.n == 1 and not x.b[2]:IsShown())
+assert(A:Arrange(true)); W.Wait(0.2); assert(not m:IsShown()); A:Arrange(false); W.Wait(0.2); assert(m.b[1]:GetAttribute("spell") == "Shock")
+A:UseLook("runway"); W.Wait(0.3); assert(not m:IsShown() and not m._drivers.visibility and x.b[1]:IsShown()); A:UseLook("rows"); W.Wait(0.2)
+-- the settings changed in a fight, and the row moved by what it is tied to
+local c0 = A.Spot(A.groups.main.icons[2]); W.Fight(true); A:Set("g.main.size", 30); A:Set("g.main.per", 1); A.db.style = "wings"; A:Changed("style"); A:Set("click", false); W.Wait(0.5); assert(math.abs(A.Spot(A.groups.main.icons[2]) - c0) < 0.6 and A.groups.main:IsShown(), "stays as the buttons are"); assert(W.blocked == 0); W.Fight(false); W.Wait(0.3); assert(not A.groups.main:IsShown() and not m:IsShown())
+A:Set("click", true); A:UseLook("rows"); W.Wait(0.3); local o = CreateFrame("Frame", nil, UIParent); o:SetSize(10, 10); o:SetPoint("CENTER", 40, 60); A.hub.movers["x:y"] = { id = "x:y", frame = o, o = {}, addon = A, key = "y" }; A.db.ties.main = { to = "x:y", x = 0, y = 20 }; A:Place("main"); same()
+A:Set("click", false); W.Wait(0.2); assert(not m:IsShown() and not x:IsShown())
