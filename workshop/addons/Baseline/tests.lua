@@ -57,3 +57,14 @@ A:ResetProfile(); assert(A.db.lane.lineRound and A.db.lane.lineR == -1); A:Set("
 --# the line is a part of its own: thickness, colour, roundness, glow
 local l = A.laneView(); A:Set("lane.lineH", 10); A:Set("lane.lineR", 8); A:Set("lane.lineOwn", true); A:Set("lane.lineColour", "ff0000"); A:Set("lane.glow", 50); W.Wait(0.2)
 assert(l.track:GetHeight() == 10 and l.shine[1]:IsShown() and tostring(l.line:GetTexture()):find("r5") and l.parts.line and l.parts.slot); A.E.Put("lane", "line", "hide", true); A.L.Shape(l); assert(l.track:GetAlpha() == 0); A.db.ed = {}; A:Set("lane.glow", 0); W.Wait(0.2); assert(not l.shine[1]:IsShown())
+--# Lightning Bolt only at five Maelstrom Weapon: by its cast time in a fight, by the game's light when that number stands still, by the buff itself between fights
+W.player.class = "SHAMAN"; for id, n in pairs({ [17364] = "Stormstrike", [8042] = "Earth Shock", [403] = "Lightning Bolt", [915] = "Lightning Bolt" }) do W.spells[id] = { name = n }; W.known[id] = true end
+W.spells[915].cast = 2500; W.units.target = { name = "Hexer", class = "MAGE", npc = true, enemy = true }; W.no = {}; C_Spell.IsSpellUsable = function(id) return not W.no[id], false end; C_Spell.IsSpellInRange = function() return true end
+W.maybe.C_SpellActivationOverlay = 1; C_SpellActivationOverlay = { IsSpellOverlayed = function(id) return W.lit == id end }
+--START
+local H = A.H; A.db.order.SHAMAN = { { id = 403, how = "storm" }, { id = 17364, how = "ready" } }; H.Check(A.db); assert(A.db.order.SHAMAN[1].how == "storm")
+W.Fight(true); assert(H.Next() == 17364, "no stacks"); W.spells[915].cast = 2000; assert(H.Next() == 17364); W.spells[915].cast = 500; W.lit = 915; assert(H.Next() == 17364, "four are not five, whatever glows"); W.lit = nil
+W.spells[915].cast = 0; assert(H.Next() == 915, "five"); assert(A.sv.global.storm == "instant"); W.no[915] = true; assert(H.Next() == 17364, "still has to be castable"); W.no[915] = nil; W.spells[915].cast = 2500; assert(H.Next() == 17364, "spent")
+W.lit = 915; assert(H.Next() == 915 and A.sv.global.storm == "lit"); W.lit = nil; W.Fight(false)
+local n = 4; local old = C_UnitAuras.GetPlayerAuraBySpellID; C_UnitAuras.GetPlayerAuraBySpellID = function(id) if id == 408505 then return { applications = n } end return old and old(id) end; assert(H.Next() == 17364); n = 5; assert(H.Next() == 915, "the buff itself"); C_UnitAuras.GetPlayerAuraBySpellID = old
+A:ToggleWindow(); W.Wait(0.2); local bolt, other = false, false; for _, h in ipairs(H.BOLT) do bolt = bolt or h[1] == "storm" end for _, h in ipairs(H.HOW) do other = other or h[1] == "storm" end assert(bolt and not other); assert(W.blocked == 0)

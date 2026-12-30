@@ -7,6 +7,8 @@ local H = {}
 A.H = H
 -- how a spell counts: ready = whenever it can be cast; keep = on the enemy, again when it runs out; self = on yourself; points = with five combo points
 H.HOW = { { "ready", "Whenever it is ready" }, { "keep", "Keep it on the enemy" }, { "self", "Keep it on me" }, { "points", "At five combo points" } }
+local STORM, BOLT = 408505, 403          -- the buff Maelstrom Weapon, and Lightning Bolt: the only spell it works on
+H.BOLT = {}; for i, h in ipairs(H.HOW) do H.BOLT[i] = h end table.insert(H.BOLT, 2, { "storm", "At 5 Maelstrom Weapon" })
 -- a list to start from, first ranks (your highest rank is used). Spells you don't have are skipped.
 H.START = {
   WARRIOR = { { 6673, "self" }, { 5308 }, { 7384 }, { 12294 }, { 23881 }, { 23922 }, { 6572 }, { 1680 }, { 772, "keep" }, { 78 } },
@@ -99,6 +101,20 @@ local function check(l)
     end
   end
 end
+-- five Maelstrom Weapon? Buffs are hidden in a fight, but each one makes Lightning Bolt 20% shorter: with five it is instant, and how long a cast takes isn't hidden.
+-- Should the game keep that number still, its own light on the spell counts.
+local most = {}
+function H.Storm(id)
+  if not InCombatLockdown() then local ok, a = pcall(C_UnitAuras.GetPlayerAuraBySpellID, STORM); if ok and a and not A.Secret(a) then local n = P(a.applications); if n then return n >= 5 end end end
+  local i = C_Spell.GetSpellInfo(id); local t = i and P(i.castTime); local g = A.sv.global
+  if t then
+    if t == 0 then g.storm = "instant"; return true end          -- (noted, so we know which way works)
+    most[id] = math.max(most[id] or 0, t); if t < most[id] * 0.9 then return false end          -- (shorter, but not there yet)
+  end
+  local o = rawget(_G, "C_SpellActivationOverlay"); local ok, on = pcall(function() return o.IsSpellOverlayed(id) end)
+  if ok and P(on) then g.storm = "lit"; return true end
+  return false
+end
 local function five() local n = GetComboPoints and P(GetComboPoints("player", "target")); return (n or points) >= 5 end
 local function ready(e)
   local n = name(e.id); local id = H.Best(n)
@@ -108,6 +124,7 @@ local function ready(e)
   if P(C_Spell.IsCurrentSpell(id)) then return end
   if e.how == "self" or e.how == "keep" then local till = runs[(e.how == "self" and "me" or target()) .. "/" .. n]; if till and till - GetTime() > (e.how == "self" and 3 or 1) then return end end
   if e.how == "points" and not five() then return end
+  if e.how == "storm" and not H.Storm(id) then return end
   if e.how ~= "self" and P(C_Spell.IsSpellInRange(id, "target")) == false then return end
   return id
 end
@@ -130,7 +147,7 @@ A:On("SPELL_UPDATE_COOLDOWN", function()
     if c then cooling[n] = P(c.isActive) and P(c.isOnGCD) ~= true or nil end
   end
 end)
-A:On("SPELLS_CHANGED", function() book = nil; wipe(lasts); A:Fire("ORDER") end)
+A:On("SPELLS_CHANGED", function() book = nil; wipe(lasts); wipe(most); A:Fire("ORDER") end)
 A:On("PLAYER_TARGET_CHANGED", function()
   points = 0
   if P(UnitGUID("target")) == nil then for k in pairs(runs) do if k:sub(1, 2) == "?/" then runs[k] = nil end end end          -- (we can't tell enemies apart: start again)
@@ -152,7 +169,7 @@ function H.Rows(row)
         x.x = b("", 26, -14, function() H.Change(function(z) table.remove(z, i) end) end, "Take it off the list"); U.Pic(x.x, "cross", 9, "button"):SetPoint("CENTER")
         x.d = b("", 26, -44, function() H.Change(function(z) if z[i + 1] then z[i], z[i + 1] = z[i + 1], z[i] end end) end, "Later"); U.Pic(x.d, "down", 10, "button"):SetPoint("CENTER")
         x.u = b("", 26, -74, function() H.Change(function(z) if i > 1 then z[i], z[i - 1] = z[i - 1], z[i] end end) end, "Sooner"); local up = U.Pic(x.u, "down", 10, "button"); up:SetPoint("CENTER"); up:SetTexCoord(0, 1, 1, 0)
-        x.h = U.Choice(x, 190, H.HOW, function() local z = H.List()[i]; return z and z.how end, function(v) H.Change(function(z) z[i].how = v end) end); x.h:SetPoint("RIGHT", -108, 0); x.t:SetPoint("RIGHT", x.h, "LEFT", -8, 0)
+        x.h = U.Choice(x, 190, function() local z = H.List()[i]; return z and name(z.id) == name(BOLT) and H.BOLT or H.HOW end, function() local z = H.List()[i]; return z and z.how end, function(v) H.Change(function(z) z[i].how = v end) end); x.h:SetPoint("RIGHT", -108, 0); x.t:SetPoint("RIGHT", x.h, "LEFT", -8, 0)
         r.l[i] = x
       end
       local n = name(e.id); local id = H.Best(n); local s = id and (e.how == "keep" or e.how == "self") and H.Lasts(id)
@@ -168,7 +185,7 @@ end
 function H.Check(db)
   for class, l in pairs(db.order) do
     if type(l) ~= "table" or type(class) ~= "string" then db.order[class] = nil else
-      for i = #l, 1, -1 do local e = l[i]; if type(e) ~= "table" or type(e.id) ~= "number" or e.id ~= math.floor(e.id) or e.id < 1 or e.id > 2147483647 or i > 30 then table.remove(l, i) elseif not ({ ready = 1, keep = 1, self = 1, points = 1 })[e.how] then e.how = "ready" end end
+      for i = #l, 1, -1 do local e = l[i]; if type(e) ~= "table" or type(e.id) ~= "number" or e.id ~= math.floor(e.id) or e.id < 1 or e.id > 2147483647 or i > 30 then table.remove(l, i) elseif not ({ ready = 1, keep = 1, self = 1, points = 1, storm = 1 })[e.how] then e.how = "ready" end end
     end
   end
 end
