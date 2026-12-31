@@ -4,7 +4,7 @@ local U, K = A.UI, A.K
 local P = A.Plain
 A.SND = { none = false, tick = "IG_MAINMENU_OPTION_CHECKBOX_ON", bell = "ALARM_CLOCK_WARNING_3", chime = "UI_EPICLOOT_TOAST", drum = "RAID_WARNING" }
 local SOUNDS = { { "none", "No sound" }, { "tick", "Tick" }, { "bell", "Bell" }, { "chime", "Chime" }, { "drum", "Drum" } }
-local MODS = { { "SAME", "The same press" }, { "SHIFT", "Shift and the key" }, { "CTRL", "Ctrl and the key" }, { "ALT", "Alt and the key" }, { "OWN", "A key of its own" } }
+local MODS = { { "SAME", "The same press" }, { "NONE", "No key, only show it" }, { "SHIFT", "Shift and the key" }, { "CTRL", "Ctrl and the key" }, { "ALT", "Alt and the key" }, { "OWN", "A key of its own" } }
 local waitKey
 local function keyButton(parent, path, w, title, hint)
   local b
@@ -98,7 +98,7 @@ local function whoRow(row)
 end
 -- ----------------------------------------------------------------
 local function onKey(k)          -- the rows that say how to press it
-  local l = MODS; if k == "kill" then l = {}; for i = 2, #MODS do l[i - 1] = MODS[i] end end          -- (Eviscerate can't share: the key doesn't see how much health is left)
+  local l = {}; for _, m in ipairs(MODS) do if not (k == "kill" and m[1] == "SAME" or k == "kick" and m[1] == "NONE") then l[#l + 1] = m end end          -- (Eviscerate can't share: the key doesn't see how much health is left)
   return { "choice", "k." .. k .. ".mod", "Press", l }, { "custom", 40, keyRow("k." .. k .. ".key", "Its key"), show = function() return A.db.k[k].mod == "OWN" end }
 end
 local function on() return A.db.k.on end
@@ -137,15 +137,18 @@ A.KeyPages = {
   { name = "Finishers", noPreview = true,
     { "text", function()
       if not on() then return "Switch on One key first." elseif not rogue() then return "This part is for rogues." end
-      local o = names(K.Order()); return #o > 0 and ("%s, in turn: |cffffffff%s|r. It walks on after each one and starts anew after a fight.%s"):format(press("snd"), table.concat(o, ", "), A.db.k.fin.mod == "SAME" and " Any press with a point or more uses the next one when nothing before it can go, also while it is dark. The points below only decide when it lights up." or "") or "You have learned none of these yet, or they are switched off."
+      local o, kill = names(K.Order()), K.Kill() and "Eviscerate flashes when the target is nearly dead, and when you have points to spare. " or ""
+      if #o == 0 and kill ~= "" then return kill end
+      if #o > 0 and A.db.k.fin.mod == "NONE" then return "Their icons flash when one runs out and you have the points for it. " .. kill .. "You cast them yourself." end return #o > 0 and ("%s, in turn: |cffffffff%s|r. It walks on after each one and starts anew after a fight.%s"):format(press("snd"), table.concat(o, ", "), A.db.k.fin.mod == "SAME" and " Any press with a point or more uses the next one when nothing before it can go, also while it is dark. The points below only decide when it lights up." or "") or "You have learned none of these yet, or they are switched off."
     end },
-    both({ "toggle", "k.fin.on", "Finishers in turn" }, function() return on() and rogue() end), both(b1, function() return on() and rogue() end), both(b2, function() return on() and rogue() end),
+    both({ "toggle", "k.fin.on", "Slice and Dice and Expose Armor" }, function() return on() and rogue() end), both(b1, function() return on() and rogue() end), both(b2, function() return on() and rogue() end),
     { "choice", "k.fin.what", "Which", { { "both", "Slice and Dice, Expose Armor" }, { "snd", "Only Slice and Dice" }, { "expose", "Only Expose Armor" } }, show = function() return on() and rogue() end },
-    { "choice", "k.fin.must", "Must never run out", { { "snd", "Slice and Dice" }, { "expose", "Expose Armor" } }, hint = "It goes first and gets extra turns if it needs them.", show = function() return on() and rogue() and A.db.k.fin.what == "both" end },
+    { "choice", "k.fin.must", "Must never run out", { { "snd", "Slice and Dice" }, { "expose", "Expose Armor" } }, hint = "It goes first.", show = function() return on() and rogue() and A.db.k.fin.what == "both" end },
     { "slider", "k.fin.snd", "Points for Slice and Dice", 1, 5, 1, show = function() return on() and rogue() and A.db.k.fin.what ~= "expose" end }, { "slider", "k.fin.expose", "Points for Expose Armor", 1, 5, 1, show = function() return on() and rogue() and A.db.k.fin.what ~= "snd" end },
-    { "slider", "k.fin.lead", "Lights up before it runs out", 0, 15, 1, s, show = function() return on() and rogue() end },
+    { "button", function() if InCombatLockdown() then A:Print("not in a fight.") else K.Try() end end, "Let them flash for a look", "Show me", show = function() return on() and rogue() end },
+    { "slider", "k.fin.lead", "Flashes before it runs out", 0, 15, 1, s, show = function() return on() and rogue() end },
     { "head", "Eviscerate", show = function() return on() and rogue() end }, both({ "toggle", "k.kill.on", "Eviscerate" }, function() return on() and rogue() end), both(c1, function() return on() and rogue() end), both(c2, function() return on() and rogue() end),
-    { "slider", "k.kill.at", "Lights up when the target is under", 0, 35, 1, function(v) return v == 0 and "never" or v .. "%" end, hint = "The others stay dark from there.", show = function() return on() and rogue() end }, { "slider", "k.kill.points", "Points it needs then", 1, 5, 1, show = function() return on() and rogue() end },
+    { "slider", "k.kill.at", "Flashes when the target is under", 0, 35, 1, function(v) return v == 0 and "never" or v .. "%" end, hint = "The others stay dark from there.", show = function() return on() and rogue() end }, { "slider", "k.kill.points", "Points it needs then", 1, 5, 1, show = function() return on() and rogue() end },
     { "slider", "k.kill.spare", "Also at five points, when the others last longer than", 5, 30, 1, s, show = function() return on() and rogue() end },
     { "text", "A finisher that missed starts its seconds all the same. After the fight they are put right.", show = function() return on() and rogue() end } },
 }

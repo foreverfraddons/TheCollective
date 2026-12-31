@@ -51,9 +51,10 @@ W.spells[5171].text = "Finishing move that increases melee attack speed by 20%. 
 --START
 local K = A.K; assert(not K.view() and not W.keys.F and A.groups.key.used == false); A.hub.addons.secondnature = { ready = true, Changed = function(_, p) W.told = p end, db = { on = true, key = "F", list = { ROGUE = { { id = 14251, key = true, snd = "bell", mid = true } } } } }
 A:Changed("x"); W.Wait(0.3); assert(A.db.k.on and A.db.k.key == "F" and A.db.k.took and K.List()[1].snd == "bell" and W.told == "key")
-local b = K.view(); assert(W.keys.F == "AnySecondKeyreact" and not W.keys["SHIFT-F"] and not W.keys["CTRL-F"] and W.keys["ALT-F"] == "AnySecondKeykill" and K.keys.kick == "F" and K.keys.snd == "F")
+local b = K.view(); assert(W.keys.F == "AnySecondKeyreact" and not W.keys["SHIFT-F"] and not W.keys["CTRL-F"] and not W.keys["ALT-F"] and K.keys.kick == "F" and not K.keys.snd and not K.keys.kill)
+assert(b.react:GetAttribute("macrotext") == "/cast [harm,nodead] Kick\n/cast Riposte", b.react:GetAttribute("macrotext")); A:Set("k.fin.mod", "SAME"); A:Set("k.kill.mod", "ALT"); W.Wait(0.2)
 assert(b.react:GetAttribute("macrotext") == "/cast [harm,nodead] Kick\n/cast Riposte\n/castsequence [harm,nodead] reset=combat Slice and Dice, Expose Armor", b.react:GetAttribute("macrotext"))
-A.db.k.v = 1; A.db.k.kick.mod = "SHIFT"; A.db.k.fin.mod = "CTRL"; A.cfg.check(A.db); A:Changed("k"); W.Wait(0.2); assert(A.db.k.kick.mod == "SAME" and A.db.k.fin.mod == "SAME" and A.db.k.v == 2, "as it was in 0.6.0"); A:Set("k.kick.mod", "SHIFT"); A:Set("k.fin.mod", "CTRL"); W.Wait(0.2)
+A.db.k.v = 1; A.db.k.kick.mod = "SHIFT"; A.db.k.fin.mod = "CTRL"; A.cfg.check(A.db); A:Changed("k"); W.Wait(0.2); assert(A.db.k.kick.mod == "SAME" and A.db.k.fin.mod == "NONE" and A.db.k.kill.mod == "NONE" and A.db.k.v == 3, "as it was in 0.6.0"); A:Set("k.kill.mod", "ALT"); A:Set("k.kick.mod", "SHIFT"); A:Set("k.fin.mod", "CTRL"); W.Wait(0.2)
 assert(W.keys.F == "AnySecondKeyreact" and W.keys["SHIFT-F"] == "AnySecondKeykick" and W.keys["CTRL-F"] == "AnySecondKeyfin" and W.keys["ALT-F"] == "AnySecondKeykill")
 assert(b.react:GetAttribute("macrotext") == "/cast Riposte"); assert(b.kick:GetAttribute("macrotext") == "/cast [harm,nodead] Kick"); assert(b.kill:GetAttribute("macrotext") == "/cast [harm,nodead] Eviscerate")
 assert(math.abs(K.Len(5) - 24.15) < 0.01, K.Len(5)); assert(b.fin:GetAttribute("macrotext") == "/castsequence [harm,nodead] reset=combat Slice and Dice, Expose Armor", b.fin:GetAttribute("macrotext"))
@@ -86,9 +87,9 @@ assert(K.met()[1][2] == "Hexer" and #K.met() == 1); local kind, y = K.Says(118, 
 W.player.class = "ROGUE"; for id, n in pairs({ [5171] = "Slice and Dice", [8647] = "Expose Armor", [2098] = "Eviscerate" }) do W.spells[id] = { name = n }; W.known[id] = true end
 W.units.target = { name = "Dummy", enemy = true, npc = true, class = "WARRIOR", guid = "Creature-0-1-2-3-589-0001", hp = 80, hpMax = 100, health = 80, healthMax = 100 }; W.combo = 5; W.cvars.ActionButtonUseKeyDown = "1"
 W.pct = 0.8; UnitHealthPercent = function(u, _, c) return c:Evaluate(W.Hide(W.pct)) end
-function W.Seen(f) local best = 0; for _, l in pairs(f.lamps or {}) do if l:IsShown() then for _, b in ipairs(l.b) do if b:IsShown() then best = math.max(best, W.Peek(l:GetAlpha()) * W.Peek(l.two:GetAlpha()) * W.Peek(b:GetAlpha())) end end end end return best end
+function W.Seen(f) local best = 0; for _, l in pairs(f.sparks or {}) do if l:IsShown() then for _, b in ipairs(l.b) do if b:IsShown() then local lo, hi = b.bars[1]:GetMinMaxValues(); best = math.max(best, W.Peek(l:GetAlpha()) * W.Peek(b:GetAlpha()) * (W.Peek(b.bars[1]:GetValue()) >= hi and 1 or 0)) end end end end return best end
 --START
-local K = A.K; A.db.k.on = true; A.db.k.key = "F"; A:Changed("k"); W.Wait(0.3); W.Event("PLAYER_TARGET_CHANGED"); W.Fight(true); W.Wait(0.3)
+local K = A.K; A.db.k.on = true; A.db.k.key = "F"; A.db.k.fin.mod = "SAME"; A:Changed("k"); W.Wait(0.3); W.Event("PLAYER_TARGET_CHANGED"); W.Fight(true); W.Wait(0.3)
 local s, x, k; for _, f in ipairs(A.groups.main.icons) do if f.e.id == 5171 then s = f elseif f.e.id == 8647 then x = f elseif f.e.id == 2098 then k = f end end
 local function see() W.Wait(0.3); return ("%d%d%d"):format(W.Seen(s), W.Seen(x), W.Seen(k)) end
 local n = 0; local function go(id, pts) n = n + 1; W.combo = pts; K.view().react:GetScript("PreClick")(K.view().react, "LeftButton", true); W.Event("UNIT_SPELLCAST_SENT", "player", "", "c" .. n, id); W.combo = 0; W.Event("UNIT_SPELLCAST_SUCCEEDED", "player", "c" .. n, id) end
@@ -99,6 +100,21 @@ W.pct = 0.09; assert(see() == "001", see()); W.combo = 3; assert(see() == "001")
 go(5171, 3); W.combo = 5; assert(see() == "010" or see() == "000", see()); W.Wait(1); local st = K.times(); assert(W.Peek(st.w[3]) == 1 and W.Peek(st.w[5]) == 0); assert(#s.five > 0 or s.five[3]); assert(W.Peek(s.five[3]:GetAlpha()) == 1 and W.Peek(s.five[5]:GetAlpha()) == 0)
 W.units.target = { name = "Two", enemy = true, npc = true, class = "WARRIOR", guid = "Creature-0-1-2-3-590-0002" }; W.Event("PLAYER_TARGET_CHANGED"); local _, ar = K.times(); assert(ar == nil, "his armor is whole")
 W.Event("UNIT_SPELLCAST_SENT", "player", "", "zz", 8647); W.Event("UNIT_SPELLCAST_FAILED", "player", "zz", 8647); W.Fight(false); W.Wait(0.3); assert(K.Next() == 5171 and A:Running() == 0 and W.blocked == 0, "starts anew")
+--# finishers on no key: what is due glows with enough points when something runs out, hidden points and all; the count follows the key; last 10% is for Eviscerate
+W.player.class = "ROGUE"; for id, n in pairs({ [5171] = "Slice and Dice", [8647] = "Expose Armor", [2098] = "Eviscerate" }) do W.spells[id] = { name = n }; W.known[id] = true end
+W.units.target = { name = "Dummy", enemy = true, npc = true, class = "WARRIOR", guid = "Creature-0-1-2-3-589-0001", hp = 80, hpMax = 100, health = 80, healthMax = 100 }; W.combo = 5; W.cvars.ActionButtonUseKeyDown = "1"
+W.pct = 0.8; UnitHealthPercent = function(u, _, c) return c:Evaluate(W.Hide(W.pct)) end
+function W.Seen(f) local best = 0; for _, l in pairs(f.sparks or {}) do if l:IsShown() then for _, b in ipairs(l.b) do if b:IsShown() then local lo, hi = b.bars[1]:GetMinMaxValues(); best = math.max(best, W.Peek(l:GetAlpha()) * W.Peek(b:GetAlpha()) * (W.Peek(b.bars[1]:GetValue()) >= hi and 1 or 0)) end end end end return best end
+--START
+local K = A.K; A.db.k.on = true; A.db.k.key = "F"; A:Changed("k"); W.Wait(0.3); W.Event("PLAYER_TARGET_CHANGED"); W.Fight(true); W.Wait(0.3)
+local s, x, k; for _, f in ipairs(A.groups.main.icons) do if f.e.id == 5171 then s = f elseif f.e.id == 8647 then x = f elseif f.e.id == 2098 then k = f end end
+local function see() W.Wait(0.3); return ("%d%d%d"):format(W.Seen(s), W.Seen(x), W.Seen(k)) end
+local n = 0; local function go(id, pts) n = n + 1; W.combo = pts; W.Event("UNIT_SPELLCAST_SENT", "player", "", "c" .. n, id); W.combo = 0; W.Event("UNIT_SPELLCAST_SUCCEEDED", "player", "c" .. n, id) end
+assert(see() == "100" and s.sparks[1].b[1].blink:IsPlaying() and (s.keyText:GetText() or "") == "", see()); W.combo = 4; assert(see() == "000"); go(5171, 5); W.combo = 5; assert(see() == "010", see()); go(8647, 5); W.combo = 5; assert(see() == "001", see())
+W.Wait(18); assert(see() == "100", see()); go(5171, 5); W.combo = 5; assert(see() == "000", see() .. " armor lasts, not long enough for Eviscerate"); W.Wait(8); assert(see() == "010", see()); W.pct = 0.09; assert(see() == "001", see()); W.pct = 0.8
+-- the game gives nothing about how many were spent: it still flashes when even the longest is over, and Expose Armor when even the shortest isn't
+go(8647, 5); local real = UnitPowerPercent; UnitPowerPercent = function() return W.Hide(0) end; go(5171, 5); W.Wait(1); W.combo = 5; W.units.target.guid = "Creature-0-1-2-3-589-0009"; W.Event("PLAYER_TARGET_CHANGED"); assert(see() == "010", see()); W.Wait(20); assert(see() == "100", see()); UnitPowerPercent = real
+W.Fight(false); W.units.target = nil; W.Wait(0.3); assert(see() == "000"); K.Try(); assert(W.Seen(s) == 1 and W.Seen(x) == 1 and W.Seen(k) == 1); W.Wait(4.5); assert(see() == "000" and A:Running() == 0 and #A.sv.global.fin == 5 and W.blocked == 0, #A.sv.global.fin)
 --# damaged settings of the key are mended
 --START
 A.db.k.react = { ROGUE = { 5, { id = "x" }, { id = 3, snd = "zz" } }, [4] = 1 }; A.db.k.kick.own = { MAGE = "x" }; A.db.k.kick.of = { ["c:MAGE"] = "zz", ["n:1"] = "never", [3] = "all" }; A.db.k.fin.snd = 4.5; A.cfg.check(A.db); assert(A.db.k.fin.snd == 4); assert(#A.db.k.react.ROGUE == 1 and A.db.k.react.ROGUE[1].snd == "none" and not A.db.k.react[4] and not next(A.db.k.kick.own) and A.db.k.kick.of["n:1"] == "never" and not A.db.k.kick.of["c:MAGE"] and not A.db.k.kick.of[3])
@@ -107,14 +123,21 @@ A.db.k.on = true; A:Changed("k"); W.Wait(0.2); A:ToggleWindow("One key"); W.Wait
 W.player.class = "ROGUE"; for id, n in pairs({ [1766] = "Kick", [5277] = "Evasion", [5171] = "Slice and Dice", [8647] = "Expose Armor", [2098] = "Eviscerate" }) do W.spells[id] = { name = n, base = id == 1766 and 10 or id == 5277 and 30 or 0 }; W.known[id] = true end
 W.units.target = { name = "Dummy", enemy = true, npc = true, class = "WARRIOR", guid = "Creature-0-1-2-3-589-0001", hp = 80, hpMax = 100 }; W.combo = 5; W.cvars.ActionButtonUseKeyDown = "1"
 --START
-local K, m = A.K, A.groups.main; A.db.k.on = true; A.db.k.key = "F"; A.db.g.main.hide = true; A.PutSpell({ t = "spell", id = 5277 }, "main", 1); W.Wait(0.3); assert(m.icons[1].e.id == 1766, "hidden while ready"); W.Fight(true)
+local K, m = A.K, A.groups.main; A.db.k.on = true; A.db.k.key = "F"; A.db.k.fin.mod = "SAME"; A.db.g.main.hide = true; A.PutSpell({ t = "spell", id = 5277 }, "main", 1); W.Wait(0.3); assert(m.icons[1].e.id == 1766, "hidden while ready"); W.Fight(true)
 local fin = K.view().fin; W.Event("UNIT_SPELLCAST_SENT", "player", "", "c1", 5171); W.Event("UNIT_SPELLCAST_SUCCEEDED", "player", "c1", 5171); assert(K.Next() == 5171, "the key was not pressed yet")
 W.units.target.enemy = false; fin:GetScript("PreClick")(fin, "LeftButton", true); W.units.target.enemy = true; W.Event("UNIT_SPELLCAST_SENT", "player", "", "c2", 5171); W.Event("UNIT_SPELLCAST_SUCCEEDED", "player", "c2", 5171); assert(K.Next() == 5171); W.Wait(0.3)
 W.cds[5277] = { W.now, 30 }; W.Event("SPELL_UPDATE_COOLDOWN"); W.Wait(0.4); assert(m.icons[1].e.id == 5277 and m.icons[2].e.id == 1766)
-for _, f in ipairs(m.icons) do if f:IsShown() and f.e.t ~= "run" then for _, c in pairs(f.five or {}) do assert(not c:IsShown(), "a clock left on " .. f.e.id) end end if f:IsShown() and f.e.id ~= 2098 and f.lamps and f.lamps[2] then assert(not f.lamps[2]:IsShown()) end end
+for _, f in ipairs(m.icons) do if f:IsShown() and f.e.t ~= "run" then for _, c in pairs(f.five or {}) do assert(not c:IsShown(), "a clock left on " .. f.e.id) end end if f:IsShown() and f.e.id ~= 2098 and f.sparks and f.sparks[2] then assert(not f.sparks[2]:IsShown()) end end
 W.Fight(false); A:Set("click", true); A:Set("k.place", "own"); W.Wait(0.3); local g = A.groups.key; assert(g:IsShown() and g.n == 3 and A.C.all.key.b[1]:IsShown()); W.Fight(true); A:Set("k.on", false); W.Wait(0.3); assert(g:IsShown() and W.blocked == 0); W.Fight(false); W.Wait(0.3); assert(not g:IsShown() and not A.C.all.key:IsShown())
 --# all on one press stays within what the game reads, and the end of it is never cut
 W.player.class = "ROGUE"; for id, n in pairs({ [14251] = "Riposte", [1766] = "Kick", [5171] = "Slice and Dice", [8647] = "Expose Armor" }) do W.spells[id] = { name = n }; W.known[id] = true end for i = 1, 7 do W.spells[900 + i] = { name = ("A spell with a long name %02d"):format(i) }; W.known[900 + i] = true end
 --START
-local K = A.K; A.db.k.on = true; A.db.k.key = "F"; for i = 1, 7 do K.Add(("A spell with a long name %02d"):format(i)) end W.Wait(0.2); local t = K.view().react:GetAttribute("macrotext"); assert(#t <= 255 and t:find("^/cast %[harm,nodead%] Kick\n/cast Riposte\n") and t:find("Slice and Dice, Expose Armor$"), t)
+local K = A.K; A.db.k.on = true; A.db.k.fin.mod = "SAME"; A.db.k.key = "F"; for i = 1, 7 do K.Add(("A spell with a long name %02d"):format(i)) end W.Wait(0.2); local t = K.view().react:GetAttribute("macrotext"); assert(#t <= 255 and t:find("^/cast %[harm,nodead%] Kick\n/cast Riposte\n") and t:find("Slice and Dice, Expose Armor$"), t)
 A:Set("k.kick.on", false); A:Set("k.fin.on", false); K.Change(function(l) for i = #l, 1, -1 do l[i] = nil end end); W.Wait(0.2); assert(not W.keys.F, "nothing on it: the key keeps its job"); A:Set("k.kick.on", true); W.Wait(0.2); assert(W.keys.F and K.view().react:GetAttribute("macrotext") == "/cast [harm,nodead] Kick")
+--# the flash: not between fights, a look at it ends when a fight begins, and the settings say what they do
+W.player.class = "ROGUE"; for id, n in pairs({ [5171] = "Slice and Dice", [2098] = "Eviscerate" }) do W.spells[id] = { name = n }; W.known[id] = true end
+W.units.target = { name = "Dummy", enemy = true, npc = true, class = "WARRIOR", guid = "Creature-0-1-2-3-589-0001", hp = 80, hpMax = 100 }; W.combo = 5
+--START
+local K, m = A.K, A.groups.main; A.db.k.on = true; A.db.k.key = "F"; A:Changed("k"); W.Wait(0.3); local s = m.icons[1]; assert(s.e.id == 5171); W.Event("PLAYER_TARGET_CHANGED"); W.Wait(0.3); assert(not (s.sparks and s.sparks[1]:IsShown()), "only looking at him")
+K.Try(); assert(s.sparks[1]:IsShown()); W.combo = 0; W.Fight(true); W.Wait(0.3); assert(not K.trying and s.sparks[1].b[1].bars[1]:GetMinMaxValues() == 4 and W.Peek(s.sparks[1].b[1].bars[1]:GetValue()) == 0); W.Fight(false); W.Wait(0.3); assert(not s.sparks[1]:IsShown())
+A:Set("when", "fight"); W.Wait(0.3); K.Try(); assert(not K.trying)

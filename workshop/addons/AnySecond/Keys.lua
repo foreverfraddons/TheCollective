@@ -1,5 +1,5 @@
--- Any Second: one key. Every press uses the first that can go: your interrupt, an answer (Riposte after a parry), the next finisher.
--- Interrupt and finishers can also have a press of their own (with Shift, Ctrl, Alt, or another key). The addon lights the icon up; every cast is a press of yours.
+-- Any Second: one key. Every press uses the first that can go: your interrupt, then an answer (Riposte after a parry).
+-- The finishers are only shown, and flash when it is time; they can be put on the key as well, or on a press of their own. The addon lights the icon up; every cast is a press of yours.
 -- Much is hidden in a fight (points, health, what the enemy casts). Such a value only ever goes into how see-through a frame is.
 local _, A = ...
 local U, T = A.UI, A.T
@@ -9,8 +9,8 @@ A.K = K
 K.DEFAULTS = {
   on = false, key = "", place = "main", took = false, v = 1, react = {}, glow = 0.9,
   kick = { on = true, mod = "SAME", key = "", own = {}, npc = { heal = true, bad = true, rest = false }, pc = { heal = true, bad = true, rest = false }, of = {} },
-  fin = { on = true, mod = "SAME", key = "", what = "both", must = "snd", snd = 5, expose = 5, lead = 3 },
-  kill = { on = true, mod = "ALT", key = "", at = 10, points = 3, spare = 12 },
+  fin = { on = true, mod = "NONE", key = "", what = "both", must = "snd", snd = 5, expose = 5, lead = 3 },
+  kill = { on = true, mod = "NONE", key = "", at = 10, points = 3, spare = 12 },
   colour = { react = "f0c060", kick = "7cc4f5", fin = "f0c060", kill = "ff9a7a" },
 }
 K.START = { WARRIOR = { 7384, 6572, 34428, 5308 }, ROGUE = { 14251 }, HUNTER = { 19306, 1495 }, PALADIN = { 24275 } }
@@ -75,6 +75,7 @@ K.RULES = { { "none", "As set above" }, { "heal", "Only heals and helpful" }, { 
 function K.Check(db)
   local k = db.k
   if k.v < 2 then k.v = 2; if k.kick.mod == "SHIFT" then k.kick.mod = "SAME" end if k.fin.mod == "CTRL" then k.fin.mod = "SAME" end end          -- (0.6.0 had them on Shift and Ctrl)
+  if k.v < 3 then k.v = 3; k.fin.mod, k.kill.mod = "NONE", "NONE" end          -- (0.6.1 had the finishers on the key, where any press spent the points)
   k.fin.snd, k.fin.expose, k.kill.points = math.floor(k.fin.snd), math.floor(k.fin.expose), math.floor(k.kill.points)
   for c, l in pairs(k.react) do
     if type(c) ~= "string" or type(l) ~= "table" then k.react[c] = nil else
@@ -127,15 +128,10 @@ local function curve(id, ...)
   return c
 end
 local function points() return P(GetComboPoints and GetComboPoints("player", "target")) end
--- 1 with at least n points, else 0: a plain number, or a hidden one straight from the game
-local function atLeast(n)
-  local p = points(); if p then return p >= n and 1 or 0 end
-  local c = curve("a" .. n, { 0, 0 }, { (n - 0.5) / 5, 1 })
-  return c and UnitPowerPercent("player", POINTS, false, c) or 0
-end
+-- 1 with just n points, else 0: a plain number, or a hidden one straight from the game
 local function exactly(n)
   local p = points(); if p then return p == n and 1 or 0 end
-  local c = n < 5 and curve("e" .. n, { 0, 0 }, { (n - 0.5) / 5, 1 }, { (n + 0.5) / 5, 0 }) or curve("a5", { 0, 0 }, { 0.9, 1 })
+  local c = n < 5 and curve("e" .. n, { 0, 0 }, { (n - 0.5) / 5, 1 }, { (n + 0.5) / 5, 0 }) or curve("e5", { 0, 0 }, { 0.9, 1 })
   return c and UnitPowerPercent("player", POINTS, false, c) or 0
 end
 local function health(low)
@@ -239,7 +235,47 @@ local function burn(b, on, hue, size)
   end
   b:Show(); if A.db.calm then b.breath:Stop() elseif not b.breath:IsPlaying() then b.breath:Play() end
 end
-local function dark(f, i) local l = f.lamps and f.lamps[i]; if l then for _, b in ipairs(l.b) do burn(b, false) end l:Hide() end end
+local function dark(f, i)
+  local l = f.lamps and f.lamps[i]; if l then for _, b in ipairs(l.b) do burn(b, false) end l:Hide() end
+  local s = f.sparks and f.sparks[i]; if s and s:IsShown() then for _, b in ipairs(s.b) do b.blink:Stop(); b:Hide() end s:Hide() end
+end
+-- a finisher's flash. It is made of bars that are full from so many points on and empty below: a bar takes the hidden number as it is
+local function spark(f, i)
+  f.sparks = f.sparks or {}; local l = f.sparks[i]; if l then return l end
+  l = CreateFrame("Frame", nil, f); l:EnableMouse(false); l:SetAllPoints(f.pic); l:SetFrameLevel(f.cd:GetFrameLevel() + 3); l.b = {}
+  for n = 1, 5 do
+    local b = CreateFrame("Frame", nil, l); b:SetAllPoints(f.pic); b:EnableMouse(false); l.b[n] = b
+    local on = CreateFrame("Frame", nil, b); on:SetAllPoints(f.pic); on:EnableMouse(false); b.bars = {}
+    for k = 1, 3 do local s = CreateFrame("StatusBar", nil, on); s:EnableMouse(false); b.bars[k] = s end          -- (the light around it, its rim, and the icon itself)
+    local g = on:CreateAnimationGroup(); g:SetLooping("BOUNCE"); local a = g:CreateAnimation("Alpha"); a:SetFromAlpha(1); a:SetToAlpha(0.08); a:SetDuration(0.26); b.blink = g; b:Hide()
+  end
+  f.sparks[i] = l; l:Hide()
+  return l
+end
+local function dress(b, f, hue, size)
+  local round = U.Roundness(); if b.hue == hue and b.size == size and b.k == A.db.k.glow and b.round == round then return end
+  b.hue, b.size, b.k, b.round = hue, size, A.db.k.glow, round; local w, r, g, c = size * 0.4, U.Hex(hue)
+  for k, s in ipairs(b.bars) do
+    s:SetStatusBarTexture(k == 1 and U.M .. "halo" or k == 2 and U.M .. "e" .. round or U.M .. "f" .. round); local t = s:GetStatusBarTexture(); if k ~= 2 then t:SetBlendMode("ADD") end
+    s:SetStatusBarColor(r, g, c, k == 3 and 0.55 * b.k or k == 1 and b.k or 1); s:ClearAllPoints(); local o = k == 1 and w or 0; s:SetPoint("TOPLEFT", f.pic, -o, o); s:SetPoint("BOTTOMRIGHT", f.pic, o, -o)
+  end
+end
+-- need = with so many points; much = how much the target's health lets through; cond(n) = is it time, if the last Slice and Dice had n points
+local function flash(f, i, hue, need, much, cond)
+  local yes, any = 0, false
+  for n = 1, 5 do if cond and cond(n) then yes = yes + 1; any = true end end
+  if not any then dark(f, i) return end
+  local l, size, w = spark(f, i), P(f.pic:GetWidth(), 40), snd and snd.w or ONE
+  local pts = GetComboPoints and GetComboPoints("player", "target") or 0; if K.trying then pts = 5 end
+  l:SetAlpha(much); l:Show()
+  for n = 1, 5 do
+    local b = l.b[n]; local on = yes == 5 and n == 1 or yes < 5 and cond(n) and (A.Secret(w[n]) or w[n] > 0)          -- (true whatever it had: no need to know)
+    if on then
+      dress(b, f, hue, size); for _, s in ipairs(b.bars) do s:SetMinMaxValues(need - 1, need); s:SetValue(pts) end
+      b:SetAlpha(yes == 5 and 1 or w[n]); b:Show(); if A.db.calm then b.blink:Stop() elseif not b.blink:IsPlaying() then b.blink:Play() end
+    elseif b:IsShown() then b.blink:Stop(); b:Hide() end
+  end
+end
 -- one lamp: one and two are how much they let through; each(n) = is layer n on, and how much of it
 local function shine(f, i, hue, one, two, each)
   local any = false
@@ -293,6 +329,13 @@ local function clear(f)
   dark(f, 1); dark(f, 2); if f.keyText then f.keyText:SetText("") end
   for _, c in pairs(f.five or {}) do c.from = nil; c:Hide() end
 end
+local function yep() return true end
+-- for a look between fights: all of them flash for a few seconds
+function K.Try()
+  if K.trying or not K.On() then return end
+  local seen = false; for _, g in pairs(A.groups) do for _, f in ipairs(g.icons) do seen = seen or f:IsVisible() and f.e and (f.e.t == "run" or K.Role(f.e) == "kill") and true or false end end
+  if not seen then A:Print("their icons are not on the screen right now. Under Spells you can let the rows show always.") return end
+  K.trying = true; K.Paint(); C_Timer.After(4, function() K.trying = nil; K.Paint() end) end
 -- every icon on the screen that lies on the key
 function K.Paint()
   if not A.ready then return end
@@ -300,6 +343,7 @@ function K.Paint()
   local fight = on and foe()
   local id, no; if fight then id, no = casting() end
   local nextUp = K.Next()
+  local war = fight and InCombatLockdown()          -- (nothing flashes at an enemy you only look at)
   for _, g in pairs(A.groups) do for _, f in ipairs(g.icons) do
     local e = f.e; local r = on and f:IsShown() and e and K.Role(e)
     if not r then if f.dressed then f.dressed = nil; clear(f) end
@@ -316,19 +360,19 @@ function K.Paint()
         kickLight(f, id, no); if fight then id, no = casting() end
       elseif r == "snd" or r == "expose" then
         if e.t == "run" then clocks(f, e) end
-        local own, mine = K.Snd(), fight and nextUp == (r == "snd" and SND or EXPOSE)
-        local lead, a, w = A.db.k.fin.lead, K.Expose() and armorLeft(), snd and snd.w or ONE
-        shine(f, 1, A.db.k.colour.fin, mine and atLeast(A.db.k.fin[r]) or 0, mine and health(false) or 0, function(n)
-          if not mine or not A.Secret(w[n]) and w[n] <= 0 then return false end
-          return own and sndLeft(n) <= lead or a and a <= lead or false, w[n]
+        local d = A.db.k.fin; local own, lead, a = K.Snd(), d.lead, K.Expose() and armorLeft()
+        local keyed = d.mod ~= "NONE" and K.keys.snd ~= nil          -- (on a key the light says what that key does next; else simply what is due)
+        local me, first = r == "snd", d.must == r or not own or not a
+        flash(f, 1, A.db.k.colour.fin, d[r], K.trying and 1 or war and health(false) or 0, K.trying and yep or war and function(n)
+          local s, x = own and sndLeft(n) <= lead or false, a and a <= lead or false
+          if keyed then return nextUp == (me and SND or EXPOSE) and (s or x) end
+          if me then return s and (first or not x) end
+          return x and (first or not s)
         end)
       elseif r == "kill" then
-        shine(f, 1, A.db.k.colour.kill, fight and atLeast(A.db.k.kill.points) or 0, fight and health(true) or 0, function(n) return fight and n == 1 and A.db.k.kill.at > 0, 1 end)
-        local own, spare, a, w = K.Snd(), A.db.k.kill.spare, K.Expose() and armorLeft(), snd and snd.w or ONE
-        shine(f, 2, A.db.k.colour.kill, fight and atLeast(5) or 0, fight and health(false) or 0, function(n)
-          if not fight or not A.Secret(w[n]) and w[n] <= 0 then return false end
-          return not (own and sndLeft(n) < spare) and not (a and a < spare), w[n]
-        end)
+        flash(f, 1, A.db.k.colour.kill, A.db.k.kill.points, K.trying and 1 or war and health(true) or 0, (K.trying or war and A.db.k.kill.at > 0) and yep or nil)
+        local own, spare, a = K.Snd(), math.max(A.db.k.kill.spare, A.db.k.fin.lead + 1), K.Expose() and armorLeft()
+        flash(f, 2, A.db.k.colour.kill, 5, war and health(false) or 0, war and not K.trying and function(n) return not (own and sndLeft(n) < spare) and not (a and a < spare) end or nil)
       end
     end
   end end
@@ -409,7 +453,7 @@ function K.Plan(t)
   local d, o, taken = A.db.k, {}, {}
   K.clash = nil
   for _, k in ipairs({ "react", "kick", "fin", "kill" }) do
-    if t[k] ~= "" and not (k ~= "react" and d[k].mod == "SAME") then
+    if t[k] ~= "" and not (k ~= "react" and (d[k].mod == "SAME" or d[k].mod == "NONE")) then
       local key = k == "react" and d.key or d[k].mod == "OWN" and d[k].key or d[k].mod ~= "OWN" and with(d.key, d[k].mod) or nil
       if key and key ~= "" then if taken[key] then K.clash = key else taken[key] = true; o[k] = key end elseif d.key ~= "" and k ~= "react" and d[k].mod ~= "OWN" then K.clash = d.key end
     end
@@ -461,6 +505,9 @@ A:OnUnit("UNIT_SPELLCAST_SENT", "player", function(_, _, cast, id)
   id = P(id); if not (id and K.On()) then return end
   local n = K.Name(id)
   if began and seq[at] and K.Name(seq[at]) == n then waiting = P(cast) or n end
+  if K.Rogue() and (n == K.Name(SND) or n == K.Name(EXPOSE) or n == K.Name(EVIS)) then          -- (kept for a look at it later: could the points be read, and how many were spent)
+    local g = A.sv.global; g.fin = type(g.fin) == "table" and g.fin or {}; table.insert(g.fin, { t = math.floor(GetTime()), s = n, p = points() or "hidden" }); while #g.fin > 20 do table.remove(g.fin, 1) end
+  end
   if K.Rogue() and n == K.Name(SND) then held = { w = {} }; for i = 1, 5 do held.w[i] = exactly(i) end end
 end)
 A:OnUnit("UNIT_SPELLCAST_SUCCEEDED", "player", function(_, cast, id)
@@ -489,7 +536,7 @@ A:On("PLAYER_TARGET_CHANGED", function()
   local g = guid(); armor = g and armors[g] or nil          -- (another one: his armor is whole, unless you were on him before)
   meet(); K.Soon()
 end)
-A:On("PLAYER_REGEN_DISABLED", function() K.Clock(true); K.Soon() end)
+A:On("PLAYER_REGEN_DISABLED", function() K.trying = nil; K.Clock(true); K.Soon() end)
 A:On("PLAYER_REGEN_ENABLED", function() K.Clock(false); restart(); wipe(armors); if armor and armor.on then armors[armor.on] = armor end if K.On() then readBuff() end K.Soon() end)
 A:On("SPELLS_CHANGED", function() wipe(ranks); if A.ready then K.Write() end end)
 A:On("SPELL_TEXT_UPDATE", function() if A.ready and K.On() and K.Rogue() and #len == 0 then K.Learn(); if #len > 0 then K.Write() end end end)
