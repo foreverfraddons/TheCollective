@@ -334,7 +334,7 @@ local function yep() return true end
 function K.Try()
   if K.trying or not K.On() then return end
   local seen = false; for _, g in pairs(A.groups) do for _, f in ipairs(g.icons) do seen = seen or f:IsVisible() and f.e and (f.e.t == "run" or K.Role(f.e) == "kill") and true or false end end
-  if not seen then A:Print("their icons are not on the screen right now. Under Spells you can let the rows show always.") return end
+  if not seen then A:Print("their icons are not on the screen right now. Under When ready you can let the rows show always.") return end
   K.trying = true; K.Paint(); C_Timer.After(4, function() K.trying = nil; K.Paint() end) end
 -- every icon on the screen that lies on the key
 function K.Paint()
