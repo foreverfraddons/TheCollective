@@ -1,1 +1,1 @@
-{"name": "Any Second", "version": "0.5.0", "notes": "Your cooldowns, buffs, trinkets and potions in rows, on a runway or in wings. It shows what is coming back, never what to press.", "files": ["Track.lua", "Click.lua", "Main.lua"], "bars": true}
+{"name": "Any Second", "version": "0.6.0", "notes": "Your cooldowns, buffs, trinkets and potions in rows, on a runway or in wings. One key for your reactions, with your interrupt and finishers beside it.", "files": ["Track.lua", "Click.lua", "Keys.lua", "KeyPages.lua", "Main.lua"], "bars": true}

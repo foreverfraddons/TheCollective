@@ -2,6 +2,7 @@
 local _, A = ...
 local U, T = A.UI, A.T
 local P = A.Plain
+local K = A.K
 local groups, state, fight, job = {}, {}, false, nil
 A.state = state
 local READY = { { "flash", "Flash" }, { "edge", "Lit edge" }, { "lift", "Lift" }, { "none", "Nothing" } }
@@ -12,7 +13,8 @@ local function group(size, per, kind) return { size = size, per = per, kind = ki
 local function setup() return { main = {}, util = {}, buffs = {}, extra = { { t = "slot", id = 13 }, { t = "slot", id = 14 } }, bars = {} } end
 local defaults = {
   style = "rows", click = false, when = "always", rest = 45, ready = "flash", readyColour = "ffd75e", sound = "none", calm = false, short = 3, numbers = true, grey = true, count = true, gapLess = true, back = true, span = 15,
-  g = { main = group(40, 10), util = group(30, 12), buffs = group(30, 12), extra = group(30, 6), bars = group(20, 1, "bars") },
+  k = A.K.DEFAULTS,
+  g = { key = group(40, 8), main = group(40, 10), util = group(30, 12), buffs = group(30, 12), extra = group(30, 6), bars = group(20, 1, "bars") },
   setups = { ["First"] = setup() }, sounds = {}, setup = "First", filled = false, now = "main", runW = 420, wingW = 170,
 }
 local function values(style, t)
@@ -80,6 +82,7 @@ local function shapeIcon(f, size, bar, w)
 end
 local function show(f, e, s)
   local d = A.db
+  f.e = e
   local name, pic = T.Info(e)
   if f.k ~= T.Key(e) or f.shownPic ~= pic then f.k, f.shownPic = T.Key(e), pic; f.pic:SetTexture(pic); f.name:SetText(name) end
   local on = s and s.on
@@ -110,9 +113,12 @@ end
 
 -- ---------------------------------------------------------------- the holders
 local function holder(k, label, x, y) local f = CreateFrame("Frame", nil, UIParent); f:SetFrameStrata("LOW"); f:SetSize(120, 30); f.icons = {}; f.k = k; groups[k] = f; A:Piece(k, f, label, x, y, { size = defaults.g[k] and "g." .. k .. ".size" or nil, on = function() return f.used end, placed = function() A.C.Write() end }); return f end
+local extra = {}          -- (what lies on the one key and on none of the rows)
 local function entries(k) return set()[k] or {} end
+local function drawn(k) if k == "key" then return K.Own() and extra or {} end if k == "main" and #extra > 0 and not K.Own() then local o = {}; for _, e in ipairs(entries(k)) do o[#o + 1] = e end for _, e in ipairs(extra) do o[#o + 1] = e end return o end return entries(k) end
 local function used(k)
   local style = A.C.Style()
+  if k == "key" then return A.C.Fixed(groups.key) ~= nil or #extra > 0 and K.Own() and not (InCombatLockdown() and groups.main.armed ~= nil and style == "rows") end          -- (icons that can be clicked stay through the fight, and nothing shows twice)
   if style == "runway" then return k == "runway" or k == "buffs" or k == "extra" or k == "bars" end
   if style == "wings" then return k == "left" or k == "right" or k == "extra" or k == "bars" end
   return k ~= "runway" and k ~= "left" and k ~= "right"
@@ -122,10 +128,10 @@ local function rows(k)
   local n, bar = 0, g.kind == "bars"
   local gap = 3
   local per = bar and 1 or math.max(1, g.per)
-  for _, e in ipairs(fixed and fixed.list or entries(k)) do
+  for _, e in ipairs(fixed and fixed.list or drawn(k)) do
     if fixed or T.Have(e) or A.arranging then
       local s = state[T.Key(e)]
-      if fixed or A.db.click and k ~= "buffs" or not (g.hide and not (s and s.on) and not A.arranging and f.lit ~= T.Key(e)) then
+      if fixed or A.db.click and k ~= "buffs" or not (g.hide and not (s and s.on) and not A.arranging and f.lit ~= T.Key(e) and not K.Role(e)) then
         n = n + 1; now[n] = e
         local x = f.icons[n] or newIcon(f); f.icons[n] = x
         shapeIcon(x, g.size, bar, g.w); show(x, e, s); x:Show()
@@ -205,10 +211,12 @@ local function visible()
   for k, f in pairs(groups) do f:SetShown(A:Live() and used(k) and f.used ~= false and a > 0); f:SetAlpha(a) end
 end
 local function draw()
+  if not InCombatLockdown() or #extra == 0 then extra = K.Extra() end
   for _, g in ipairs(NAMES) do if used(g[1]) then rows(g[1]) else groups[g[1]].used, groups[g[1]].fixed = false, nil end end
+  if used("key") then rows("key") else groups.key.used, groups.key.fixed = false, nil end
   if used("left") then wing("left"); wing("right") end
   if used("runway") then runway(); if groups.runway.moving and not moving then moving = A:Every(0, slide) elseif not groups.runway.moving then moving = A:Stop(moving) end else moving = A:Stop(moving) end
-  visible(); A.C.Write()
+  visible(); A.C.Write(); K.Paint()
 end
 
 -- ---------------------------------------------------------------- looking: at events, and five times a second while something counts
@@ -225,7 +233,7 @@ end
 -- the look back: how long each spell on Main stood ready during the fight
 local idle = {}
 A.idle = idle
-local function each(fn) local seen = {}; for _, g in ipairs(NAMES) do for _, e in ipairs(entries(g[1])) do local k = T.Key(e); if not seen[k] then seen[k] = true; fn(e, k, g[1]) end end end end
+local function each(fn) local seen = {}; for _, g in ipairs(NAMES) do for _, e in ipairs(entries(g[1])) do local k = T.Key(e); if not seen[k] then seen[k] = true; fn(e, k, g[1]) end end end for _, e in ipairs(extra) do local k = T.Key(e); if e.t ~= "run" and not seen[k] then seen[k] = true; fn(e, k, "key") end end end
 local again
 local function look()
   if not A:Live() then return end
@@ -277,11 +285,18 @@ function A.OnRefresh()
   for i, g in ipairs({ { "runway", "Runway", 0, -330 }, { "left", "Coming back", -260, -60 }, { "right", "Running out", 260, -60 } }) do if not groups[g[1]] then holder(g[1], g[2], g[3], g[4]) end end
   mineOnly(); local s = set()
   if not s.filled then local m, u = T.Suggest(); if #m + #u > 0 then s.filled = true; if #s.main == 0 and #s.util == 0 then s.main, s.util = m, u end end end
+  K.Take()
+  if not d.pos.key then          -- (beside Main, wherever that is, in a gap between your other rows)
+    local m = d.pos.main or d.pos.runway or { 0, -330 }
+    for _, y in ipairs({ -44, 44, -86, 86, -128 }) do local free = true; for k, q in pairs(d.pos) do if k ~= "main" and type(q) == "table" and math.abs((q[1] or 0) - m[1]) < 200 and math.abs((q[2] or 0) - m[2] - y) < 36 then free = false end end if free then d.pos.key = { m[1], m[2] + y } break end end
+  end
+  extra = K.Extra(); K.Write(); K.Clock(InCombatLockdown()); K.Tell()
   look(); draw(); A:PlaceAll(); A.C.Write()
 end
+table.insert(A.hub.listeners, function(what, who) if what == "READY" and who and who.cfg and who.cfg.slug == "secondnature" and A.ready and A:Live() then A:Changed("k") end end)
 function A.OnArrange() draw() end
 function A.OnOn() fight = InCombatLockdown() end
-function A.OnOff() job, moving = A:Stop(job), A:Stop(moving); wipe(state); for _, f in pairs(groups) do f:Hide() end A.C.Write() end
+function A.OnOff() job, moving = A:Stop(job), A:Stop(moving); wipe(state); K.Clock(false); K.Forget(); for _, f in pairs(groups) do f:Hide() end A.C.Write(); K.Write(); K.Tell() end
 A:On("SPELL_UPDATE_COOLDOWN", look)
 A:On("BAG_UPDATE_COOLDOWN", look)
 A:On("PLAYER_EQUIPMENT_CHANGED", function() look(); draw() end)
@@ -407,6 +422,7 @@ for _, g in ipairs(NAMES) do
   local icons = function() return A:Get(p .. "kind") == "icons" end
   for _, o in ipairs({ { "head", g[2] }, { "choice", p .. "kind", "As", { { "icons", "Icons" }, { "bars", "Bars with names" } } }, { "slider", p .. "size", "Size", 14, 72, 1 }, { "slider", p .. "per", "Icons in a row", 1, 16, 1, show = icons }, { "slider", p .. "w", "Length of the bars", 80, 400, 10, show = function() return not icons() end }, { "toggle", p .. "hide", "Hide what is ready", adv = true } }) do table.insert(pages[2], o) end
 end
+for i, p in ipairs(A.KeyPages) do table.insert(pages, 1 + i, p) end
 local function preview(box)
   local ex, ic = { 136048, 135826, 136026, 136105, 135990, 136075, 136052 }, {}
   local line, goal = U.Flat(box, "foot", 0.7, "BORDER"), U.Flat(box, "good", 0.9, "ARTWORK")
@@ -441,6 +457,6 @@ end
 local editor = { grip = function(k, id) return id == "*" and { w = k == "bar" and "g.main.w" or "g.main.size", h = "g.main.size" } or nil end, parts = { n = { "count" }, halo = { "ready", "readyColour", "calm" }, name = { "g.main.w", "g.util.w", "g.buffs.w", "g.extra.w" } }, kinds = { { "icon", "Icon" }, { "bar", "Bar with a name" } }, make = function(h) local f = newIcon(h); f:SetPoint("CENTER"); return f end, size = function(k) local g = A.db.g.main; return k == "bar" and g.w + g.size + 3 or g.size, g.size end,
   draw = function(f, k) shapeIcon(f, A.db.g.main.size, k == "bar", A.db.g.main.w); f.pic:SetTexture(136048); f.cd:SetCooldown(GetTime() - 4, 12); f.cd:SetHideCountdownNumbers(k == "bar" or not A.db.numbers); f.n:SetText("5"); f.guess:SetText("~"); f.halo:SetVertexColor(U.Hex(A.db.readyColour)); f.halo:Show(); f.name:SetText("A spell"); f.bar:SetMinMaxValues(0, 1); f.bar:SetValue(0.6) end,
   rows = function() return { { "toggle", "click", "Click to cast" }, { "slider", "g.main.size", "Size: Main", 16, 80, 1 }, { "slider", "g.util.size", "Size: Utility", 16, 80, 1 }, { "slider", "g.buffs.size", "Size: Buffs", 16, 80, 1 }, { "slider", "g.extra.size", "Size: Trinkets", 16, 80, 1 }, { "toggle", "numbers", "Seconds on it" }, { "toggle", "count", "How many you carry" }, { "toggle", "grey", "Grey while it comes back" } } end }
-A:Setup({ editor = editor, name = "Any Second", slug = "anysecond", rev = 6, version = "0.5.0", rivals = { "EllesmereUICooldownManager" }, slash = { "anysecond", "any" }, words = "setup (and its name)", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 150, open = { setups = true, sounds = true }, check = check,
-  start = function() for i, g in ipairs(NAMES) do local at = looks[1].values.pos[g[1]]; holder(g[1], "Any Second: " .. g[2], at[1], at[2]) end end,
+A:Setup({ editor = editor, name = "Any Second", slug = "anysecond", rev = 7, version = "0.6.0", rivals = { "EllesmereUICooldownManager" }, slash = { "anysecond", "any" }, words = "setup (and its name)", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 150, open = { setups = true, sounds = true, ["k.react"] = true, ["k.kick.own"] = true, ["k.kick.of"] = true }, mine = { ["k.on"] = true, ["k.key"] = true, ["k.kick.key"] = true, ["k.fin.key"] = true, ["k.kill.key"] = true, ["k.took"] = true }, check = function(db) check(db); K.Check(db) end,
+  start = function() for i, g in ipairs(NAMES) do local at = looks[1].values.pos[g[1]]; holder(g[1], "Any Second: " .. g[2], at[1], at[2]) end holder("key", "Any Second: One key", 0, -290) end,
   command = function(word, rest) if word == "setup" then for n in pairs(A.db.setups) do if n:lower() == rest:lower() then A:Set("setup", n); A:Print("setup " .. n .. "."); return true end end A:Print("no setup with that name."); return true end end })

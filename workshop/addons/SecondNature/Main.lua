@@ -1,6 +1,8 @@
 -- Second Nature: the three ways to show it (big in the middle, on your bars, beside your character) and the settings.
 local _, A = ...
 local U = A.UI
+-- Any Second has the reactions on its own icons and its own key now: when it does that, this one leaves them alone and keeps the lockboxes
+function A.Yields(key) local o = A.hub.addons.anysecond; return o ~= nil and o.db ~= nil and type(o.db.k) == "table" and o.db.k.on == true and (not key or o.db.k.key ~= "") and o:Live() == true end
 A.SOUND = { none = false, tick = "IG_MAINMENU_OPTION_CHECKBOX_ON", bell = "ALARM_CLOCK_WARNING_3", chime = "UI_EPICLOOT_TOAST", drum = "RAID_WARNING" }
 local SOUNDS = { { "none", "No sound" }, { "tick", "Tick" }, { "bell", "Bell" }, { "chime", "Chime" }, { "drum", "Drum" } }
 local R, K, L = A.R, A.K, A.L
@@ -128,6 +130,7 @@ local function example() local l = {}; for _, e in ipairs((R.List())) do if #l <
 local function paint()
   if not mid then return end
   local d = A.db
+  if A.Yields() then mid:Hide(); side:Hide(); breathe(mid, false); drawSide(side, {}); drawBars({}); return end
   local l = R.Look()
   if A:Live() and (A.arranging or test) then
     local x = example(); drawMid(mid, x[1]); drawSide(side, x)
@@ -142,7 +145,7 @@ local function paint()
   drawBars(d.show.bar and l or {})
 end
 function A.Soon() if soon then return end soon = true; C_Timer.After(0, function() soon = nil; if A:Live() then paint() end end) end
-local function clock() local on = A:Live() and fight; if on and not job then job = A:Every(0.2, paint) elseif not on and job then job = A:Stop(job) end end          -- (what runs out has no moment of its own)
+local function clock() local on = A:Live() and fight and not A.Yields(); if on and not job then job = A:Every(0.2, paint) elseif not on and job then job = A:Stop(job) end end          -- (what runs out has no moment of its own)
 function A.OnRefresh() local d = A.db.side; side:SetSize(d.size, d.size); A:PlaceAll(); K.Write(); L.Refresh(); clock(); paint() end
 function A.OnOn() fight = InCombatLockdown(); where = nil end
 function A.OnOff() test = false; job = A:Stop(job); R.Forget(); mid:Hide(); side:Hide(); breathe(mid, false); drawSide(side, {}); drawBars({}); K.Write(); L.Refresh() end
@@ -225,19 +228,19 @@ local function with(l, show) local o = {}; for i, x in ipairs(l) do local c = {}
 local function join(...) local o = {}; for _, l in ipairs({ ... }) do if l.name then for a, b in pairs(l) do if type(a) ~= "number" then o[a] = b end end end for _, x in ipairs(l) do o[#o + 1] = x end end return o end
 local function rogue() return R.Class() == "ROGUE" end
 local pages = {
-  { name = "Reactions", noPreview = true,
+  { name = "Reactions", noPreview = true, { "text", "Any Second does this now, on its own icons and with its own key. What you set here rests until you switch One key off there.", show = function() return A.Yields() end },
     { "text", "In your order: the first one that is open goes first. You press, the game never lets an addon do it for you." },
     { "custom", 78, rowsOf },
     { "edit", function(v) if v ~= "" and not R.Add(v) then A:Print("that can't be added: " .. v) end end, "Add an ability", "Name", hint = "For something you can't always press. Anything else would be lit all the time." },
     { "button", function() R.Reset() end, "Back to the list you started with", "Start over" },
     { "head", "What a talent lights up" }, { "toggle", "game", "Show it too", hint = "The free or instant spells the game itself lights on your bars." }, { "choice", "gameSnd", "Sound", SOUNDS, show = function() return A.db.game end } },
-  { name = "One key", noPreview = true,
+  { name = "One key", noPreview = true, { "text", "Any Second does this now, on its own icons and with its own key. What you set here rests until you switch One key off there.", show = function() return A.Yields() end },
     { "text", "One key for all of your answers. It uses the first ability that is open, in your order." },
     { "custom", 40, keyRow("key", "Reaction key", "Click, then press the key. Escape takes it off. This key then does this instead of what it does now.") },
     { "text", fillWords }, { "edit", setFill, "Otherwise", "Name of a spell", hint = "What the key does while nothing is open. Empty: nothing." },
     { "text", "The order can't change during a fight. What you change then counts from the end of it." } },
-  join({ name = "How it shows", { "toggle", "show.mid", "Big, in the middle" }, { "toggle", "show.bar", "Lit on your bars" }, { "toggle", "show.side", "Small, beside you" }, { "colour", "colour", "Colour of the light" }, { "toggle", "calm", "Steady light", hint = "No breathing: it is on or off." },
-    { "button", function() if not A:Live() then A:Print("switch it on first.") return end test = not test; paint() end, "Show examples on the screen", "Test" } },
+  join({ name = "How it shows", { "text", "Any Second does this now, on its own icons and with its own key. What you set here rests until you switch One key off there.", show = function() return A.Yields() end }, { "toggle", "show.mid", "Big, in the middle" }, { "toggle", "show.bar", "Lit on your bars" }, { "toggle", "show.side", "Small, beside you" }, { "colour", "colour", "Colour of the light" }, { "toggle", "calm", "Steady light", hint = "No breathing: it is on or off." },
+    { "button", function() if not A:Live() then A:Print("switch it on first.") return end if A.Yields() then A:Print("Any Second shows these now.") return end test = not test; paint() end, "Show examples on the screen", "Test" } },
     { { "head", "In the middle", show = on("mid") } }, with(MID, on("mid")), { { "head", "On your bars", show = on("bar") }, { "slider", "bar.glow", "Strength of the light", 0, 1, 0.05, pct, show = on("bar") }, { "toggle", "bar.line", "A line round the button", show = on("bar") } }, { { "head", "Beside you", show = on("side") } }, with(SIDE, on("side"))),
   { name = "Lockboxes", noPreview = true, inEditor = true, of = "lock",
     { "text", function() return not rogue() and "This part is for rogues." or not L.Can() and "You have not learned Pick Lock yet." or "The button is there while you carry a locked box, and rests during a fight. One tap, one box, easiest first." end },
@@ -264,9 +267,9 @@ local editor = { kinds = { { "mid", "Big, in the middle" }, { "side", "Beside yo
   size = function(k) local d = A.db[k]; if k == "mid" then return d.size, d.size + 30 end return d.size + 8 + d.font * 7, d.size end,
   draw = function(f, k) if k == "lock" then L.Example(f) elseif k == "mid" then drawMid(f, example()[1]) else drawLine(f, example()[1]) end end,
   rows = own }
-A:Setup({ editor = editor, name = "Second Nature", slug = "secondnature", rev = 1, version = "0.1.0", slash = { "second", "secondnature" }, words = "test", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 130,
+A:Setup({ editor = editor, name = "Second Nature", slug = "secondnature", rev = 2, version = "0.2.0", slash = { "second", "secondnature" }, words = "test", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 130,
   open = { list = true, fill = true }, mine = { key = true, ["lock.key"] = true }, check = R.Check,
-  command = function(w) if w == "test" then if A:Live() and not InCombatLockdown() then test = not test; paint() end return true end end,
+  command = function(w) if w == "test" then if A.Yields() then A:Print("Any Second shows these now.") elseif A:Live() and not InCombatLockdown() then test = not test; paint() end return true end end,
   start = function()
     mid, side = newMid(UIParent), CreateFrame("Frame", nil, UIParent); side:EnableMouse(false)
     for _, f in ipairs({ mid, side }) do f:SetFrameStrata("MEDIUM"); f:Hide() end

@@ -4,7 +4,7 @@ local _, A = ...
 local U, T = A.UI, A.T
 local C = { all = {} }
 A.C = C
-local GROUPS = { "main", "util", "extra", "bars" }          -- (buffs only show what runs; on the runway and in the wings the icons travel)
+local GROUPS = { "main", "util", "extra", "bars", "key" }          -- (buffs only show what runs; on the runway and in the wings the icons travel)
 local function holder(k)
   local h = C.all[k]; if h then return h end
   h = CreateFrame("Frame", "AnySecondClick" .. k, UIParent, "SecureHandlerStateTemplate"); h:SetAllPoints(UIParent); h:SetFrameStrata("MEDIUM"); h:EnableMouse(false); h.b = {}; C.all[k] = h
@@ -28,7 +28,7 @@ local function button(h, k, i)
 end
 local function give(b, e)
   local kind, what
-  if e.t == "spell" then kind, what = "spell", C_Spell.GetSpellName(e.id) elseif e.t == "item" then kind, what = "item", "item:" .. e.id elseif e.t == "slot" then kind, what = "item", tostring(e.id) end
+  if e.t == "spell" or e.t == "run" then kind, what = "spell", C_Spell.GetSpellName(e.id) elseif e.t == "item" then kind, what = "item", "item:" .. e.id elseif e.t == "slot" then kind, what = "item", tostring(e.id) end
   if not what then kind = nil end
   b:SetAttribute("*type1", kind); b:SetAttribute("spell", kind == "spell" and what or nil); b:SetAttribute("item", kind == "item" and what or nil)
   b.e = e

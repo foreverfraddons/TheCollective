@@ -8,7 +8,7 @@ local function key(e) return e.t .. ":" .. tostring(e.id) end
 T.Key = key
 -- name and picture of an entry
 function T.Info(e)
-  if e.t == "spell" or e.t == "buff" then return C_Spell.GetSpellName(e.id) or "Spell " .. e.id, C_Spell.GetSpellTexture(e.id) end
+  if e.t == "spell" or e.t == "buff" or e.t == "run" then return C_Spell.GetSpellName(e.id) or "Spell " .. e.id, C_Spell.GetSpellTexture(e.id) end
   if e.t == "item" then return C_Item.GetItemNameByID(e.id) or "Item " .. e.id, C_Item.GetItemIconByID(e.id) end
   local id = GetInventoryItemID("player", e.id)
   return id and C_Item.GetItemNameByID(id) or (e.id == 13 and "First trinket" or "Second trinket"), id and C_Item.GetItemIconByID(id) or 134400
@@ -19,7 +19,7 @@ function T.Base(e)
 end
 -- can this character use it now
 function T.Have(e)
-  if e.t == "spell" or e.t == "buff" then return C_SpellBook.IsSpellKnown(e.id) or e.any == true end
+  if e.t == "spell" or e.t == "buff" or e.t == "run" then return C_SpellBook.IsSpellKnown(e.id) or e.any == true end
   if e.t == "item" then return C_Item.GetItemCount(e.id) > 0 end
   local id = GetInventoryItemID("player", e.id)
   return id ~= nil and C_Item.GetItemSpell(id) ~= nil          -- (only trinkets with something to press)

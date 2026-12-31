@@ -53,3 +53,8 @@ W.bags[0][2] = nil; W.Fight(true); W.Event("BAG_UPDATE_DELAYED"); W.Wait(0.4); a
 A:Set("lock.hard", true); W.Wait(0.3); assert(A.L.skill == 105); assert(btn:IsShown() and btn.why:GetText() == "Needs 125" and btn:GetAttribute("type") == nil and not W.keys.F9)
 --# damaged lists are mended
 A.db.list = { ROGUE = { 5, { id = "x" }, { id = 14251, snd = "zz", key = 1 } }, [3] = 1 }; A.db.fill = { ROGUE = "x" }; A.cfg.check(A.db); assert(#A.db.list.ROGUE == 1 and A.db.list.ROGUE[1].snd == "none" and A.db.list[3] == nil and A.db.fill.ROGUE == nil)
+--# steps back while Any Second has the reactions, and is back when it doesn't
+W.player.class = "ROGUE"; W.spells[14251] = { name = "Riposte" }; W.known[14251] = true; W.can = { [14251] = true }; C_Spell.IsSpellUsable = function(id) return W.can[id] == true, false end
+--START
+local mid, side = A.frames(); A:Set("key", "F"); W.Wait(0.3); assert(mid:IsShown() and W.keys.F); local o = { db = { k = { on = true, key = "F" } }, Live = function() return true end }; A.hub.addons.anysecond = o; A:Changed("key"); W.Wait(0.3); assert(not mid:IsShown() and not side:IsShown() and not W.keys.F)
+W.Fight(true); W.Wait(0.5); assert(not mid:IsShown() and A:Running() == 0); W.Fight(false); o.db.k.on = false; A:Changed("key"); W.Wait(0.3); assert(mid:IsShown() and W.keys.F and W.blocked == 0); o.db.k.on = true; o.db.k.key = ""; A:Changed("key"); W.Wait(0.3); assert(not mid:IsShown() and W.keys.F, "without a key there, this one keeps its own")

@@ -33,7 +33,7 @@ function K.Write()
   A:Safe("press", function()
     build()
     local d, text, n = A.db, K.Macro()
-    local live = A:Live() and n > 0
+    local live = A:Live() and n > 0 and not A.Yields(true)
     key:SetAttribute("macrotext", text); top:SetAttribute("macrotext", text)
     ClearOverrideBindings(key)
     if live and d.key ~= "" then SetOverrideBindingClick(key, true, d.key, "SecondNatureKey") end
