@@ -4,7 +4,7 @@ local U, K = A.UI, A.K
 local P = A.Plain
 A.SND = { none = false, tick = "IG_MAINMENU_OPTION_CHECKBOX_ON", bell = "ALARM_CLOCK_WARNING_3", chime = "UI_EPICLOOT_TOAST", drum = "RAID_WARNING" }
 local SOUNDS = { { "none", "No sound" }, { "tick", "Tick" }, { "bell", "Bell" }, { "chime", "Chime" }, { "drum", "Drum" } }
-local MODS = { { "SHIFT", "Shift and the key" }, { "CTRL", "Ctrl and the key" }, { "ALT", "Alt and the key" }, { "OWN", "A key of its own" } }
+local MODS = { { "SAME", "The same press" }, { "SHIFT", "Shift and the key" }, { "CTRL", "Ctrl and the key" }, { "ALT", "Alt and the key" }, { "OWN", "A key of its own" } }
 local waitKey
 local function keyButton(parent, path, w, title, hint)
   local b
@@ -98,9 +98,17 @@ local function whoRow(row)
 end
 -- ----------------------------------------------------------------
 local function onKey(k)          -- the rows that say how to press it
-  return { "choice", "k." .. k .. ".mod", "Press", MODS }, { "custom", 40, keyRow("k." .. k .. ".key", "Its key"), show = function() return A.db.k[k].mod == "OWN" end }
+  local l = MODS; if k == "kill" then l = {}; for i = 2, #MODS do l[i - 1] = MODS[i] end end          -- (Eviscerate can't share: the key doesn't see how much health is left)
+  return { "choice", "k." .. k .. ".mod", "Press", l }, { "custom", 40, keyRow("k." .. k .. ".key", "Its key"), show = function() return A.db.k[k].mod == "OWN" end }
 end
 local function on() return A.db.k.on end
+local function onOne()
+  local k, o, left = A.db.k, {}, nil
+  if k.kick.mod == "SAME" then for _, id in ipairs(K.Kicks()) do o[#o + 1] = K.Name(id) end end
+  for _, e in ipairs((K.List())) do local n = e.key and K.Mine(e.id) and K.Name(e.id); if n then if not K.kept or K.kept[n] then o[#o + 1] = n else left = n end end end
+  if k.fin.mod == "SAME" and #K.Order() > 0 then o[#o + 1] = "the next finisher" end
+  return #o > 0 and ("Every press uses the first one that can go: |cffffffff%s|r.%s"):format(table.concat(o, ", "), left and " There is no room left for " .. left .. "." or "") or "You know nothing yet that belongs on this key."
+end
 local function press(k) local key = K.keys[k]; return key and "|cffffffff" .. key .. "|r" or "no key yet" end
 local s = function(v) return v .. " s" end
 local function names(l) local o = {}; for i, id in ipairs(l) do o[i] = K.Name(id) end return o end
@@ -111,7 +119,7 @@ A.KeyPages = {
   { name = "One key", noPreview = true,
     { "toggle", "k.on", "One key", hint = "Your answers on one key. Their icons light up when they open." },
     { "custom", 40, keyRow("k.key", "The key"), show = on },
-    { "text", function() return K.clash and "Two things ask for |cffffffff" .. K.clash .. "|r. Only the first one has it: pick another key or another way to press." or "The key alone uses the first of these that is open. The game refuses them until then, so pressing it early does nothing." end, show = on },
+    { "text", function() return K.clash and "Two things ask for |cffffffff" .. K.clash .. "|r. Only the first one has it: pick another key or another way to press." or onOne() end, show = on },
     { "custom", 48, rowsOf, show = on },
     { "edit", function(v) if v ~= "" and not K.Add(v) then A:Print("that can't be added: " .. v) end end, "Add one", "Name", hint = "Only something you can't always press. Anything else would go off at every press.", show = on },
     { "button", function() K.Reset() end, "Back to the list you started with", "Start over", show = on },
@@ -119,7 +127,7 @@ A.KeyPages = {
     { "slider", "g.key.size", "Size of that row", 14, 80, 1, show = function() return on() and K.Own() end }, { "slider", "g.key.per", "Icons in a row", 1, 16, 1, show = function() return on() and K.Own() end },
     { "slider", "k.glow", "Strength of the light", 0.2, 1, 0.05, function(v) return ("%d%%"):format(v * 100 + 0.5) end, show = on }, { "colour", "k.colour.react", "Answers", show = on }, { "colour", "k.colour.kick", "Interrupt", show = on }, { "colour", "k.colour.fin", "Next finisher", show = function() return on() and rogue() end }, { "colour", "k.colour.kill", "Finishing off", show = function() return on() and rogue() end } },
   { name = "Interrupts", noPreview = true,
-    { "text", function() if not on() then return "Switch on One key first." end local l = K.Kicks(); return #l > 0 and ("%s: %s. It lights up when your target casts something worth it. The game can't hold it back: a press while it is dark uses it too."):format(table.concat(names(l), ", "), press("kick")) or "You know no interrupt yet, or it is switched off." end },
+    { "text", function() if not on() then return "Switch on One key first." end local l = K.Kicks(); return #l > 0 and ("%s: %s. It lights up when your target casts something worth it. %s"):format(table.concat(names(l), ", "), press("kick"), A.db.k.kick.mod == "SAME" and "It goes first on your key, so any press uses it as soon as it is ready, also when he casts nothing." or "The game can't hold it back: a press while it is dark uses it too.") or "You know no interrupt yet, or it is switched off." end },
     { "toggle", "k.kick.on", "Interrupt", show = on }, both(a1, on), both(a2, on),
     { "edit", function(v) v = strtrim(v or ""); local id = K.Find(v); if v == "" then A.db.k.kick.own[K.Class()] = nil elseif id then A.db.k.kick.own[K.Class()] = id else A:Print("you don't know a spell called " .. v .. ".") return end A:Changed("k.kick.own") end, "Use another spell for it", "Name", hint = "Empty: the one of your class.", show = on, adv = true },
     { "text", "The game hides which spell it is, but it tells what kind it is.", show = on },
@@ -129,7 +137,7 @@ A.KeyPages = {
   { name = "Finishers", noPreview = true,
     { "text", function()
       if not on() then return "Switch on One key first." elseif not rogue() then return "This part is for rogues." end
-      local o = names(K.Order()); return #o > 0 and ("%s, in turn: |cffffffff%s|r. It walks on after each one and starts anew after a fight."):format(press("snd"), table.concat(o, ", ")) or "You have learned none of these yet, or they are switched off."
+      local o = names(K.Order()); return #o > 0 and ("%s, in turn: |cffffffff%s|r. It walks on after each one and starts anew after a fight.%s"):format(press("snd"), table.concat(o, ", "), A.db.k.fin.mod == "SAME" and " Any press with a point or more uses the next one when nothing before it can go, also while it is dark. The points below only decide when it lights up." or "") or "You have learned none of these yet, or they are switched off."
     end },
     both({ "toggle", "k.fin.on", "Finishers in turn" }, function() return on() and rogue() end), both(b1, function() return on() and rogue() end), both(b2, function() return on() and rogue() end),
     { "choice", "k.fin.what", "Which", { { "both", "Slice and Dice, Expose Armor" }, { "snd", "Only Slice and Dice" }, { "expose", "Only Expose Armor" } }, show = function() return on() and rogue() end },

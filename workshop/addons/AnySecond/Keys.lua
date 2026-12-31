@@ -1,5 +1,5 @@
--- Any Second: one key. Alone it holds only answers the game refuses until they open (Riposte after a parry). With Shift it interrupts,
--- with Ctrl it walks through your finishers, with Alt it finishes off. The addon lights the icon up; every cast is a press of yours.
+-- Any Second: one key. Every press uses the first that can go: your interrupt, an answer (Riposte after a parry), the next finisher.
+-- Interrupt and finishers can also have a press of their own (with Shift, Ctrl, Alt, or another key). The addon lights the icon up; every cast is a press of yours.
 -- Much is hidden in a fight (points, health, what the enemy casts). Such a value only ever goes into how see-through a frame is.
 local _, A = ...
 local U, T = A.UI, A.T
@@ -7,9 +7,9 @@ local P = A.Plain
 local K = { icons = {} }
 A.K = K
 K.DEFAULTS = {
-  on = false, key = "", place = "main", took = false, react = {}, glow = 0.9,
-  kick = { on = true, mod = "SHIFT", key = "", own = {}, npc = { heal = true, bad = true, rest = false }, pc = { heal = true, bad = true, rest = false }, of = {} },
-  fin = { on = true, mod = "CTRL", key = "", what = "both", must = "snd", snd = 5, expose = 5, lead = 3 },
+  on = false, key = "", place = "main", took = false, v = 1, react = {}, glow = 0.9,
+  kick = { on = true, mod = "SAME", key = "", own = {}, npc = { heal = true, bad = true, rest = false }, pc = { heal = true, bad = true, rest = false }, of = {} },
+  fin = { on = true, mod = "SAME", key = "", what = "both", must = "snd", snd = 5, expose = 5, lead = 3 },
   kill = { on = true, mod = "ALT", key = "", at = 10, points = 3, spare = 12 },
   colour = { react = "f0c060", kick = "7cc4f5", fin = "f0c060", kill = "ff9a7a" },
 }
@@ -74,6 +74,7 @@ local function good(id) return type(id) == "number" and id == math.floor(id) and
 K.RULES = { { "none", "As set above" }, { "heal", "Only heals and helpful" }, { "bad", "Only dangerous" }, { "both", "Helpful and dangerous" }, { "all", "Everything" }, { "never", "Never" } }
 function K.Check(db)
   local k = db.k
+  if k.v < 2 then k.v = 2; if k.kick.mod == "SHIFT" then k.kick.mod = "SAME" end if k.fin.mod == "CTRL" then k.fin.mod = "SAME" end end          -- (0.6.0 had them on Shift and Ctrl)
   k.fin.snd, k.fin.expose, k.kill.points = math.floor(k.fin.snd), math.floor(k.fin.expose), math.floor(k.kill.points)
   for c, l in pairs(k.react) do
     if type(c) ~= "string" or type(l) ~= "table" then k.react[c] = nil else
@@ -305,7 +306,7 @@ function K.Paint()
     else
       if f.dressed ~= r then if f.dressed then clear(f) end f.dressed = r end          -- (another spell came to lie here)
       if not f.keyText then local over = CreateFrame("Frame", nil, f); over:EnableMouse(false); over:SetAllPoints(f.pic); over:SetFrameLevel(f.cd:GetFrameLevel() + 9); f.keyText = U.WorldText(over, 11, "text", true); f.keyText:SetPoint("TOPRIGHT", f.pic, 0, -1); A:Part(f, "key", "Key", f.keyText, { text = true }) end
-      local w = P(f.pic:GetWidth(), 40); if f.keyFor ~= w then f.keyFor = w; f.keyText:SetFont(U.BOLD, math.max(8, w * 0.27), "OUTLINE") end f.keyText:SetText(short(K.keys[r] or ""))
+      local w = P(f.pic:GetWidth(), 40); if f.keyFor ~= w then f.keyFor = w; f.keyText:SetFont(U.BOLD, math.max(8, w * 0.27), "OUTLINE") end f.keyText:SetText((r ~= "react" or not K.kept or K.kept[K.Name(e.id)]) and short(K.keys[r] or "") or "")
       if r == "react" then
         local yep = now[K.Name(e.id)] == true
         f.pic:SetAlpha(yep and 1 or 0.5); shine(f, 1, A.db.k.colour.react, 1, 1, function(n) return yep and n == 1, 1 end)
@@ -366,10 +367,11 @@ local function build()
     x:SetSize(1, 1); x:SetPoint("BOTTOMLEFT"); x:EnableMouse(false); x:RegisterForClicks("AnyDown", "AnyUp"); x:SetAttribute("type", "macro")
   end
   -- (the game begins to count at the first press that really casts: with an enemy, on the edge of the key that you chose in its options)
-  b.fin:SetScript("PreClick", function(_, _, down)
+  local function press(_, _, down)
     local want = not (C_CVar and C_CVar.GetCVarBool) or C_CVar.GetCVarBool("ActionButtonUseKeyDown") ~= false
     if #seq > 1 and (down and true or false) == want and foe() then began = true end
-  end)
+  end
+  b.fin:SetScript("PreClick", press); b.react:SetScript("PreClick", function(...) if K.shared then press(...) end end)
 end
 K.view = function() return b end
 local function lines(l, how) local o, n = {}, 0; for _, id in ipairs(l) do local s = how .. K.Name(id); if n + #s + 1 <= 255 then o[#o + 1] = s; n = n + #s + 1 end end return table.concat(o, "\n") end
@@ -387,18 +389,27 @@ K.With = with
 function K.Texts()
   local react, t = {}, {}
   for _, e in ipairs((K.List())) do if e.key and K.Mine(e.id) then react[#react + 1] = e.id end end
+  local k = A.db.k
   t.react = lines(react, "/cast "); t.kick = lines(K.Kicks(), "/cast [harm,nodead] ")
   local o = K.Order()
   if #o == 1 then t.fin = "/cast [harm,nodead] " .. K.Name(o[1]) elseif #o > 1 then local n = {}; for i, id in ipairs(o) do n[i] = K.Name(id) end t.fin = "/castsequence [harm,nodead] reset=combat " .. table.concat(n, ", ") else t.fin = "" end
   t.kill = K.Kill() and "/cast [harm,nodead] " .. K.Name(EVIS) or ""
-  return t, o
+  -- all on one press: the interrupt, then your answers, then the finisher (the game reads 255 letters)
+  local all, kept = {}, {}
+  if k.kick.mod == "SAME" and t.kick ~= "" then all[1] = t.kick end
+  local tail = k.fin.mod == "SAME" and t.fin or ""
+  local left = 255 - (all[1] and #all[1] + 1 or 0) - (tail ~= "" and #tail + 1 or 0)
+  for line in t.react:gmatch("[^\n]+") do if #line + 1 <= left then left = left - #line - 1; all[#all + 1] = line; kept[line:sub(7)] = true end end
+  if tail ~= "" then all[#all + 1] = tail end
+  t.react = table.concat(all, "\n")
+  return t, o, kept
 end
 -- which key does what. The first one that asks for a key gets it
 function K.Plan(t)
   local d, o, taken = A.db.k, {}, {}
   K.clash = nil
   for _, k in ipairs({ "react", "kick", "fin", "kill" }) do
-    if t[k] ~= "" then
+    if t[k] ~= "" and not (k ~= "react" and d[k].mod == "SAME") then
       local key = k == "react" and d.key or d[k].mod == "OWN" and d[k].key or d[k].mod ~= "OWN" and with(d.key, d[k].mod) or nil
       if key and key ~= "" then if taken[key] then K.clash = key else taken[key] = true; o[k] = key end elseif d.key ~= "" and k ~= "react" and d[k].mod ~= "OWN" then K.clash = d.key end
     end
@@ -409,14 +420,15 @@ function K.Write()
   if not (A.ready and A.db and (A.db.k.on or b)) then return end
   A:Safe("keys", function()
     build(); K.Learn()
-    local t, o = K.Texts(); local plan = K.On() and K.Plan(t) or {}
+    local t, o, kept = K.Texts(); K.kept, K.shared = kept, A.db.k.fin.mod == "SAME"; local plan = K.On() and K.Plan(t) or {}
     ClearOverrideBindings(b.react)
     for _, k in ipairs({ "react", "kick", "fin", "kill" }) do
       b[k]:SetAttribute("macrotext", t[k])
       if plan[k] then SetOverrideBindingClick(b.react, true, plan[k], b[k]:GetName()) end
     end
     if t.fin ~= K.finText then K.finText = t.fin; restart() end
-    seq, K.keys, K.texts = o, { react = plan.react, kick = plan.kick, snd = plan.fin, expose = plan.fin, kill = plan.kill }, t
+    local d = A.db.k; local kick, fin = d.kick.mod == "SAME" and plan.react or plan.kick, d.fin.mod == "SAME" and plan.react or plan.fin
+    seq, K.keys, K.texts = o, { react = plan.react, kick = kick, snd = fin, expose = fin, kill = plan.kill }, t
     if at > #seq then restart() end
     K.Soon()
   end)
@@ -428,7 +440,8 @@ function K.Clock(fight) local go = K.On() and fight; if go and not job then job 
 function K.Forget() wipe(open); wipe(lit); wipe(cools); isOn = {}; snd, armor, held = nil, nil, nil; wipe(armors); if not InCombatLockdown() then restart() end for _, g in pairs(A.groups) do for _, f in ipairs(g.icons) do if f.dressed then f.dressed = nil; clear(f) end end end end
 -- Second Nature did this before: its key and its list come along once, and it steps back
 function K.Take()
-  local k = A.db.k; if k.took then return end
+  local k = A.db.k
+  if k.took then return end
   local o = A.hub.addons.secondnature; if not (o and o.db and o.db.on and type(o.db.key) == "string") then return end
   k.took = true
   if o.db.key == "" or k.key ~= "" then return end
