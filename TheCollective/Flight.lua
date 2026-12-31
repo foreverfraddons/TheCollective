@@ -45,11 +45,20 @@ end
 local function step()
   local up = UnitOnTaxi("player")
   if up then now.air = true elseif now.air then land(GetTime() - now.start) return elseif GetTime() - now.start > 8 then land() return end
-  if up and not bar:IsShown() and not (A.db.flight.rest and C_AddOns.IsAddOnLoaded("EverArrow") and T.ArrowShows()) then bar:Show() end
+  -- (asked every time: its ring can come and go in the air. We go on timing the flight either way)
+  if up and not A.arranging then bar:SetShown(not (A.db.flight.rest and T.ArrowShows())) end
   if bar:IsShown() then draw() end
 end
--- EverArrow counts the flights it sends you on itself
-function T.ArrowShows() local e = rawget(_G, "EverArrow"); local f = type(e) == "table" and type(e.Travel) == "table" and e.Travel.flight; return type(f) == "table" and f.secs ~= nil and type(e.IsGuiding) == "function" and A.Try(e.IsGuiding, e) == true end
+-- is EverArrow showing this flight with its time right now? (its bar, its ring or its card, whichever is picked there)
+local THEIRS = { "EverArrowPanelBar", "EverArrowPanelDial" }
+function T.ArrowShows()
+  local e = rawget(_G, "EverArrow"); local g = type(e) == "table" and e.Guide
+  local f = type(g) == "table" and type(g.Flight) == "function" and A.Try(g.Flight)
+  if type(f) ~= "table" or not f.start then return false end
+  for _, n in ipairs(THEIRS) do local w = rawget(_G, n); if type(w) == "table" and w.IsVisible and w:IsVisible() then return true end end
+  local card = rawget(_G, "EverArrowGuide"); local b = type(card) == "table" and card.bar
+  return type(b) == "table" and b.IsVisible ~= nil and b:IsVisible() and true or false
+end
 function T.Off(slot)
   if not A:Live() or not A.db.flight.on then return end
   local l = nodes(); local to = l[slot]

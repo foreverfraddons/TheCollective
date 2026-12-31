@@ -113,3 +113,15 @@ W.Run(btn, "PostClick", "LeftButton", false); W.Event("UNIT_SPELLCAST_SENT", "pl
 W.units.mouseover = W.ann; W.Wait(0.5); W.Run(btn, "PostClick", "LeftButton", false); W.Event("UNIT_SPELLCAST_SENT", "player", "Ann", "c3", 1244); W.Event("UNIT_SPELLCAST_SUCCEEDED", "player", "c3", 1244); W.units.mouseover = nil; W.auras.nameplate1 = { { name = "Fortitude", spellId = 1244 } }; W.Wait(0.6); assert(not btn:IsShown(), "she has it")
 A:Set("giveBetter", true); W.auras.nameplate1 = { { name = "Fortitude", spellId = 1243 } }; W.Wait(0.6); assert(btn.why:GetText():find("lower rank")); W.Run(btn, "PostClick", "LeftButton", false); W.Event("UI_ERROR_MESSAGE", 1, "stronger"); W.Wait(5); assert(not btn:IsShown(), "a stronger one: left alone")
 W.units.nameplate2 = { name = "Ann", second = "Vale", class = "WARRIOR", level = 40, hp = 20, hpMax = 100, guid = "Player-1-Ann" }; W.Event("UNIT_HEALTH", "nameplate2"); W.Wait(1); assert(rows[1].who == "Ann Vale" and not rows[2]:IsShown(), "one row, the full name")
+--# the courtesy key can be set at the button itself, also to a button of the mouse
+--START
+A:Set("h.giveBuff", true); W.Wait(0.3); assert(A:Arrange(true)); W.Wait(0.2); local list = A.E.PanelOf(A.pieces.courtesy); local o; for _, l in ipairs(list) do if l[1] == "key" then o = l end end assert(o and o[3] == "Key")
+A:Arrange(false); local r = CreateFrame("Frame", nil, UIParent); local b = o[2](r, 116); b:Read(); assert(b.text:GetText() == "Set a key"); W.Run(b, "OnMouseDown", "Button4"); assert(A.db.courtKey == "", "not asked yet")
+b:GetScript("OnClick")(b); assert(b.text:GetText() == "Press a key"); W.Run(b, "OnMouseDown", "LeftButton"); assert(A.db.courtKey == ""); W.Run(b, "OnMouseDown", "Button4"); assert(A.db.courtKey == "BUTTON4" and b.text:GetText() == "Key: BUTTON4")
+b:GetScript("OnClick")(b); W.Run(b, "OnKeyDown", "G"); assert(A.db.courtKey == "G"); b:GetScript("OnClick")(b); W.Run(b, "OnKeyDown", "ESCAPE"); assert(A.db.courtKey == "" and #A.errs == 0)
+--# the courtesy key at the side of the Editor page: it is kept, and Undo gives the old one back
+--START
+A:Set("h.giveBuff", true); A:ToggleWindow(); W.Wait(0.2); A.window.body.collectivePage:OpenNamed("Editor"); W.Wait(0.3); local P = A.E.P; P.kind = "courtesy"; P.part = "*"; P:Side(); P:Read(); W.Wait(0.2)
+local function find(f, text) for _, c in ipairs({ f:GetChildren() }) do if c:IsVisible() and c.text and c.text.GetText and c.text:GetText() == text then return c end local x = find(c, text); if x then return x end end end
+local b = find(A.window, "Set a key"); assert(b, "the key stands at the side"); b:GetScript("OnClick")(b); W.Run(b, "OnMouseDown", "Button5"); W.Wait(0.2); assert(A.db.courtKey == "BUTTON5" and b.text:GetText() == "Key: BUTTON5", tostring(A.db.courtKey))
+local u = find(A.window, "Undo") or find(A.window, "One step back"); assert(u, "undo"); u:GetScript("OnClick")(u); W.Wait(0.2); assert(A.db.courtKey == "" and b.text:GetText() == "Set a key" and #A.errs == 0)

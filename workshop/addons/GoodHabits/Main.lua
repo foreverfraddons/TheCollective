@@ -16,12 +16,19 @@ local waitKey
 local function keyButton(parent, path, w, title, hint)
   local b
   b = U.Button(parent, "", w, function() local o = waitKey; waitKey = nil; if o then o:EnableKeyboard(false); o:Read() end waitKey = b; b.text:SetText("Press a key"); b:EnableKeyboard(true) end, 24)
-  b:EnableKeyboard(false)
+  b:EnableKeyboard(false); b.path = path
   b:SetScript("OnKeyDown", function(_, key)
     if waitKey ~= b or key:match("^[LR]?SHIFT$") or key:match("^[LR]?CTRL$") or key:match("^[LR]?ALT$") then return end
     waitKey = nil; b:EnableKeyboard(false)
     if key == "ESCAPE" then key = "" else key = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. key end
-    A:Set(path, key); b:Read()
+    b.take(key)
+  end)
+  function b.take(key) if b.before then b.before() end A:Set(path, key); b:Read(); if b.after then b.after() end end
+  -- (the wheel button and the side buttons of a mouse count as keys too)
+  b:SetScript("OnMouseDown", function(_, m)
+    local n = tostring(m):match("^Button(%d+)$") or m == "MiddleButton" and "3"; if waitKey ~= b or not n then return end
+    waitKey = nil; b:EnableKeyboard(false)
+    b.take((IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. "BUTTON" .. n)
   end)
   b:SetScript("OnHide", function() if waitKey == b then waitKey = nil end b:EnableKeyboard(false) end)
   function b:Read() if waitKey ~= b then local k = A:Get(path); b.text:SetText(k ~= "" and "Key: " .. k or "Set a key") end end
@@ -29,7 +36,7 @@ local function keyButton(parent, path, w, title, hint)
   return b
 end
 local FISHKEY = { "fishKey", "Fishing key", "Click, then press the key. Escape takes it off. Outside a fight this key fishes instead of what it does now." }
-local COURTKEY = { "courtKey", "Courtesy key", "Click, then press the key. Escape takes it off. It only does this while there is somebody to buff; the rest of the time it is your normal key." }
+local COURTKEY = { "courtKey", "Courtesy key", "Click, then press the key, or the wheel or a side button of your mouse with the pointer on this. Escape takes it off. It only does this while there is somebody to buff; the rest of the time it is your normal key." }
 local function keyRow(o) return function(row) local t = U.Text(row, 13); t:SetPoint("LEFT", 14, 0); t:SetText(o[2]); local b = keyButton(row, o[1], 150, o[2], o[3]); b:SetPoint("RIGHT", -14, 0); return b end end
 -- what stands right under a habit that is on: its key, and a button on your screen
 local UNDER = { fish = { FISHKEY, "fishBtn" }, giveBuff = { COURTKEY, "courtBtn" }, buffBack = { COURTKEY, "courtBtn" } }
@@ -204,10 +211,10 @@ function A.OnOff() H.Sync(false) end
 function A.OnArrange(on) A.N.Refresh(); if on and A.db.h.feed then H.Add("Silk Cloth", 132905, "ffffff", "x1", 7); H.Add("Cinderwake Blade", 135349, "a94bf2", "x2", 1) end H.FeedDraw() end
 local WORDS = { { "right", "Right of it" }, { "left", "Left of it" }, { "under", "Under it" }, { "none", "None" } }
 -- the courtesy button and a row of somebody hurt, in the editor and in the layout
-local COURT = { { "slider", "court.size", "Size of the button", 24, 96, 1 }, { "slider", "court.font", "Letters", 9, 24, 1 }, { "choice", "court.words", "Name and reason", WORDS }, { "toggle", "courtBtn", "Show the button", hint = "Off: only the key does it." }, { "toggle", "courtSee", "See people by their name bars" }, { "slider", "court.w", "Width of a row", 90, 400, 2, show = function() return A.db.h.heal end }, { "slider", "court.h", "Height of a row", 16, 48, 1, show = function() return A.db.h.heal end } }
+local COURT = { { "key", function(row, w) return keyButton(row, COURTKEY[1], w, COURTKEY[2], COURTKEY[3]) end, "Key" }, { "slider", "court.size", "Size of the button", 24, 96, 1 }, { "slider", "court.font", "Letters", 9, 24, 1 }, { "choice", "court.words", "Name and reason", WORDS }, { "toggle", "courtBtn", "Show the button", hint = "Off: only the key does it." }, { "toggle", "courtSee", "See people by their name bars" }, { "slider", "court.w", "Width of a row", 90, 400, 2, show = function() return A.db.h.heal end }, { "slider", "court.h", "Height of a row", 16, 48, 1, show = function() return A.db.h.heal end } }
 local HURT = { { "slider", "court.w", "Width", 90, 400, 2 }, { "slider", "court.h", "Height", 16, 48, 1 }, { "slider", "healAt", "Heal strangers under", 10, 90, 5, function(v) return v .. "%" end } }
 local function own(k) return k == "courtesy" and COURT or k == "hurt" and HURT or nil end
 local editor = { grip = function(k, id) if id ~= "*" then return end if k == "courtesy" then return { w = "court.size", h = "court.size" } elseif k == "hurt" then return { w = "court.w", h = "court.h" } end end, part = function(k) return own(k) end, parts = function(k) return k == "line" and { icon = { "feedLook" }, text = { "feedLook", "feedStay", "feedRows" } } or {} end, kinds = { { "line", "A line of the loot feed" }, { "courtesy", "Courtesy button" }, { "hurt", "Somebody hurt" } }, make = function(h, k) if k ~= "line" then return A.N.Make(h, k) end local x = H.Row(h); x:SetPoint("CENTER"); return x end, size = function(k) local c = A.db.court; if k == "courtesy" then return c.size + 8 + c.font * 10.5, c.size + 30 elseif k == "hurt" then return c.w, c.h end return 228, 22 end,
   draw = function(x, k) if k ~= "line" then return A.N.Draw(x, k) end x.icon:SetTexture(135349); x.icon:SetShown(A.db.feedLook ~= "plain"); x.text:SetText("Cinderwake Blade"); x.text:SetTextColor(U.Hex("a94bf2")); x.text:ClearAllPoints(); x.text:SetPoint("LEFT", A.db.feedLook ~= "plain" and 24 or 4, 0); x.bg:SetShown(A.db.feedLook == "tags"); A:Fit(x, "line") end,
   rows = function(k) return own(k) or { { "toggle", "h.feed", "Show what came in" }, { "toggle", "feedFoot", "What you make an hour" } } end }
-A:Setup({ editor = editor, name = "Good Habits", slug = "goodhabits", rev = 9, version = "0.4.5", mine = { ["h.restock"] = true, stock = true, keep = true, fishKey = true, courtKey = true }, slash = { "habits", "goodhabits" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 134, open = { stock = true, giveExtra = true }, check = function(db) local c = db.court; for n, q in pairs({ size = { 24, 96, 44 }, font = { 9, 24, 13 }, w = { 90, 400, 190 }, h = { 16, 48, 24 } }) do c[n] = type(c[n]) == "number" and c[n] == c[n] and A.Clamp(c[n], q[1], q[2]) or q[3] end if not ({ right = 1, left = 1, under = 1, none = 1 })[c.words] then c.words = "right" end for i = #db.giveExtra, 1, -1 do local v = db.giveExtra[i]; if type(v) ~= "number" or v < 1 or v > 2147483647 or v ~= math.floor(v) or i > 10 then table.remove(db.giveExtra, i) end end if db.healSpell < 0 or db.healSpell > 2147483647 or db.healSpell ~= math.floor(db.healSpell) then db.healSpell = 0 end db.thankHow = tostring(db.thankHow):match("^%u+$") or "THANK" end })
+A:Setup({ editor = editor, name = "Good Habits", slug = "goodhabits", rev = 10, version = "0.4.6", mine = { ["h.restock"] = true, stock = true, keep = true, fishKey = true, courtKey = true }, slash = { "habits", "goodhabits" }, defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 134, open = { stock = true, giveExtra = true }, check = function(db) local c = db.court; for n, q in pairs({ size = { 24, 96, 44 }, font = { 9, 24, 13 }, w = { 90, 400, 190 }, h = { 16, 48, 24 } }) do c[n] = type(c[n]) == "number" and c[n] == c[n] and A.Clamp(c[n], q[1], q[2]) or q[3] end if not ({ right = 1, left = 1, under = 1, none = 1 })[c.words] then c.words = "right" end for i = #db.giveExtra, 1, -1 do local v = db.giveExtra[i]; if type(v) ~= "number" or v < 1 or v > 2147483647 or v ~= math.floor(v) or i > 10 then table.remove(db.giveExtra, i) end end if db.healSpell < 0 or db.healSpell > 2147483647 or db.healSpell ~= math.floor(db.healSpell) then db.healSpell = 0 end db.thankHow = tostring(db.thankHow):match("^%u+$") or "THANK" end })

@@ -367,3 +367,9 @@ f:Hide(); f:Show(); assert(not f:IsVisible(), "the game shows it for a group: st
 A:Set("hideRaid", false); W.Wait(0.2); assert(f:IsVisible() and f:GetParent() == UIParent, "back at once"); _, _, _, x = f:GetPoint(1); assert(x == 0, "open, as it was")
 W.Fight(true); A:Set("hideRaid", true); W.Wait(0.2); assert(f:IsVisible(), "never in a fight"); W.Fight(false); W.Wait(0.5); assert(not f:IsVisible(), "after it")
 A:Set("on", false); W.Wait(0.2); assert(f:IsVisible(), "UI off: the game's own"); A:Set("on", true); W.Wait(0.2); assert(not f:IsVisible())
+--# a flight EverArrow shows itself is left to it, also when its ring comes later; ours is back when the ring goes
+--START
+EverArrow = { Guide = { Flight = function() return W.theirs end } }; EverArrowPanelDial = CreateFrame("Frame", nil, UIParent); EverArrowPanelDial:Hide()
+W.taxi[1][3], W.taxi[2][3] = 0, 1; TakeTaxiNode(2); W.flying = true; W.Wait(1); local bar, now = A.Flight.view(); assert(bar:IsShown(), "it shows nothing yet")
+W.theirs = { name = "Ironforge", start = GetTime(), secs = 60 }; EverArrowPanelDial:Show(); W.Wait(1); assert(not bar:IsShown(), "theirs"); A:Set("flight.rest", false); W.Wait(1); assert(bar:IsShown(), "both when he wants"); A:Set("flight.rest", true); W.Wait(1); assert(not bar:IsShown()); EverArrowPanelDial:Hide(); W.Wait(1); assert(bar:IsShown(), "back")
+EverArrowPanelDial:Show(); W.theirs = nil; W.Wait(1); assert(bar:IsShown(), "a ring without the flight's time doesn't count"); W.flying = false; W.Wait(1); assert(not bar:IsShown() and #A.errs == 0)

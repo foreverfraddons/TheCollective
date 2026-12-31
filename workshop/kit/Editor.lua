@@ -246,6 +246,9 @@ function E.Lines(holder, w, done)
           local t = U.Text(r, 12, "text"); t:SetPoint("LEFT"); t:SetText(o[3])
           local function set(v) if L.before then L.before(o) end o[2][2](v); if done then done() end L:Read() end
           r.c = U.Ink(r, o[2][1], set, o.class); r.c:SetPoint("RIGHT", -4, 0)
+        elseif kind == "key" then          -- (o[2](row, width) makes the button that takes a key)
+          local t = U.Text(r, 12, "text"); t:SetPoint("LEFT"); t:SetText(o[3]); r.c = o[2](r, 116); r.c:SetPoint("RIGHT", -4, 0)
+          r.c.before = function() if L.before then L.before({ "key", r.c.path }) end end; r.c.after = function() if done then done() end L:Read() end
         elseif kind == "button" then r.c = U.Button(r, o[3], w - 16, function() o[2](); if done then done() end L:Read() end, 25); r.c:SetPoint("LEFT"); if o.hint then U.Hint(r.c, o[3], o.hint) end
         else
           local t = U.Text(r, 12, "text"); t:SetText(o[3])
