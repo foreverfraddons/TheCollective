@@ -12,7 +12,7 @@ local NAMES = { { "main", "Main" }, { "util", "Utility" }, { "buffs", "Buffs" },
 local function group(size, per, kind) return { size = size, per = per, kind = kind or "icons", hide = false, w = 200 } end
 local function setup() return { main = {}, util = {}, buffs = {}, extra = { { t = "slot", id = 13 }, { t = "slot", id = 14 } }, bars = {} } end
 local defaults = {
-  style = "rows", click = false, when = "always", rest = 45, ready = "flash", readyColour = "ffd75e", sound = "none", calm = false, short = 3, numbers = true, grey = true, count = true, gapLess = true, back = true, span = 15,
+  style = "rows", click = false, when = "always", rest = 45, ready = "flash", readyColour = "ffd75e", sound = "none", calm = false, short = 3, numbers = true, grey = true, poor = true, poorColour = "ff4a4a", count = true, gapLess = true, back = true, span = 15,
   k = A.K.DEFAULTS,
   g = { key = group(40, 8), main = group(40, 10), util = group(30, 12), buffs = group(30, 12), extra = group(30, 6), bars = group(20, 1, "bars") },
   setups = { ["First"] = setup() }, sounds = {}, setup = "First", filled = false, now = "main", runW = 420, wingW = 170,
@@ -80,6 +80,17 @@ local function shapeIcon(f, size, bar, w)
   f.n:SetFont(U.BOLD, math.max(8, size * 0.32), "OUTLINE")
   A:Fit(f, bar and "bar" or "icon", size / 40)
 end
+-- not enough energy, rage or mana for it: red, like a button on a bar. The game says so itself (and may only let us show it, not read it)
+local WHITE = CreateColor(1, 1, 1)
+local function poor(f)
+  local e, r, g, b = f.e, 1, 1, 1
+  if e and (e.t == "spell" or e.t == "run") and A.db.poor then
+    local ok, _, short = pcall(C_Spell.IsSpellUsable, e.id)
+    if ok and A.Secret(short) then local c = C_CurveUtil and C_CurveUtil.EvaluateColorFromBoolean(short, CreateColor(U.Hex(A.db.poorColour)), WHITE); if c then r, g, b = c:GetRGB() end
+    elseif ok and short then r, g, b = U.Hex(A.db.poorColour) end
+  end
+  f.pic:SetVertexColor(r, g, b, f.dim or 1)          -- (a colour without its strength would undo a dimmed picture)
+end
 local function show(f, e, s)
   local d = A.db
   f.e = e
@@ -88,7 +99,8 @@ local function show(f, e, s)
   local on = s and s.on
   if on or f.litFor and f.litFor ~= f.k or d.ready ~= "edge" and not f.flash:IsPlaying() then f.flash:Stop(); f.halo:Hide(); f.litFor = nil end
   f.pic:SetDesaturated(d.grey and on and e.t ~= "buff" or e.t == "buff" and not on)
-  f.pic:SetAlpha(e.t == "buff" and not on and 0.35 or 1)
+  f.dim = e.t == "buff" and not on and 0.35 or 1; f.pic:SetAlpha(f.dim)
+  poor(f)
   f.cd:SetHideCountdownNumbers(not d.numbers or f.bar:IsShown())
   f.guess:SetText(on and s.guess and "~" or "")
   if on and s.obj then f.cd:SetCooldownFromDurationObject(s.obj) elseif on and s.s and s.d then f.cd:SetCooldown(s.s, s.d) else f.cd:Clear() end
@@ -298,6 +310,10 @@ function A.OnArrange() draw() end
 function A.OnOn() fight = InCombatLockdown() end
 function A.OnOff() job, moving = A:Stop(job), A:Stop(moving); wipe(state); K.Clock(false); K.Forget(); for _, f in pairs(groups) do f:Hide() end A.C.Write(); K.Write(); K.Tell() end
 A:On("SPELL_UPDATE_COOLDOWN", look)
+local soon
+local function purse() if soon or not A:Live() then return end soon = true; C_Timer.After(0, function() soon = nil; if A:Live() then for _, f in pairs(groups) do for _, x in ipairs(f.icons) do if x:IsShown() then poor(x) end end if f.pop and f.pop:IsShown() then poor(f.pop) end end end end) end
+A:On("SPELL_UPDATE_USABLE", purse)
+A:OnUnit("UNIT_POWER_UPDATE", "player", purse)
 A:On("BAG_UPDATE_COOLDOWN", look)
 A:On("PLAYER_EQUIPMENT_CHANGED", function() look(); draw() end)
 A:On("BAG_UPDATE_DELAYED", function() draw() end)
@@ -413,7 +429,7 @@ local pages = {
   { name = "When ready", { "choice", "ready", "An icon that is ready", READY }, { "colour", "readyColour", "Its colour" }, { "choice", "sound", "Sound in a fight", SOUNDS, hint = "Never two at once. A spell can have its own: click it on the Spells page." },
     { "slider", "short", "Skip cooldowns under", 0, 30, 1, function(v) return v .. " s" end }, { "toggle", "calm", "Calm", hint = "Nothing jumps." },
     { "head", "On the screen" }, { "choice", "when", "Shows", { { "always", "Always" }, { "fight", "Only in a fight" } } }, { "slider", "rest", "Strength between fights", 10, 100, 5, pct, show = function() return A.db.when == "always" end },
-    { "toggle", "numbers", "Seconds on the icons" }, { "toggle", "grey", "Grey while it comes back" }, { "toggle", "count", "How many you carry", adv = true },
+    { "toggle", "numbers", "Seconds on the icons" }, { "toggle", "grey", "Grey while it comes back" }, { "toggle", "poor", "Red without enough energy, rage or mana" }, { "colour", "poorColour", "Its colour", show = function() return A.db.poor end }, { "toggle", "count", "How many you carry", adv = true },
     { "slider", "span", "Runway: seconds on the line", 5, 60, 5, show = function() return A.db.style == "runway" end }, { "slider", "runW", "Runway: length", 200, 900, 10, show = function() return A.db.style == "runway" end }, { "slider", "wingW", "Wings: length of the bars", 80, 320, 10, show = function() return A.db.style == "wings" end } },
   { name = "Last fight", { "custom", 60, back } },
 }
@@ -448,7 +464,7 @@ local function preview(box)
         elseif st == "runway" then shapeIcon(x, g.size * 0.8); x:SetShown(i <= 6); x:SetPoint("CENTER", 210 - (i - 1) * 74, 0); on = i > 1
         else shapeIcon(x, g.size); local cols = math.min(total[e[1]], 10); x:SetPoint("CENTER", (c - (cols + 1) / 2) * (g.size + 3), e[1] == "main" and 6 or e[1] == "util" and -d.g.main.size / 2 - g.size / 2 or d.g.main.size / 2 + g.size / 2 + 10) end
         if on then x.cd:SetCooldown(GetTime() - i * 2, 12 + i * 5) else x.cd:Clear() end
-        x.cd:SetHideCountdownNumbers(not d.numbers); x.pic:SetDesaturated(d.grey and on); x.n:SetText(""); x.guess:SetText("")
+        x.cd:SetHideCountdownNumbers(not d.numbers); x.pic:SetDesaturated(d.grey and on); x.n:SetText(""); x.guess:SetText(""); x.pic:SetVertexColor(U.Hex(d.poor and i == 4 and d.poorColour or "ffffff"))
         x.halo:SetShown(i == 1 and d.ready ~= "none" and st ~= "wings"); x.halo:SetVertexColor(U.Hex(d.readyColour))
       end
     end
@@ -456,7 +472,7 @@ local function preview(box)
 end
 local editor = { grip = function(k, id) return id == "*" and { w = k == "bar" and "g.main.w" or "g.main.size", h = "g.main.size" } or nil end, parts = { n = { "count" }, halo = { "ready", "readyColour", "calm" }, name = { "g.main.w", "g.util.w", "g.buffs.w", "g.extra.w" } }, kinds = { { "icon", "Icon" }, { "bar", "Bar with a name" } }, make = function(h) local f = newIcon(h); f:SetPoint("CENTER"); return f end, size = function(k) local g = A.db.g.main; return k == "bar" and g.w + g.size + 3 or g.size, g.size end,
   draw = function(f, k) shapeIcon(f, A.db.g.main.size, k == "bar", A.db.g.main.w); f.pic:SetTexture(136048); f.cd:SetCooldown(GetTime() - 4, 12); f.cd:SetHideCountdownNumbers(k == "bar" or not A.db.numbers); f.n:SetText("5"); f.guess:SetText("~"); f.halo:SetVertexColor(U.Hex(A.db.readyColour)); f.halo:Show(); f.name:SetText("A spell"); f.bar:SetMinMaxValues(0, 1); f.bar:SetValue(0.6) end,
-  rows = function() return { { "toggle", "click", "Click to cast" }, { "slider", "g.main.size", "Size: Main", 16, 80, 1 }, { "slider", "g.util.size", "Size: Utility", 16, 80, 1 }, { "slider", "g.buffs.size", "Size: Buffs", 16, 80, 1 }, { "slider", "g.extra.size", "Size: Trinkets", 16, 80, 1 }, { "toggle", "numbers", "Seconds on it" }, { "toggle", "count", "How many you carry" }, { "toggle", "grey", "Grey while it comes back" } } end }
-A:Setup({ editor = editor, name = "Any Second", slug = "anysecond", rev = 9, version = "0.6.2", rivals = { "EllesmereUICooldownManager" }, slash = { "anysecond", "any" }, words = "setup (and its name)", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 150, open = { setups = true, sounds = true, ["k.react"] = true, ["k.kick.own"] = true, ["k.kick.of"] = true }, mine = { ["k.on"] = true, ["k.key"] = true, ["k.kick.key"] = true, ["k.fin.key"] = true, ["k.kill.key"] = true, ["k.took"] = true }, check = function(db) check(db); K.Check(db) end,
+  rows = function() return { { "toggle", "click", "Click to cast" }, { "slider", "g.main.size", "Size: Main", 16, 80, 1 }, { "slider", "g.util.size", "Size: Utility", 16, 80, 1 }, { "slider", "g.buffs.size", "Size: Buffs", 16, 80, 1 }, { "slider", "g.extra.size", "Size: Trinkets", 16, 80, 1 }, { "toggle", "numbers", "Seconds on it" }, { "toggle", "count", "How many you carry" }, { "toggle", "grey", "Grey while it comes back" }, { "toggle", "poor", "Red without enough energy" }, { "colour", "poorColour", "Its colour", show = function() return A.db.poor end } } end }
+A:Setup({ editor = editor, name = "Any Second", slug = "anysecond", rev = 10, version = "0.6.3", rivals = { "EllesmereUICooldownManager" }, slash = { "anysecond", "any" }, words = "setup (and its name)", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 150, open = { setups = true, sounds = true, ["k.react"] = true, ["k.kick.own"] = true, ["k.kick.of"] = true }, mine = { ["k.on"] = true, ["k.key"] = true, ["k.kick.key"] = true, ["k.fin.key"] = true, ["k.kill.key"] = true, ["k.took"] = true }, check = function(db) check(db); K.Check(db) end,
   start = function() for i, g in ipairs(NAMES) do local at = looks[1].values.pos[g[1]]; holder(g[1], "Any Second: " .. g[2], at[1], at[2]) end holder("key", "Any Second: One key", 0, -290) end,
   command = function(word, rest) if word == "setup" then for n in pairs(A.db.setups) do if n:lower() == rest:lower() then A:Set("setup", n); A:Print("setup " .. n .. "."); return true end end A:Print("no setup with that name."); return true end end })

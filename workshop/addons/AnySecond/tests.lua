@@ -141,3 +141,13 @@ W.units.target = { name = "Dummy", enemy = true, npc = true, class = "WARRIOR", 
 local K, m = A.K, A.groups.main; A.db.k.on = true; A.db.k.key = "F"; A:Changed("k"); W.Wait(0.3); local s = m.icons[1]; assert(s.e.id == 5171); W.Event("PLAYER_TARGET_CHANGED"); W.Wait(0.3); assert(not (s.sparks and s.sparks[1]:IsShown()), "only looking at him")
 K.Try(); assert(s.sparks[1]:IsShown()); W.combo = 0; W.Fight(true); W.Wait(0.3); assert(not K.trying and s.sparks[1].b[1].bars[1]:GetMinMaxValues() == 4 and W.Peek(s.sparks[1].b[1].bars[1]:GetValue()) == 0); W.Fight(false); W.Wait(0.3); assert(not s.sparks[1]:IsShown())
 A:Set("when", "fight"); W.Wait(0.3); K.Try(); assert(not K.trying)
+--# red without enough energy, white again with it, also when the game only lets us show it
+W.player.class = "ROGUE"; for id, n in pairs({ [14251] = "Riposte", [1766] = "Kick" }) do W.spells[id] = { name = n, base = 10 }; W.known[id] = true end
+C_Spell.IsSpellUsable = function(id) if W.veil then return W.Hide(not W.dry), W.Hide(W.dry == true) end return not W.dry, W.dry == true end
+--START
+local e = { t = "spell", id = 1766 }; A.PutSpell(e, "main", 1); W.Wait(0.3); local f; for _, x in ipairs(A.groups.main.icons) do if x:IsShown() and x.e.id == 1766 then f = x end end assert(f)
+local function red() local r, g = f.pic:GetVertexColor(); return W.Peek(r) == 1 and W.Peek(g) < 0.5 end
+assert(not red()); W.dry = true; W.Event("SPELL_UPDATE_USABLE"); W.Wait(0.1); assert(red(), "no energy"); W.Fight(true); W.dry = nil; W.Event("UNIT_POWER_UPDATE", "player", "ENERGY"); W.Wait(0.1); assert(not red(), "energy is back")
+W.veil = true; W.dry = true; W.Event("SPELL_UPDATE_USABLE"); W.Wait(0.1); assert(red(), "hidden"); W.dry = nil; W.Event("SPELL_UPDATE_USABLE"); W.Wait(0.1); assert(not red()); W.Fight(false)
+W.veil = nil; W.dry = true; A:Set("poor", false); W.Wait(0.2); assert(not red(), "switched off"); A:Set("poor", true); W.Wait(0.2); assert(red() and #A.errs == 0)
+W.spells[5171] = { name = "Slice and Dice" }; W.known[5171] = true; A.db.k.on = true; A.db.k.key = "F"; A:Changed("k"); W.Wait(0.3); local n = 0; for _, g in pairs(A.groups) do for _, x in ipairs(g.icons) do if x:IsShown() and x.e.t == "run" then f = x; n = n + 1; assert(red(), "a finisher too") end end end assert(n > 0, "a finisher is shown")

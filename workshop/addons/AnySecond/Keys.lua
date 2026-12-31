@@ -353,7 +353,7 @@ function K.Paint()
       local w = P(f.pic:GetWidth(), 40); if f.keyFor ~= w then f.keyFor = w; f.keyText:SetFont(U.BOLD, math.max(8, w * 0.27), "OUTLINE") end f.keyText:SetText((r ~= "react" or not K.kept or K.kept[K.Name(e.id)]) and short(K.keys[r] or "") or "")
       if r == "react" then
         local yep = now[K.Name(e.id)] == true
-        f.pic:SetAlpha(yep and 1 or 0.5); shine(f, 1, A.db.k.colour.react, 1, 1, function(n) return yep and n == 1, 1 end)
+        f.dim = yep and 1 or 0.5; f.pic:SetAlpha(f.dim); shine(f, 1, A.db.k.colour.react, 1, 1, function(n) return yep and n == 1, 1 end)
       elseif r == "kick" then
         local can, poor = usable(e.id)
         if cooling(K.Mine(e.id)) or can == false and poor ~= true then id = nil end          -- (coming back, or the wrong stance)
