@@ -104,8 +104,10 @@ end
 local function on() return A.db.k.on end
 local function onOne()
   local k, o, left = A.db.k, {}, nil
-  if k.kick.mod == "SAME" then for _, id in ipairs(K.Kicks()) do o[#o + 1] = K.Name(id) end end
+  local function kicks(first) if k.kick.mod == "SAME" and k.kick.first == first then for _, id in ipairs(K.Kicks()) do o[#o + 1] = K.Name(id) end end end
+  kicks(true)
   for _, e in ipairs((K.List())) do local n = e.key and K.Mine(e.id) and K.Name(e.id); if n then if not K.kept or K.kept[n] then o[#o + 1] = n else left = n end end end
+  kicks(false)
   if k.fin.mod == "SAME" and #K.Order() > 0 then o[#o + 1] = "the next finisher" end
   return #o > 0 and ("Every press uses the first one that can go: |cffffffff%s|r.%s"):format(table.concat(o, ", "), left and " There is no room left for " .. left .. "." or "") or "You know nothing yet that belongs on this key."
 end
@@ -127,8 +129,8 @@ A.KeyPages = {
     { "slider", "g.key.size", "Size of that row", 14, 80, 1, show = function() return on() and K.Own() end }, { "slider", "g.key.per", "Icons in a row", 1, 16, 1, show = function() return on() and K.Own() end },
     { "slider", "k.glow", "Strength of the light", 0.2, 1, 0.05, function(v) return ("%d%%"):format(v * 100 + 0.5) end, show = on }, { "colour", "k.colour.react", "Answers", show = on }, { "colour", "k.colour.kick", "Interrupt", show = on }, { "colour", "k.colour.fin", "Next finisher", show = function() return on() and rogue() end }, { "colour", "k.colour.kill", "Finishing off", show = function() return on() and rogue() end } },
   { name = "Interrupts", noPreview = true,
-    { "text", function() if not on() then return "Switch on One key first." end local l = K.Kicks(); return #l > 0 and ("%s: %s. It lights up when your target casts something worth it. %s"):format(table.concat(names(l), ", "), press("kick"), A.db.k.kick.mod == "SAME" and "It goes first on your key, so any press uses it as soon as it is ready, also when he casts nothing." or "The game can't hold it back: a press while it is dark uses it too.") or "You know no interrupt yet, or it is switched off." end },
-    { "toggle", "k.kick.on", "Interrupt", show = on }, both(a1, on), both(a2, on),
+    { "text", function() if not on() then return "Switch on One key first." end local l = K.Kicks(); return #l > 0 and ("%s: %s. It lights up when your target casts something worth it. %s"):format(table.concat(names(l), ", "), press("kick"), A.db.k.kick.mod == "SAME" and "The key can't see whether he casts, so a press uses it whenever it is ready" .. (A.db.k.kick.first and "." or " and none of your answers is open.") or "The game can't hold it back: a press while it is dark uses it too.") or "You know no interrupt yet, or it is switched off." end },
+    { "toggle", "k.kick.on", "Interrupt", show = on }, both(a1, on), both(a2, on), { "choice", "k.kick.first", "Goes first on the key", { { false, "Your answers" }, { true, "The interrupt" } }, hint = "With little energy only the first one can go.", show = function() return on() and A.db.k.kick.mod == "SAME" end },
     { "edit", function(v) v = strtrim(v or ""); local id = K.Find(v); if v == "" then A.db.k.kick.own[K.Class()] = nil elseif id then A.db.k.kick.own[K.Class()] = id else A:Print("you don't know a spell called " .. v .. ".") return end A:Changed("k.kick.own") end, "Use another spell for it", "Name", hint = "Empty: the one of your class.", show = on, adv = true },
     { "text", "The game hides which spell it is, but it tells what kind it is.", show = on },
     { "head", "Against creatures", show = on }, { "toggle", "k.kick.npc.heal", "Heals and helpful spells", show = on }, { "toggle", "k.kick.npc.bad", "Dangerous spells", hint = "The game's own list. Some crowd control is missing from it.", show = on }, { "toggle", "k.kick.npc.rest", "Everything else", show = on },

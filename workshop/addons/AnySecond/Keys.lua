@@ -8,7 +8,7 @@ local K = { icons = {} }
 A.K = K
 K.DEFAULTS = {
   on = false, key = "", place = "main", took = false, v = 1, react = {}, glow = 0.9,
-  kick = { on = true, mod = "SAME", key = "", own = {}, npc = { heal = true, bad = true, rest = false }, pc = { heal = true, bad = true, rest = false }, of = {} },
+  feint = true, kick = { on = true, mod = "SAME", first = false, key = "", own = {}, npc = { heal = true, bad = true, rest = false }, pc = { heal = true, bad = true, rest = false }, of = {} },
   fin = { on = true, mod = "NONE", key = "", what = "both", must = "snd", snd = 5, expose = 5, lead = 3 },
   kill = { on = true, mod = "NONE", key = "", at = 10, points = 3, spare = 12 },
   colour = { react = "f0c060", kick = "7cc4f5", fin = "f0c060", kill = "ff9a7a" },
@@ -153,25 +153,28 @@ local function readBuff()                    -- between fights the buff itself c
 end
 
 -- ---------------------------------------------------------------- answers: open or not
+local FEINT = 1966
 local open, lit, cools, isOn, told = {}, {}, {}, {}, {}
 -- (whether it is only the short wait every spell gives can be trusted just while the game tells of a cooldown, so that is when it is noted)
 local function look(m) if m then local c = C_Spell.GetSpellCooldown(m); cools[m] = c ~= nil and P(c.isActive) == true and P(c.isOnGCD) ~= true or nil end end
-local function note() for _, e in ipairs((K.List())) do look(K.Mine(e.id)) end for _, m in ipairs(K.Kicks()) do look(m) end end
+local function note() for _, e in ipairs((K.List())) do look(K.Mine(e.id)) end for _, m in ipairs(K.Kicks()) do look(m) end if K.Rogue() then look(K.Mine(FEINT)) end end
 local function cooling(id)
-  if not cools[id] then return false end
-  local c = C_Spell.GetSpellCooldown(id); if c and P(c.isActive) == false then cools[id] = nil end
+  local c = C_Spell.GetSpellCooldown(id); if c and P(c.isActive) == false then cools[id] = nil; return false end
+  -- (your own cast and its length by the book are the surest)
+  local cast, b = A.T.casts[id], A.T.Base({ t = "spell", id = id }); if b and b > 1.6 and cast and cast + b > GetTime() then return true end
   return cools[id] == true
 end
 local function usable(id) local ok, can, poor = pcall(C_Spell.IsSpellUsable, id); if not ok then return end return P(can), P(poor) end
--- would it go off now: not coming back, and the energy is there. true, false, or a yes or no the game hides
+-- could it go off now: false, or how much light the energy lets through (1, or the game's own hidden 1 or 0)
 local function castable(id)
   id = K.Mine(id) or id; if cooling(id) then return false end
-  local ok, can = pcall(C_Spell.IsSpellUsable, id); if not ok or can == nil then return true end
-  return can
+  local have, much = A.T.Enough(id); if have == false then return false end
+  return have == nil and much or 1
 end
+local function blocked(id) local c = castable(id); return not A.Secret(c) and c == false end
 local function isOpen(e, mine)
   local n = K.Name(e.id)
-  for q in pairs(lit) do if K.Name(q) == n then local c = castable(mine); return A.Secret(c) or c end end
+  for q in pairs(lit) do if K.Name(q) == n then return blocked(mine) == false end end
   if cooling(mine) then return false end
   local can = usable(mine)
   if can == nil then return (open[n] or 0) > GetTime() end
@@ -184,9 +187,9 @@ function K.Look()                            -- isOn[name] = this answer is open
   if K.On() and not P(UnitIsDeadOrGhost("player"), false) then
     for _, e in ipairs((K.List())) do
       local m = K.Mine(e.id)
-      if m and isOpen(e, m) then local n = K.Name(e.id); now[n] = true; if not isOn[n] then if (told[n] or 0) + 2 < GetTime() then sound(e.snd) end told[n] = GetTime() end end
+      if m and isOpen(e, m) then local n = K.Name(e.id); now[n] = true; if not isOn[n] then if (told[n] or 0) + 2 < GetTime() and not K.IsFeint(e) then sound(e.snd) end told[n] = GetTime() end end
     end
-    for q in pairs(lit) do local n, c = K.Name(q), castable(q); if n and (A.Secret(c) or c) then now[n] = true end end
+    for q in pairs(lit) do local n = K.Name(q); if n and not blocked(q) then now[n] = true end end
   end
   isOn = now
   return now
@@ -271,13 +274,13 @@ local function yes(frame, v, a, b)
   if A.Secret(v) then if frame.SetAlphaFromBoolean then frame:SetAlphaFromBoolean(v, a, b) else frame:SetAlpha(0) end else frame:SetAlpha(v and a or b) end
 end
 -- can = would it go off now (nothing flashes that can't be cast). need = with so many points; much = how much the target's health lets through; cond(n) = is it time, if the last Slice and Dice had n points
-local function flash(f, i, can, hue, need, much, cond)
+local function flash(f, i, can, hue, need, much, cond, value)
   local all, any = 0, false
   for n = 1, 5 do if cond and cond(n) then all = all + 1; any = true end end
   if not any or not A.Secret(can) and not can then dark(f, i) return end
   local l, size, w = spark(f, i), P(f.pic:GetWidth(), 40), snd and snd.w or ONE
-  local pts = GetComboPoints and GetComboPoints("player", "target") or 0; if K.trying then pts = 5 end
-  l:SetAlpha(much); yes(l.gate, can, 1, 0); l:Show()
+  local pts = GetComboPoints and GetComboPoints("player", "target") or 0; if K.trying then pts = 5 end if value ~= nil then pts = value end
+  l:SetAlpha(much); l.gate:SetAlpha(can); l:Show()
   for n = 1, 5 do
     local b = l.b[n]; local on = all == 5 and n == 1 or all < 5 and cond(n) and (A.Secret(w[n]) or w[n] > 0)          -- (true whatever it had: no need to know)
     if on then
@@ -292,7 +295,7 @@ local function shine(f, i, can, hue, one, two, each)
   for n = 1, 5 do if each(n) then any = true break end end
   if not any or not A.Secret(can) and not can then dark(f, i) return end
   local l, size = lamp(f, i), P(f.pic:GetWidth(), 40)
-  l:SetAlpha(one); yes(l.gate, can, 1, 0); l.two:SetAlpha(two); l:Show()
+  l:SetAlpha(one); l.gate:SetAlpha(can); l.two:SetAlpha(two); l:Show()
   for n = 1, 5 do local on, much = each(n); burn(l.b[n], on, hue, size); if on then l.b[n]:SetAlpha(much) end end
 end
 local function kickLight(f, can, id, no)
@@ -303,13 +306,13 @@ local function kickLight(f, can, id, no)
   local ok, helps, lethal = pcall(function() return C_Spell.IsSpellHelpful(id), C_Spell.IsSpellImportant(id) end)
   if not ok or helps == nil or lethal == nil then all = heal or bad or rest; helps, lethal = false, false; heal, bad = false, false end          -- (the game says nothing about it: better a light too many than none)
   local l = lamp(f, 1); if no == nil then no = false end
-  yes(l, no, 0, 1); yes(l.gate, can, 1, 0); l.two:SetAlpha(1); l:Show()
+  yes(l, no, 0, 1); l.gate:SetAlpha(can); l.two:SetAlpha(1); l:Show()
   burn(l.b[1], all, hue, size); l.b[1]:SetAlpha(1)
   burn(l.b[2], heal and not all, hue, size); if heal and not all then yes(l.b[2], helps, 1, 0) end
   burn(l.b[3], bad and not all, hue, size); if bad and not all then yes(l.b[3], lethal, 1, 0) end
   burn(l.b[4], false); burn(l.b[5], false)
   if rest and not all then
-    local m = lamp(f, 2); yes(m, no, 0, 1); yes(m.gate, can, 1, 0); yes(m.two, helps, 0, 1); m:Show(); burn(m.b[1], true, hue, size); yes(m.b[1], lethal, 0, 1); for n = 2, 5 do burn(m.b[n], false) end
+    local m = lamp(f, 2); yes(m, no, 0, 1); m.gate:SetAlpha(can); yes(m.two, helps, 0, 1); m:Show(); burn(m.b[1], true, hue, size); yes(m.b[1], lethal, 0, 1); for n = 2, 5 do burn(m.b[n], false) end
   else dark(f, 2) end
 end
 -- seconds on a finisher's icon. When the points were hidden there are five clocks on top of each other, and only the right one can be seen
@@ -331,6 +334,15 @@ local MODS = { ALT = "A", CTRL = "C", SHIFT = "S" }
 local function short(key) if key == "" then return "" end local m = ""; for _, q in ipairs({ "ALT", "CTRL", "SHIFT" }) do if ("-" .. key):find("%-" .. q .. "%-") then m = m .. MODS[q] end end local last = key:match("([^%-]+)$") or "-"; return (m ~= "" and m .. "-" or "") .. last end
 K.Short = short
 local role = {}          -- role[name] = what this spell is on the key
+-- Feint is only worth a light in a group, when your target is after you or nearly is: how near, 0 to 100 (100 = after you). On bosses the game hides that number: it can only be given to a bar
+function K.IsFeint(e) return A.db.k.feint and K.Rogue() and (e.t == "spell" or e.t == "run") and K.Name(FEINT) ~= nil and K.Name(e.id) == K.Name(FEINT) end
+function K.Chased()
+  if not (InCombatLockdown() and IsInGroup() and foe()) or P(UnitIsPlayer("target"), false) or P(UnitGroupRolesAssigned("player")) == "TANK" then return 0 end
+  local tank, state, pct = UnitDetailedThreatSituation("player", "target"); local plain = P(state); if plain == nil then plain = P(UnitThreatSituation("player", "target")) end
+  if P(tank) == true or plain and plain >= 1 or P(UnitIsUnit("targettarget", "player"), false) then return 100 end
+  if pct == nil then return 0 end
+  return pct
+end
 function K.Role(e) return e.t ~= "buff" and e.t ~= "item" and e.t ~= "slot" and role[K.Name(e.id) or 0] or nil end
 local function clear(f)
   dark(f, 1); dark(f, 2); if f.keyText then f.keyText:SetText("") end
@@ -343,6 +355,16 @@ function K.Try()
   local seen = false; for _, g in pairs(A.groups) do for _, f in ipairs(g.icons) do seen = seen or f:IsVisible() and f.e and (f.e.t == "run" or K.Role(f.e) == "kill") and true or false end end
   if not seen then A:Print("their icons are not on the screen right now. Under When ready you can let the rows show always.") return end
   K.trying = true; K.Paint(); C_Timer.After(4, function() K.trying = nil; K.Paint() end) end
+-- a short record of what the game answers in a fight (kept with the settings, the last 60 changes): to see afterwards why a light was on or off
+local wrote = {}
+local function tell(v) if v == nil then return "-" elseif A.Secret(v) then return "hidden" end return tostring(v) end
+local function record(e, r)
+  local id = K.Mine(e.id) or e.id; local _, kind = pcall(UnitPowerType, "player"); local ok, can, short = pcall(C_Spell.IsSpellUsable, id); local have, much = A.T.Enough(id); local c = C_Spell.GetSpellCooldown(id)
+  local said = table.concat({ r, "enough " .. tell(have) .. "/" .. tell(much), "usable " .. (ok and tell(can) .. "/" .. tell(short) or "error"), "cooling " .. tell(cooling(id)), "active " .. tell(c and c.isActive) .. "/" .. tell(c and c.isOnGCD), "points " .. tell(points()), "lit " .. tell(isOn[K.Name(id) or ""]) }, ", ")
+  if wrote[id] == said then return end
+  wrote[id] = said; local g = A.sv.global; g.seen = type(g.seen) == "table" and g.seen or {}
+  table.insert(g.seen, ("%.1f power %s: %s"):format(GetTime(), tell(UnitPower("player", P(kind) or 3)), said)); while #g.seen > 60 do table.remove(g.seen, 1) end
+end
 -- every icon on the screen that lies on the key
 function K.Paint()
   if not A.ready then return end
@@ -358,26 +380,30 @@ function K.Paint()
       if f.dressed ~= r then if f.dressed then clear(f) end f.dressed = r end          -- (another spell came to lie here)
       if not f.keyText then local over = CreateFrame("Frame", nil, f); over:EnableMouse(false); over:SetAllPoints(f.pic); over:SetFrameLevel(f.cd:GetFrameLevel() + 9); f.keyText = U.WorldText(over, 11, "text", true); f.keyText:SetPoint("TOPRIGHT", f.pic, 0, -1); A:Part(f, "key", "Key", f.keyText, { text = true }) end
       local w = P(f.pic:GetWidth(), 40); if f.keyFor ~= w then f.keyFor = w; f.keyText:SetFont(U.BOLD, math.max(8, w * 0.27), "OUTLINE") end f.keyText:SetText((r ~= "react" or not K.kept or K.kept[K.Name(e.id)]) and short(K.keys[r] or "") or "")
-      if r == "react" then
+      if war and r ~= "feint" then A.Try(record, e, r) end
+      if r == "feint" or r == "react" and K.IsFeint(e) then
+        local c = 0; if war then c = K.Chased() end
+        flash(f, 1, castable(e.id), A.db.k.colour.react, 85, 1, (A.Secret(c) or c >= 85) and yep or nil, c)
+      elseif r == "react" then
         local yep = now[K.Name(e.id)] == true
         f.dim = yep and 1 or 0.5; f.pic:SetAlpha(f.dim); shine(f, 1, castable(e.id), A.db.k.colour.react, 1, 1, function(n) return yep and n == 1, 1 end)
       elseif r == "kick" then
-        local can = castable(e.id)
-        if not A.Secret(can) and not can then id = nil end          -- (coming back, no energy, or the wrong stance)
-        kickLight(f, can, id, no); if fight then id, no = casting() end
+        local can = castable(e.id); local use, short = usable(e.id)
+        if not A.Secret(can) and not can or use == false and short ~= true then id = nil end          -- (coming back, no energy, or the wrong stance)
+        kickLight(f, can or 0, id, no); if fight then id, no = casting() end
       elseif r == "snd" or r == "expose" then
         if e.t == "run" then clocks(f, e) end
         local d = A.db.k.fin; local own, lead, a = K.Snd(), d.lead, K.Expose() and armorLeft()
         local keyed = d.mod ~= "NONE" and K.keys.snd ~= nil          -- (on a key the light says what that key does next; else simply what is due)
         local me, first = r == "snd", d.must == r or not own or not a
-        flash(f, 1, K.trying or castable(e.id), A.db.k.colour.fin, d[r], K.trying and 1 or war and health(false) or 0, K.trying and yep or war and function(n)
+        flash(f, 1, K.trying and 1 or castable(e.id), A.db.k.colour.fin, d[r], K.trying and 1 or war and health(false) or 0, K.trying and yep or war and function(n)
           local s, x = own and sndLeft(n) <= lead or false, a and a <= lead or false
           if keyed then return nextUp == (me and SND or EXPOSE) and (s or x) end
           if me then return s and (first or not x) end
           return x and (first or not s)
         end)
       elseif r == "kill" then
-        flash(f, 1, K.trying or castable(e.id), A.db.k.colour.kill, A.db.k.kill.points, K.trying and 1 or war and health(true) or 0, (K.trying or war and A.db.k.kill.at > 0) and yep or nil)
+        flash(f, 1, K.trying and 1 or castable(e.id), A.db.k.colour.kill, A.db.k.kill.points, K.trying and 1 or war and health(true) or 0, (K.trying or war and A.db.k.kill.at > 0) and yep or nil)
         local own, spare, a = K.Snd(), math.max(A.db.k.kill.spare, A.db.k.fin.lead + 1), K.Expose() and armorLeft()
         flash(f, 2, castable(e.id), A.db.k.colour.kill, 5, war and health(false) or 0, war and not K.trying and function(n) return not (own and sndLeft(n) < spare) and not (a and a < spare) end or nil)
       end
@@ -402,6 +428,7 @@ function K.Extra()
   if s then add(s, "snd", { t = "run", id = s, fin = "snd" }) end
   if x then add(x, "expose", { t = "run", id = x, fin = "expose" }) end
   if k then add(k, "kill") end
+  local f = A.db.k.feint and K.Rogue() and K.Name(FEINT); if f and not role[f] then role[f] = "feint" end          -- (wherever you have put it: it gets no icon of its own)
   return o
 end
 -- at the end of Main, or in a row of their own (always so where Main isn't on the screen)
@@ -445,12 +472,14 @@ function K.Texts()
   local o = K.Order()
   if #o == 1 then t.fin = "/cast [harm,nodead] " .. K.Name(o[1]) elseif #o > 1 then local n = {}; for i, id in ipairs(o) do n[i] = K.Name(id) end t.fin = "/castsequence [harm,nodead] reset=combat " .. table.concat(n, ", ") else t.fin = "" end
   t.kill = K.Kill() and "/cast [harm,nodead] " .. K.Name(EVIS) or ""
-  -- all on one press: the interrupt, then your answers, then the finisher (the game reads 255 letters)
+  -- all on one press: your answers, then the interrupt (or the other way round), then the finisher (the game reads 255 letters)
   local all, kept = {}, {}
-  if k.kick.mod == "SAME" and t.kick ~= "" then all[1] = t.kick end
+  local one = k.kick.mod == "SAME" and t.kick ~= "" and t.kick or nil
+  if one and k.kick.first then all[1] = one end
   local tail = k.fin.mod == "SAME" and t.fin or ""
-  local left = 255 - (all[1] and #all[1] + 1 or 0) - (tail ~= "" and #tail + 1 or 0)
+  local left = 255 - (one and #one + 1 or 0) - (tail ~= "" and #tail + 1 or 0)
   for line in t.react:gmatch("[^\n]+") do if #line + 1 <= left then left = left - #line - 1; all[#all + 1] = line; kept[line:sub(7)] = true end end
+  if one and not k.kick.first then all[#all + 1] = one end          -- (an answer that is open goes before the interrupt: Kick would take the energy it needs)
   if tail ~= "" then all[#all + 1] = tail end
   t.react = table.concat(all, "\n")
   return t, o, kept

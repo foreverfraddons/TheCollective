@@ -3,7 +3,7 @@
 local _, A = ...
 local T = { list = {}, by = {} }
 A.T = T
-local P = A.Plain
+local P, U = A.Plain, A.UI
 local function key(e) return e.t .. ":" .. tostring(e.id) end
 T.Key = key
 -- name and picture of an entry
@@ -32,14 +32,19 @@ local function plain(s, start, d)
   s.s, s.d, s.obj, s.guess = start, d, nil, nil
   return true
 end
-T.casts = {}
+T.casts, T.last = {}, -9          -- (when you cast what, and when you last cast anything)
 function T.Read(e, s)
   if e.t == "spell" then
-    local c = C_Spell.GetSpellCooldown(e.id)
+    local c, had = C_Spell.GetSpellCooldown(e.id), s.on
     if c then
       local active, gcd = P(c.isActive), P(c.isOnGCD)
       if active ~= nil then
         s.on = active and gcd ~= true
+        -- (outside its own event the game can call the short wait after a cast a cooldown of this spell. Right after another cast of yours a new one only counts once it has lasted longer than that wait; one that runs already is left alone)
+        local cast, b, d = T.casts[e.id], T.Base(e), P(c.duration); local now = GetTime()
+        if s.on and d and d > 0 then s.on = d > 1.6; s.maybe = nil
+        elseif s.on and b and b > 0 and not (cast and cast + b + 0.5 > now) and not had then s.maybe = s.maybe or now; s.on = not (now - T.last < 1.7 and now - s.maybe < 2.5); if s.on then s.maybe = nil end
+        else s.maybe = nil end
         s.obj = s.on and C_Spell.GetSpellCooldownDuration(e.id) or nil
         s.s, s.d, s.guess = P(c.startTime), P(c.duration), nil
         if s.on and (not s.s or not s.d) then local cast = T.casts[e.id]; local b = T.Base(e); if cast and b and b > 0 then s.s, s.d = cast, b; s.guess = true else s.s, s.d = nil, nil end end
@@ -68,6 +73,34 @@ function T.Read(e, s)
     if cast and d and (not s.s or cast > s.s) then s.on, s.s, s.d, s.guess, s.obj = cast + d > GetTime(), cast, d, true, nil
     elseif s.s and s.d then s.on = s.s + s.d > GetTime() end
   end
+end
+-- is there enough energy, rage or mana for this spell. What you have against what it costs: true, false, or nil when it costs nothing we know of.
+-- When the game hides what you have, the second and third thing are its own answer: 1 or 0, and white or the colour for too little. They can only be shown
+local steps, most = {}, {}
+local function price(id)
+  local ok, l = pcall(C_Spell.GetSpellPowerCost, id); if not ok or type(l) ~= "table" then return end
+  for _, c in ipairs(l) do local n, t = P(c.minCost) or P(c.cost), P(c.type); if n and t and n > 0 and t ~= 4 and not ((P(c.requiredAuraID) or 0) > 0 and P(c.hasRequiredAura) == false) then return n, t end end          -- (4 = combo points)
+end
+function T.Enough(id, colour)
+  local n, t = price(id)
+  if not n then
+    local ok, can, short = pcall(C_Spell.IsSpellUsable, id); if not ok then return end
+    if A.Secret(short) then
+      local c = colour and C_CurveUtil and C_CurveUtil.EvaluateColorFromBoolean(short, CreateColor(U.Hex(colour)), CreateColor(1, 1, 1)); return nil, nil, c
+    end
+    if short == true then return false elseif P(can) == true then return true end
+    return
+  end
+  most[t] = P(UnitPowerMax("player", t)) or most[t]
+  local have = P(UnitPower("player", t)); if have then return have >= n end
+  local top = most[t] or t == 3 and 100; if not top or top <= 0 or not C_CurveUtil then return end
+  local at = (n - 0.5) / top; local k = t .. ":" .. at
+  local c = steps[k]; if not c then c = C_CurveUtil.CreateCurve(); c:SetType(Enum.LuaCurveType.Step); c:AddPoint(0, 0); c:AddPoint(at, 1); steps[k] = c end
+  local ink; if colour then
+    k = k .. colour; local q = steps[k]; if not q then q = C_CurveUtil.CreateColorCurve(); q:SetType(Enum.LuaCurveType.Step); q:AddPoint(0, CreateColor(U.Hex(colour))); q:AddPoint(at, CreateColor(1, 1, 1)); steps[k] = q end
+    ink = UnitPowerPercent("player", t, false, q)
+  end
+  return nil, UnitPowerPercent("player", t, false, c), ink
 end
 -- fills a new setup from the spellbook: short cooldowns on Main, long ones on Utility
 function T.Suggest()
