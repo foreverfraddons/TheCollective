@@ -151,3 +151,27 @@ assert(not red()); W.dry = true; W.Event("SPELL_UPDATE_USABLE"); W.Wait(0.1); as
 W.veil = true; W.dry = true; W.Event("SPELL_UPDATE_USABLE"); W.Wait(0.1); assert(red(), "hidden"); W.dry = nil; W.Event("SPELL_UPDATE_USABLE"); W.Wait(0.1); assert(not red()); W.Fight(false)
 W.veil = nil; W.dry = true; A:Set("poor", false); W.Wait(0.2); assert(not red(), "switched off"); A:Set("poor", true); W.Wait(0.2); assert(red() and #A.errs == 0)
 W.spells[5171] = { name = "Slice and Dice" }; W.known[5171] = true; A.db.k.on = true; A.db.k.key = "F"; A:Changed("k"); W.Wait(0.3); local n = 0; for _, g in pairs(A.groups) do for _, x in ipairs(g.icons) do if x:IsShown() and x.e.t == "run" then f = x; n = n + 1; assert(red(), "a finisher too") end end end assert(n > 0, "a finisher is shown")
+--# nothing flashes that can't be cast: no energy, coming back; it flashes when the energy is there
+W.player.class = "ROGUE"; for id, n in pairs({ [14251] = "Riposte", [1766] = "Kick", [5171] = "Slice and Dice", [2098] = "Eviscerate" }) do W.spells[id] = { name = n, base = 10 }; W.known[id] = true end
+W.units.target = { name = "Dummy", enemy = true, npc = true, class = "WARRIOR", guid = "Creature-0-1-2-3-589-0001", hp = 80, hpMax = 100 }; W.combo = 5
+C_Spell.IsSpellUsable = function(id) if W.veil then return W.Hide(not W.dry), W.Hide(W.dry == true) end return not W.dry, W.dry == true end
+--START
+local K, m = A.K, A.groups.main; A.db.k.on = true; A.db.k.key = "F"; A:Changed("k"); W.Wait(0.3); local s, r; for _, g in pairs(A.groups) do for _, x in ipairs(g.icons) do if x:IsShown() then if x.e.id == 5171 then s = x elseif x.e.id == 14251 then r = x end end end end assert(s and r)
+W.Fight(true); W.Wait(0.3); assert(s.sparks[1]:IsShown() and r.lamps[1]:IsShown()); W.dry = true; W.Event("SPELL_UPDATE_USABLE"); W.Wait(0.3); assert(not s.sparks[1]:IsShown() and not r.lamps[1]:IsShown(), "no energy, no light")
+W.dry = nil; W.Event("SPELL_UPDATE_USABLE"); W.Wait(0.3); assert(s.sparks[1]:IsShown() and r.lamps[1]:IsShown()); W.veil = true; W.dry = true; W.Wait(0.3); assert(W.Peek(s.sparks[1].gate:GetAlpha()) == 0 and not r.lamps[1]:IsShown(), "hidden: the game takes it away"); W.dry = nil; W.Wait(0.3); assert(W.Peek(s.sparks[1].gate:GetAlpha()) == 1); W.veil = nil; W.Fight(false); W.Wait(0.3)
+W.dry = true; K.Try(); assert(s.sparks[1]:IsShown() and W.Peek(s.sparks[1].gate:GetAlpha()) == 1, "a look at it needs no energy"); W.Wait(5); W.dry = nil; assert(#A.errs == 0)
+--# back from its cooldown without the energy: the ready flash waits for it
+W.player.class = "ROGUE"; W.spells[1766] = { name = "Kick", base = 10 }; W.known[1766] = true; C_Spell.IsSpellUsable = function() return not W.dry, W.dry == true end
+--START
+A:Set("ready", "edge"); A.PutSpell({ t = "spell", id = 1766 }, "main", 1); W.Wait(0.3); local f; for _, x in ipairs(A.groups.main.icons) do if x:IsShown() and x.e.id == 1766 then f = x end end
+W.cds = W.cds or {}; local old = C_Spell.GetSpellCooldown; local on = true; C_Spell.GetSpellCooldown = function(id) if id == 1766 then return { isActive = on, isOnGCD = false, startTime = GetTime(), duration = on and 10 or 0 } end return old(id) end
+W.Event("SPELL_UPDATE_COOLDOWN"); W.Wait(0.3); W.dry = true; on = false; W.Event("SPELL_UPDATE_COOLDOWN"); W.Wait(0.5); assert(not f.halo:IsShown(), "back, but no energy"); W.dry = nil; W.Event("UNIT_POWER_UPDATE", "player", "ENERGY"); W.Wait(0.2); assert(f.halo:IsShown(), "now it can be cast")
+W.dry = true; W.Event("UNIT_POWER_UPDATE", "player", "ENERGY"); W.Wait(0.2); assert(not f.halo:IsShown(), "and out again"); C_Spell.GetSpellCooldown = old; assert(#A.errs == 0)
+--# a flash still owed is forgotten with its spell, and one that runs stops when the energy is gone
+W.player.class = "ROGUE"; W.spells[1766] = { name = "Kick", base = 10 }; W.known[1766] = true; C_Spell.IsSpellUsable = function() return not W.dry, W.dry == true end; W.on = true
+--START
+local e = { t = "spell", id = 1766 }; A:Set("ready", "flash"); A:Set("sound", "bell"); A.PutSpell(e, "main", 1); W.Wait(0.3); local f = A.groups.main.icons[1]; assert(f.e.id == 1766)
+local old = C_Spell.GetSpellCooldown; C_Spell.GetSpellCooldown = function(id) if id == 1766 then return { isActive = W.on, isOnGCD = false, startTime = GetTime(), duration = W.on and 10 or 0 } end return old(id) end
+local function tick() W.Event("SPELL_UPDATE_COOLDOWN"); W.Event("SPELL_UPDATE_USABLE"); W.Wait(0.3) end
+W.Fight(true); tick(); W.on = false; tick(); assert(f.halo:IsShown(), "castable: it flashes"); W.dry = true; tick(); assert(not f.halo:IsShown(), "the energy is gone"); W.on = true; tick(); W.on = false; tick(); local n = W.sounds or 0; A.PutSpell(e, nil); W.dry = nil; tick(); assert((W.sounds or 0) == n, "not on the rows any more"); W.Fight(false); assert(#A.errs == 0)
+C_Spell.GetSpellCooldown = old

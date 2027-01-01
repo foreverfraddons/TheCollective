@@ -163,9 +163,15 @@ local function cooling(id)
   return cools[id] == true
 end
 local function usable(id) local ok, can, poor = pcall(C_Spell.IsSpellUsable, id); if not ok then return end return P(can), P(poor) end
+-- would it go off now: not coming back, and the energy is there. true, false, or a yes or no the game hides
+local function castable(id)
+  id = K.Mine(id) or id; if cooling(id) then return false end
+  local ok, can = pcall(C_Spell.IsSpellUsable, id); if not ok or can == nil then return true end
+  return can
+end
 local function isOpen(e, mine)
   local n = K.Name(e.id)
-  for q in pairs(lit) do if K.Name(q) == n then return true end end
+  for q in pairs(lit) do if K.Name(q) == n then local c = castable(mine); return A.Secret(c) or c end end
   if cooling(mine) then return false end
   local can = usable(mine)
   if can == nil then return (open[n] or 0) > GetTime() end
@@ -180,7 +186,7 @@ function K.Look()                            -- isOn[name] = this answer is open
       local m = K.Mine(e.id)
       if m and isOpen(e, m) then local n = K.Name(e.id); now[n] = true; if not isOn[n] then if (told[n] or 0) + 2 < GetTime() then sound(e.snd) end told[n] = GetTime() end end
     end
-    for q in pairs(lit) do local n = K.Name(q); if n then now[n] = true end end
+    for q in pairs(lit) do local n, c = K.Name(q), castable(q); if n and (A.Secret(c) or c) then now[n] = true end end
   end
   isOn = now
   return now
@@ -218,7 +224,7 @@ end
 local function lamp(f, i)
   f.lamps = f.lamps or {}; local l = f.lamps[i]; if l then return l end
   local function inside(p) local x = CreateFrame("Frame", nil, p); x:EnableMouse(false); x:SetPoint("TOPLEFT", f.pic); x:SetPoint("BOTTOMRIGHT", f.pic); return x end
-  l = inside(f); l:SetFrameLevel(f.cd:GetFrameLevel() + 3); l.two = inside(l); l.b = {}
+  l = inside(f); l:SetFrameLevel(f.cd:GetFrameLevel() + 3); l.gate = inside(l); l.two = inside(l.gate); l.b = {}
   for n = 1, 5 do
     local b = inside(l.two); l.b[n] = b
     b.halo = b:CreateTexture(nil, "OVERLAY"); b.halo:SetTexture(U.M .. "halo"); b.halo:SetBlendMode("ADD"); b.edge = U.Edge(b, "gold", 2)
@@ -242,9 +248,9 @@ end
 -- a finisher's flash. It is made of bars that are full from so many points on and empty below: a bar takes the hidden number as it is
 local function spark(f, i)
   f.sparks = f.sparks or {}; local l = f.sparks[i]; if l then return l end
-  l = CreateFrame("Frame", nil, f); l:EnableMouse(false); l:SetAllPoints(f.pic); l:SetFrameLevel(f.cd:GetFrameLevel() + 3); l.b = {}
+  l = CreateFrame("Frame", nil, f); l:EnableMouse(false); l:SetAllPoints(f.pic); l:SetFrameLevel(f.cd:GetFrameLevel() + 3); l.b = {}; l.gate = CreateFrame("Frame", nil, l); l.gate:EnableMouse(false); l.gate:SetAllPoints(f.pic)
   for n = 1, 5 do
-    local b = CreateFrame("Frame", nil, l); b:SetAllPoints(f.pic); b:EnableMouse(false); l.b[n] = b
+    local b = CreateFrame("Frame", nil, l.gate); b:SetAllPoints(f.pic); b:EnableMouse(false); l.b[n] = b
     local on = CreateFrame("Frame", nil, b); on:SetAllPoints(f.pic); on:EnableMouse(false); b.bars = {}
     for k = 1, 3 do local s = CreateFrame("StatusBar", nil, on); s:EnableMouse(false); b.bars[k] = s end          -- (the light around it, its rim, and the icon itself)
     local g = on:CreateAnimationGroup(); g:SetLooping("BOUNCE"); local a = g:CreateAnimation("Alpha"); a:SetFromAlpha(1); a:SetToAlpha(0.08); a:SetDuration(0.26); b.blink = g; b:Hide()
@@ -260,35 +266,36 @@ local function dress(b, f, hue, size)
     s:SetStatusBarColor(r, g, c, k == 3 and 0.55 * b.k or k == 1 and b.k or 1); s:ClearAllPoints(); local o = k == 1 and w or 0; s:SetPoint("TOPLEFT", f.pic, -o, o); s:SetPoint("BOTTOMRIGHT", f.pic, o, -o)
   end
 end
--- need = with so many points; much = how much the target's health lets through; cond(n) = is it time, if the last Slice and Dice had n points
-local function flash(f, i, hue, need, much, cond)
-  local yes, any = 0, false
-  for n = 1, 5 do if cond and cond(n) then yes = yes + 1; any = true end end
-  if not any then dark(f, i) return end
+-- how see-through by a yes or no that may be hidden
+local function yes(frame, v, a, b)
+  if A.Secret(v) then if frame.SetAlphaFromBoolean then frame:SetAlphaFromBoolean(v, a, b) else frame:SetAlpha(0) end else frame:SetAlpha(v and a or b) end
+end
+-- can = would it go off now (nothing flashes that can't be cast). need = with so many points; much = how much the target's health lets through; cond(n) = is it time, if the last Slice and Dice had n points
+local function flash(f, i, can, hue, need, much, cond)
+  local all, any = 0, false
+  for n = 1, 5 do if cond and cond(n) then all = all + 1; any = true end end
+  if not any or not A.Secret(can) and not can then dark(f, i) return end
   local l, size, w = spark(f, i), P(f.pic:GetWidth(), 40), snd and snd.w or ONE
   local pts = GetComboPoints and GetComboPoints("player", "target") or 0; if K.trying then pts = 5 end
-  l:SetAlpha(much); l:Show()
+  l:SetAlpha(much); yes(l.gate, can, 1, 0); l:Show()
   for n = 1, 5 do
-    local b = l.b[n]; local on = yes == 5 and n == 1 or yes < 5 and cond(n) and (A.Secret(w[n]) or w[n] > 0)          -- (true whatever it had: no need to know)
+    local b = l.b[n]; local on = all == 5 and n == 1 or all < 5 and cond(n) and (A.Secret(w[n]) or w[n] > 0)          -- (true whatever it had: no need to know)
     if on then
       dress(b, f, hue, size); for _, s in ipairs(b.bars) do s:SetMinMaxValues(need - 1, need); s:SetValue(pts) end
-      b:SetAlpha(yes == 5 and 1 or w[n]); b:Show(); if A.db.calm then b.blink:Stop() elseif not b.blink:IsPlaying() then b.blink:Play() end
+      b:SetAlpha(all == 5 and 1 or w[n]); b:Show(); if A.db.calm then b.blink:Stop() elseif not b.blink:IsPlaying() then b.blink:Play() end
     elseif b:IsShown() then b.blink:Stop(); b:Hide() end
   end
 end
 -- one lamp: one and two are how much they let through; each(n) = is layer n on, and how much of it
-local function shine(f, i, hue, one, two, each)
+local function shine(f, i, can, hue, one, two, each)
   local any = false
   for n = 1, 5 do if each(n) then any = true break end end
-  if not any then dark(f, i) return end
+  if not any or not A.Secret(can) and not can then dark(f, i) return end
   local l, size = lamp(f, i), P(f.pic:GetWidth(), 40)
-  l:SetAlpha(one); l.two:SetAlpha(two); l:Show()
+  l:SetAlpha(one); yes(l.gate, can, 1, 0); l.two:SetAlpha(two); l:Show()
   for n = 1, 5 do local on, much = each(n); burn(l.b[n], on, hue, size); if on then l.b[n]:SetAlpha(much) end end
 end
-local function yes(frame, v, a, b)           -- how see-through by a yes or no that may be hidden
-  if A.Secret(v) then if frame.SetAlphaFromBoolean then frame:SetAlphaFromBoolean(v, a, b) else frame:SetAlpha(0) end else frame:SetAlpha(v and a or b) end
-end
-local function kickLight(f, id, no)
+local function kickLight(f, can, id, no)
   local who, player = K.Who("target"); local heal, bad, rest = K.Rule(who, player)
   local hue, size = A.db.k.colour.kick, P(f.pic:GetWidth(), 40)
   if id == nil or not (heal or bad or rest) then dark(f, 1); dark(f, 2) return end
@@ -296,13 +303,13 @@ local function kickLight(f, id, no)
   local ok, helps, lethal = pcall(function() return C_Spell.IsSpellHelpful(id), C_Spell.IsSpellImportant(id) end)
   if not ok or helps == nil or lethal == nil then all = heal or bad or rest; helps, lethal = false, false; heal, bad = false, false end          -- (the game says nothing about it: better a light too many than none)
   local l = lamp(f, 1); if no == nil then no = false end
-  yes(l, no, 0, 1); l.two:SetAlpha(1); l:Show()
+  yes(l, no, 0, 1); yes(l.gate, can, 1, 0); l.two:SetAlpha(1); l:Show()
   burn(l.b[1], all, hue, size); l.b[1]:SetAlpha(1)
   burn(l.b[2], heal and not all, hue, size); if heal and not all then yes(l.b[2], helps, 1, 0) end
   burn(l.b[3], bad and not all, hue, size); if bad and not all then yes(l.b[3], lethal, 1, 0) end
   burn(l.b[4], false); burn(l.b[5], false)
   if rest and not all then
-    local m = lamp(f, 2); yes(m, no, 0, 1); yes(m.two, helps, 0, 1); m:Show(); burn(m.b[1], true, hue, size); yes(m.b[1], lethal, 0, 1); for n = 2, 5 do burn(m.b[n], false) end
+    local m = lamp(f, 2); yes(m, no, 0, 1); yes(m.gate, can, 1, 0); yes(m.two, helps, 0, 1); m:Show(); burn(m.b[1], true, hue, size); yes(m.b[1], lethal, 0, 1); for n = 2, 5 do burn(m.b[n], false) end
   else dark(f, 2) end
 end
 -- seconds on a finisher's icon. When the points were hidden there are five clocks on top of each other, and only the right one can be seen
@@ -353,26 +360,26 @@ function K.Paint()
       local w = P(f.pic:GetWidth(), 40); if f.keyFor ~= w then f.keyFor = w; f.keyText:SetFont(U.BOLD, math.max(8, w * 0.27), "OUTLINE") end f.keyText:SetText((r ~= "react" or not K.kept or K.kept[K.Name(e.id)]) and short(K.keys[r] or "") or "")
       if r == "react" then
         local yep = now[K.Name(e.id)] == true
-        f.dim = yep and 1 or 0.5; f.pic:SetAlpha(f.dim); shine(f, 1, A.db.k.colour.react, 1, 1, function(n) return yep and n == 1, 1 end)
+        f.dim = yep and 1 or 0.5; f.pic:SetAlpha(f.dim); shine(f, 1, castable(e.id), A.db.k.colour.react, 1, 1, function(n) return yep and n == 1, 1 end)
       elseif r == "kick" then
-        local can, poor = usable(e.id)
-        if cooling(K.Mine(e.id)) or can == false and poor ~= true then id = nil end          -- (coming back, or the wrong stance)
-        kickLight(f, id, no); if fight then id, no = casting() end
+        local can = castable(e.id)
+        if not A.Secret(can) and not can then id = nil end          -- (coming back, no energy, or the wrong stance)
+        kickLight(f, can, id, no); if fight then id, no = casting() end
       elseif r == "snd" or r == "expose" then
         if e.t == "run" then clocks(f, e) end
         local d = A.db.k.fin; local own, lead, a = K.Snd(), d.lead, K.Expose() and armorLeft()
         local keyed = d.mod ~= "NONE" and K.keys.snd ~= nil          -- (on a key the light says what that key does next; else simply what is due)
         local me, first = r == "snd", d.must == r or not own or not a
-        flash(f, 1, A.db.k.colour.fin, d[r], K.trying and 1 or war and health(false) or 0, K.trying and yep or war and function(n)
+        flash(f, 1, K.trying or castable(e.id), A.db.k.colour.fin, d[r], K.trying and 1 or war and health(false) or 0, K.trying and yep or war and function(n)
           local s, x = own and sndLeft(n) <= lead or false, a and a <= lead or false
           if keyed then return nextUp == (me and SND or EXPOSE) and (s or x) end
           if me then return s and (first or not x) end
           return x and (first or not s)
         end)
       elseif r == "kill" then
-        flash(f, 1, A.db.k.colour.kill, A.db.k.kill.points, K.trying and 1 or war and health(true) or 0, (K.trying or war and A.db.k.kill.at > 0) and yep or nil)
+        flash(f, 1, K.trying or castable(e.id), A.db.k.colour.kill, A.db.k.kill.points, K.trying and 1 or war and health(true) or 0, (K.trying or war and A.db.k.kill.at > 0) and yep or nil)
         local own, spare, a = K.Snd(), math.max(A.db.k.kill.spare, A.db.k.fin.lead + 1), K.Expose() and armorLeft()
-        flash(f, 2, A.db.k.colour.kill, 5, war and health(false) or 0, war and not K.trying and function(n) return not (own and sndLeft(n) < spare) and not (a and a < spare) end or nil)
+        flash(f, 2, castable(e.id), A.db.k.colour.kill, 5, war and health(false) or 0, war and not K.trying and function(n) return not (own and sndLeft(n) < spare) and not (a and a < spare) end or nil)
       end
     end
   end end
