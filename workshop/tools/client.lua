@@ -248,6 +248,7 @@ function Frame:UnregisterEvent(e) self._events[e] = nil; if W.events[e] then W.e
 function Frame:UnregisterAllEvents() for e in pairs(self._events) do if W.events[e] then W.events[e][self] = nil end end self._events = {} end
 function Frame:IsEventRegistered(e) return self._events[e] ~= nil end
 for m in ("SetFrameStrata SetFrameLevel EnableMouse SetToplevel SetClampedToScreen EnableMouseWheel EnableKeyboard SetMouseClickEnabled SetMouseMotionEnabled SetHitRectInsets SetClampRectInsets SetPropagateMouseClicks SetPropagateMouseMotion StartMoving StopMovingOrSizing SetUserPlaced SetResizeBounds SetClipsChildren SetFlattensRenderLayers RegisterForDrag SetDontSavePosition Raise Lower SetFixedFrameStrata SetFixedFrameLevel SetHyperlinksEnabled"):gmatch("%S+") do Frame[m] = function(self, v) self["_" .. m] = v end end
+function Frame:SetClampedToScreen(v) self._clamp = v and true or false end function Frame:IsClampedToScreen() return self._clamp == true end
 function Frame:SetHitRectInsets(...) self._hit = { ... } end function Frame:GetHitRectInsets() return unpack(self._hit or { 0, 0, 0, 0 }) end
 function Frame:SetPropagateKeyboardInput(v) if W.combat then error("blocked in a fight: SetPropagateKeyboardInput", 2) end end
 function Frame:EnableKeyboard(v) self._keyboard = v end

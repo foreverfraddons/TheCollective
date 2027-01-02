@@ -373,3 +373,17 @@ EverArrow = { Guide = { Flight = function() return W.theirs end } }; EverArrowPa
 W.taxi[1][3], W.taxi[2][3] = 0, 1; TakeTaxiNode(2); W.flying = true; W.Wait(1); local bar, now = A.Flight.view(); assert(bar:IsShown(), "it shows nothing yet")
 W.theirs = { name = "Ironforge", start = GetTime(), secs = 60 }; EverArrowPanelDial:Show(); W.Wait(1); assert(not bar:IsShown(), "theirs"); A:Set("flight.rest", false); W.Wait(1); assert(bar:IsShown(), "both when he wants"); A:Set("flight.rest", true); W.Wait(1); assert(not bar:IsShown()); EverArrowPanelDial:Hide(); W.Wait(1); assert(bar:IsShown(), "back")
 EverArrowPanelDial:Show(); W.theirs = nil; W.Wait(1); assert(bar:IsShown(), "a ring without the flight's time doesn't count"); W.flying = false; W.Wait(1); assert(not bar:IsShown() and #A.errs == 0)
+--# the game puts the minimap's frame back or makes it bigger: the map returns to your spot; the box stands where the map stands
+Minimap:SetSize(198, 198); MinimapCluster:SetClampedToScreen(true); MinimapCluster.ApplySystemAnchor = function(c) c:ClearAllPoints(); c:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -5, 0) end
+--START
+local C, M = MinimapCluster, A.Map; M.cl0 = true; W.Wait(2); local function off(x, y) local a, b = A.Spot(Minimap); return math.abs(a - x) + math.abs(b - y) end
+A:MoveTo("map", 300, 200); W.Wait(0.6); assert(off(300, 200) < 1); assert(not A.sv.global.mapSlip)
+C:ApplySystemAnchor(); W.Wait(0.05); assert(off(300, 200) < 1, "at once"); A.sv.global.mapSlip = nil
+C:ClearAllPoints(); C:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", 0, 0); C:SetClampedToScreen(true); assert(off(300, 200) > 50); W.Wait(0.6); assert(off(300, 200) < 1 and not C:IsClampedToScreen(), "back"); assert(A.sv.global.mapSlip.n == 1)
+Minimap:ClearAllPoints(); Minimap:SetPoint("TOP", C); C:SetSize(200, 300); assert(off(300, 200) > 10); W.Wait(0.6); assert(off(300, 200) < 1, "another size")
+W.Fight(true); C:ClearAllPoints(); C:SetPoint("CENTER"); W.Wait(1); assert(off(300, 200) > 50, "not in a fight"); W.Fight(false); W.Wait(0.6); assert(off(300, 200) < 1)
+EditModeManagerFrame = rawget(_G, "EditModeManagerFrame") or CreateFrame("Frame", "EditModeManagerFrame", UIParent); EditModeManagerFrame:Show(); C:ClearAllPoints(); C:SetPoint("CENTER"); W.Wait(1); assert(off(300, 200) > 50, "not while the game's edit mode is open"); EditModeManagerFrame:Hide(); W.Wait(0.6); assert(off(300, 200) < 1)
+C:SetClampedToScreen(false); C:ClearAllPoints(); C:SetPoint("LEFT", UIParent, "LEFT", 7, 0); W.Event("EDIT_MODE_LAYOUTS_UPDATED"); W.Wait(0.9); assert(off(300, 200) < 1)
+A:ResetPlace("map"); local pt, _, _, px = C:GetPoint(1); assert(pt == "LEFT" and px == 7, "the game's newest place " .. tostring(pt)); assert(C:IsClampedToScreen() == A.Map.cl0, "clamped as it was"); W.Wait(0.6); local x, y = A.Spot(Minimap); local hx, hy = A.Spot(A.pieces.map.frame); assert(math.abs(x - hx) < 1 and math.abs(y - hy) < 1, "box and map together " .. x .. " " .. hx)
+C:ClearAllPoints(); C:SetPoint("LEFT"); W.Wait(0.6); x, y = A.Spot(Minimap); hx, hy = A.Spot(A.pieces.map.frame); assert(math.abs(x - hx) < 1 and math.abs(y - hy) < 1, "the box goes along")
+A:Set("map.on", false); W.Wait(0.6); C:ClearAllPoints(); C:SetPoint("RIGHT"); local z = A.Spot(Minimap); W.Wait(1); assert(A.Spot(Minimap) == z, "off: hands off")

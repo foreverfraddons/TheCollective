@@ -382,33 +382,59 @@ local function words()
   zone:SetText(m.zone and (P(GetMinimapZoneText()) or "") or "")
   local pvp = C_PvP and C_PvP.GetZonePVPInfo and P(C_PvP.GetZonePVPInfo()); U.Wear(zone, pvp == "hostile" and "bad" or pvp == "friendly" and "good" or pvp == "contested" and "gold" or "text")
 end
+local keep
 local function tick()
   local m, t = A.db.map, ""
   if m.coords then local id = C_Map.GetBestMapForUnit("player"); local q = id and C_Map.GetPlayerMapPosition(id, "player"); if q then local x, y = q:GetXY(); if not A.Secret(x) and x then t = ("%.1f, %.1f"):format(x * 100, y * 100) end end end
   xy:SetText(t); clk.t:SetText(m.clock and date(m.h24 and "%H:%M" or "%I:%M") or "")
   if back and GetTime() > back then back = nil; Minimap:SetZoom(0) end
+  keep()
 end
 local function hover()          -- "Just the map": everything comes with the mouse, and goes a moment after it
   if Minimap:IsMouseOver(4, -4, -4, 4) or D:IsShown() and D:IsMouseOver(4, -4, -4, 4) or mine and U.MenuOpen() then over = over + 0.1; away = math.min(away, 0); if over >= 0.2 and not want and not held then M.Open(true); away = 0 end
   else away = away + 0.1; over = 0; held = nil; mine = nil; if away >= 0.6 and want then M.Open(false) end end
 end
 -- ---------------------------------------------------------------- moved only if you moved it (or tied it), or in the corner: otherwise the game's own edit mode has the say. Its own anchor is kept, to go back to.
-local first, clamped
+local first, clamped, aim, slips, ours
+-- is the game's frame where we put it, or has the game placed it since?
+local function placedByUs(c) if not ours then return false end local q = { c:GetPoint(1) }; for i = 1, 3 do if q[i] ~= ours[i] then return false end end return math.abs((q[4] or 0) - (ours[4] or 0)) < 0.1 and math.abs((q[5] or 0) - (ours[5] or 0)) < 0.1 end
 local function place(x, y, mine)
   if not holder then return end
   mine = mine and on == true
+  aim = mine and { x, y } or nil
   if not mine and not first then return end
   A:Safe("map", function()
     local c = rawget(_G, "MinimapCluster"); if type(c) ~= "table" then c = Minimap end
     -- (the edit mode wraps these two and would take note of us: the plain ones are underneath)
     local clear, set = c.ClearAllPointsBase or c.ClearAllPoints, c.SetPointBase or c.SetPoint
-    if not mine then if not first then return end clear(c); set(c, unpack(first)); first = nil; if clamped ~= nil then c:SetClampedToScreen(clamped); clamped = nil end return end
-    if not first then local q = { c:GetPoint(1) }; first = q[1] and q or { "TOPRIGHT", UIParent, "TOPRIGHT", 0, 0 }; if c.IsClampedToScreen then clamped = c:IsClampedToScreen() == true end end
+    if not mine then if not first then return end if placedByUs(c) then clear(c); set(c, unpack(first)) end first, ours = nil, nil; if clamped ~= nil then c:SetClampedToScreen(clamped); clamped = nil end return end
+    if not first or not placedByUs(c) then local q = { c:GetPoint(1) }; first = q[1] and q or { "TOPRIGHT", UIParent, "TOPRIGHT", 0, 0 } end          -- (the game's own place, also a newer one: reset goes back there)
+    if clamped == nil and c.IsClampedToScreen then clamped = c:IsClampedToScreen() == true end
     c:SetClampedToScreen(false)          -- (the game's frame is wider than the map: it would keep the map away from the edge)
     local mx, my = A.Spot(Minimap); local cx, cy = A.Spot(c); if not (mx and cx) then return end
     local s = (c:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
-    clear(c); set(c, "CENTER", UIParent, "CENTER", (x + cx - mx) / s, (y + cy - my) / s)
+    clear(c); set(c, "CENTER", UIParent, "CENTER", (x + cx - mx) / s, (y + cy - my) / s); ours = { c:GetPoint(1) }
   end)
+end
+-- the box of the map in the layout stands where the map stands, as long as the game places the map
+local function follow()
+  local q, x, y = A.pieces.map, A.Spot(Minimap); if aim or not (q and x) then return end
+  if math.abs(x - (q.nowx or x + 9)) < 1 and math.abs(y - (q.nowy or y + 9)) < 1 then return end
+  q.x, q.y, q.nowx, q.nowy = x, y, x, y; local s = (holder:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1); holder:ClearAllPoints(); holder:SetPoint("CENTER", UIParent, "CENTER", x / s, y / s)
+  for _, m in pairs(A.hub.movers) do local t = m.addon.db and m.addon.db.ties[m.key]; if t and t.to == q.id then m.addon:Place(m.key) end end          -- (what is tied to the map comes along)
+end
+-- (the game puts its frame back at moments of its own: its edit mode starting up, a talent, another size of the frame. Twice a second: is the map where you put it? global.mapSlip notes the last time it was not)
+function keep()
+  if not holder or InCombatLockdown() then return end
+  local e = rawget(_G, "EditModeManagerFrame"); if type(e) == "table" and e.IsShown and e:IsShown() then return end
+  if not aim then follow() return end
+  local x, y = A.Spot(Minimap); if not x then return end
+  if math.abs(x - aim[1]) < 1.5 and math.abs(y - aim[2]) < 1.5 then slips = 0 return end
+  slips = (slips or 0) + 1
+  if slips > 10 and slips % 20 ~= 0 then return end          -- (something else holds it: no tug of war)
+  local c = rawget(_G, "MinimapCluster"); c = type(c) == "table" and c or Minimap; local pt, rel, rp, ox, oy = c:GetPoint(1); local g = A.sv.global; local was = type(g.mapSlip) == "table" and g.mapSlip or {}
+  g.mapSlip = { n = (tonumber(was.n) or 0) + 1, row = slips, want = A.Round(aim[1]) .. ", " .. A.Round(aim[2]), got = A.Round(x) .. ", " .. A.Round(y), at = tostring(pt) .. " " .. tostring(type(rel) == "table" and rel.GetName and rel:GetName() or rel) .. " " .. tostring(rp) .. " " .. A.Round(A.Plain(ox, 0)) .. " " .. A.Round(A.Plain(oy, 0)), clamp = c.IsClampedToScreen and c:IsClampedToScreen() == true, up = A.Round(GetTime()) }
+  place(aim[1], aim[2], true)
 end
 function M.Corner() return on == true and A.db.map.style == "corner" and not A.db.pos.map and not A.db.ties.map end
 local function again()
@@ -503,12 +529,13 @@ local function build()
   for i = 1, 5 do quick[i] = tile(edge); quick[i]:SetFrameLevel(edge:GetFrameLevel() + 6); quick[i]:Hide() end
   D = CreateFrame("Frame", nil, edge); D:SetFrameStrata("HIGH"); D.bg = U.Round(D, "panel", 0.97); D.bg:SetAllPoints(); D.edge = U.Round(D, "accent", 1, "BORDER", "edge"); D.edge:SetAllPoints(); D:Hide()
   D.none = U.Text(D, 11, "soft"); D.none:SetPoint("TOPLEFT", 8, -8); D.none:SetWidth(120); D.none:SetWordWrap(true)
-  holder = CreateFrame("Frame", nil, UIParent); holder:SetSize(140, 140); local x, y = A.Spot(Minimap); A:Piece("map", holder, "Minimap", x or 860, y or 440, { on = function() return on == true end, placed = function(px, py, mine) if edge then place(px, py, mine or M.Corner()) end end })
+  holder = CreateFrame("Frame", nil, UIParent); holder:SetSize(140, 140); local x, y = A.Spot(Minimap); A:Piece("map", holder, "Minimap", x or 860, y or 440, { on = function() return on == true end, placed = function(px, py, mine) if edge then mine = mine or M.Corner(); place(px, py, mine); if not mine then follow() end end end })
   local old = rawget(_G, "GetMinimapShape"); function GetMinimapShape() if on then return M.Turn() >= 7 and "ROUND" or "SQUARE" end return old and old() or "ROUND" end
   M.gameWheel = Minimap:GetScript("OnMouseWheel") ~= nil          -- (the game zooms by itself: then we only zoom back)
   local function wheel(_, d) if not (on and A.db.map.wheel) then return end if not M.gameWheel then Minimap:SetZoom(A.Clamp((Minimap:GetZoom() or 0) + (d > 0 and 1 or -1), 0, (Minimap:GetZoomLevels() or 6) - 1)) end back = A.db.map.back > 0 and GetTime() + A.db.map.back or nil end
   if M.gameWheel then Minimap:HookScript("OnMouseWheel", wheel) else Minimap:SetScript("OnMouseWheel", wheel) end
   -- (the game gives the map its own shape again when "rotate the minimap" is switched)
+  local cl = rawget(_G, "MinimapCluster"); if type(cl) == "table" and type(cl.ApplySystemAnchor) == "function" then local due; hooksecurefunc(cl, "ApplySystemAnchor", function() if aim and not due then due = true; C_Timer.After(0, function() due = nil; if on then A.Try(keep) end end) end end) end          -- (the edit mode has just placed it: ours again at the next picture)
   local c = rawget(_G, "MinimapCluster"); if type(c) == "table" and type(c.UpdateMinimapConfig) == "function" then hooksecurefunc(c, "UpdateMinimapConfig", function() if on then mask() end end) end
 end
 local watch
@@ -541,7 +568,7 @@ end
 for _, e in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }) do A:On(e, function() if on then words() end end) end
 A:On("UPDATE_PENDING_MAIL", function() if on then post() end end)
 A:On("DIEL_CYCLE_CHANGED", function() if on and A.db.map.night then daytime() end end)
-A:On("EDIT_MODE_LAYOUTS_UPDATED", function() C_Timer.After(0.2, function() if on then first = nil; again() end end) end)
+A:On("EDIT_MODE_LAYOUTS_UPDATED", function() C_Timer.After(0.2, function() if on then again() end end) end)
 -- (addons make their buttons at different moments after the start)
 A:On("PLAYER_ENTERING_WORLD", function() for _, s in ipairs({ 1, 3, 7, 20 }) do C_Timer.After(s, function() if on then if s == 1 then again(); words() elseif s > 3 then settled = true end M.Collect(); if s > 1 then choose() end if not want then fill(); if A.db.map.style == "bare" then show(0) end end post() end end) end end)
 -- (one that loads later brings its button along)
