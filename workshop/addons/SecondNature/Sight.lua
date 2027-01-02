@@ -12,9 +12,9 @@ local PIC = A.MEDIA
 local floor, max, min, sqrt, cos, sin = math.floor, math.max, math.min, math.sqrt, math.cos, math.sin
 local ALERT, TOUCH, FAR = 5, 1.5, 40          -- (suspicious that much sooner; that near everybody sees you; further than the longest ruler)
 S.defaults = {
-  on = true, players = true, extra = 0, more = 0, by = "sees", low = "56c763", mid = "ffd23f", high = "ff5446",
+  on = true, players = true, extra = 0, more = 0, tone = "near", low = "56c763", mid = "ffd23f", high = "ff5446",
   ring = { on = true, close = false, sus = true, name = true, font = 13, strength = 0.85, fit = 1, tilt = 0.36, up = 0 },
-  under = { on = true, close = false, strength = 0.7, drop = 1, feet = false },
+  under = { on = true, close = false, strength = 0.7, drop = 1, reach = 0.5, feet = false },
   eye = { on = true, close = false, harmless = true, size = 26, up = 16 },
   map = { on = true, spots = true, walks = true, harmless = false, size = 1, strength = 0.8 },
   warn = { on = true, when = "see", lead = 1, eye = true, text = true, size = 20, edge = true, red = true, target = true, snd = "bell" },
@@ -66,11 +66,11 @@ local function foe(u)
   local r = P(UnitReaction(u, "player")); if r and r >= 4 then return end          -- (who is neutral leaves you alone)
   return "npc"
 end
--- 1 = far enough, 2 = suspicious, 3 = sees you
-local function step(e) if e.far <= e.sees then return 3 elseif e.far <= e.sees + ALERT then return 2 end return 1 end
+-- 1 = far enough, 2 = may get suspicious, 3 = may see you. By the near end of the step he is in: under 5 yards nobody can tell 1 from 4, so that is red
+local function step(e) if e.blind then return 1 elseif e.lo < e.sees then return 3 elseif e.lo < e.sees + ALERT then return 2 end return 1 end
 function S.Hue(e)
   local d = A.db.sight
-  if d.by == "near" then return e.step == 3 and d.high or e.step == 2 and d.mid or d.low end
+  if d.tone == "near" and not e.blind then return e.step == 3 and d.high or e.step == 2 and d.mid or d.low end
   return e.sees < 3 and d.low or e.sees < 7.5 and d.mid or d.high
 end
 function S.Scan()
@@ -79,9 +79,9 @@ function S.Scan()
     local kind = foe(u); local lv = kind and P(UnitLevel(u))
     if lv then
       local lo, hi = S.Far(u)
-      local e = { u = u, sees = S.Sees(lv, kind == "player", skill), far = hi and (lo + hi) / 2 or FAR, lo = lo, hi = hi, level = lv }
+      local e = { u = u, sees = S.Sees(lv, kind == "player", skill), far = hi and (lo + hi) / 2 or FAR, lo = lo, hi = hi, level = lv, blind = not hi and lo == 0 }          -- (blind: no ruler answered, so only how well he sees is known)
       e.mine = P(UnitIsUnit(u, "target"), false) == true; e.step = step(e); e.hue = S.Hue(e); l[#l + 1] = e
-      e.score = e.step * 100 + (e.step > 1 and e.sees or e.sees - e.far)          -- (who can notice you comes first, and of those the one with the best eyes)
+      local sure = e.far <= e.sees and 3 or e.far <= e.sees + ALERT and 2 or 1; e.score = sure * 100 + (e.step == 3 and e.sees >= 3 and 50 or 0) + (e.step > 1 and e.sees or e.sees - e.far)          -- (who can notice you comes first, and of those the one with the best eyes)
       if hi and (not worst or e.score > worst.score) then worst = e end
     end
   end
@@ -134,7 +134,7 @@ local function mark(plate)
   m:Hide(); marks[plate] = m
   return m
 end
-local function eyeOf(e) return e.sees < 3 and "seye0" or e.sees < 7.5 and "seye1" or "seye2" end
+local function eyeOf(e) if A.db.sight.tone == "near" and not e.blind then return "seye" .. e.step - 1 end return e.sees < 3 and "seye0" or e.sees < 7.5 and "seye1" or "seye2" end
 local function drawMarks(l)
   local d = A.db.sight
   for _, m in pairs(marks) do m.want = false end
@@ -148,7 +148,9 @@ local function drawMarks(l)
         m.eye:SetShown(eye); if eye then m.eye:SetTexture(PIC .. eyeOf(e)); m.eye:SetSize(d.eye.size, d.eye.size); m.eye:ClearAllPoints(); m.eye:SetPoint("BOTTOM", m, "CENTER", 0, d.eye.up); m.eye:SetVertexColor(r, g, b) end
         m.disc:SetShown(ring); m.line:SetShown(ring)
         if ring then
-          local y = S.Yard(e.far); local down = S.Dropped() and 0 or -2.5 * low() * y * d.under.drop
+          -- (how far he is comes in steps: glide from one to the next. The height is fitted to two pictures from the game, at 3 and at about 22 yards: it shrinks half as fast as the distance grows)
+          m.far = m:IsShown() and m.u == e.u and m.far + (e.far - m.far) * 0.4 or e.far; m.u = e.u
+          local y = S.Yard(m.far * 0.7); local down = S.Dropped() and 0 or -2.4 * low() * S.Yard(m.far * d.under.reach) * d.under.drop
           oval(m.disc, m, e.sees * y / 0.93, down); oval(m.line, m, e.sees * y / 0.93, down); local k = d.under.strength * (near and 1 or 0.75); m.disc:SetVertexColor(r, g, b, 0.4 * k); m.line:SetVertexColor(r, g, b, k)
         end
       end
@@ -364,7 +366,7 @@ local function table3(row)
   function r:Read()
     local me, d = P(UnitLevel("player"), 1), A.db.sight
     for i, f in ipairs(r.f) do
-      local lv = max(1, me + LV[i]); local e = { sees = S.Sees(lv), step = 1 }; local c = e.sees < 3 and d.low or e.sees < 7.5 and d.mid or d.high; local R1, G1, B1 = U.Hex(c)
+      local lv = max(1, me + LV[i]); local e = { sees = S.Sees(lv), step = 1, blind = true }; local c = e.sees < 3 and d.low or e.sees < 7.5 and d.mid or d.high; local R1, G1, B1 = U.Hex(c)
       f.t:SetText("Level " .. lv); f.w:SetText(("sees you at %.1f yards"):format(e.sees)); f.eye:SetTexture(PIC .. eyeOf(e)); f.eye:SetVertexColor(R1, G1, B1); f.eye:SetAlpha(d.eye.on and 1 or 0.2)
       for k, t in ipairs({ f.disc, f.line }) do t:ClearAllPoints(); t:SetPoint("CENTER", f, "TOP", 0, -70); local w = min(180, 14 + e.sees * 9); t:SetSize(w, w * d.ring.tilt); t:SetVertexColor(R1, G1, B1, (k == 1 and 0.4 or 1) * (d.under.on and d.under.strength or 0.15)) end
     end
@@ -379,7 +381,7 @@ function S.Page(sounds)
     { "toggle", "sight.on", "Stealth vision", show = S.Can },
     { "toggle", "sight.ring.on", "Ring at your feet", hint = "How near the most dangerous one may come. Inside it, he sees you.", show = on() },
     { "toggle", "sight.under.on", "Rings under enemies", hint = "The colour is the sure part. How big and where is a guess.", show = on() },
-    { "toggle", "sight.eye.on", "Eyes on the name bars", hint = "Shut: he hardly sees you. Wide open: he sees you early.", show = on() },
+    { "toggle", "sight.eye.on", "Eyes on the name bars", hint = "Shut: you are safe. Half open: he may get suspicious. Wide open: he may see you.", show = on() },
     { "toggle", "sight.map.on", "Spots and patrols on the minimap", hint = "Where they usually stand, from ForeverDB. Not where they are now, and only outdoors. Neutral ones too.", show = on() },
     { "toggle", "sight.warn.on", "Warning when somebody is about to see you", show = on() },
     { "custom", 122, table3, show = on() },
@@ -391,7 +393,7 @@ function S.Page(sounds)
     { "toggle", "sight.ring.close", "Only when it gets close", show = on("ring") }, { "toggle", "sight.ring.sus", "Dashed ring: here he gets suspicious", show = on("ring") }, { "toggle", "sight.ring.name", "Say who it is", show = on("ring") }, { "slider", "sight.ring.font", "Letters", 9, 24, 1, show = on("ring") }, { "slider", "sight.ring.strength", "Strength", 0.1, 1, 0.05, pct, show = on("ring") },
     { "slider", "sight.ring.up", "Up and down", -200, 200, 1, show = on("ring") },
     { "head", "Rings under enemies", show = on("under") },
-    { "toggle", "sight.under.close", "Only when it gets close", show = on("under") }, { "slider", "sight.under.strength", "Strength", 0.1, 1, 0.05, pct, show = on("under") }, { "slider", "sight.under.drop", "How far under the name bar", 0, 2.5, 0.05, pct, show = function() return on("under")() and not A.db.sight.under.feet end },
+    { "toggle", "sight.under.close", "Only when it gets close", show = on("under") }, { "slider", "sight.under.strength", "Strength", 0.1, 1, 0.05, pct, show = on("under") }, { "slider", "sight.under.drop", "How far under the name bar", 0, 2.5, 0.05, pct, show = function() return on("under")() and not A.db.sight.under.feet end }, { "slider", "sight.under.reach", "Higher when he is far away", 0, 1.2, 0.05, pct, show = function() return on("under")() and not A.db.sight.under.feet end },
     { "toggle", "sight.under.feet", "Move name bars down to their feet", hint = "While you are stealthed. The rings fit better then. If a fight starts, the bars stay down until it is over.", show = function() return on("under")() and S.CanDrop() end },
     { "head", "Shape of all rings", show = rings }, { "slider", "sight.ring.tilt", "How flat they lie", 0.1, 1, 0.01, pct, hint = "Press Test, click yourself, and match the circle under you. Use the height you usually look from.", show = rings }, { "slider", "sight.ring.fit", "Size of a yard", 0.4, 2, 0.01, pct, show = rings },
     { "head", "Eyes on the name bars", show = on("eye") }, { "toggle", "sight.eye.close", "Only when it gets close", show = on("eye") }, { "toggle", "sight.eye.harmless", "Also on those who hardly see you", show = on("eye") }, { "slider", "sight.eye.size", "Size", 12, 60, 1, show = on("eye") }, { "slider", "sight.eye.up", "Height above the bar", -40, 100, 1, show = on("eye") },
@@ -399,5 +401,5 @@ function S.Page(sounds)
     { "head", "Warning", show = on("warn") }, { "choice", "sight.warn.when", "When", { { "see", "He is about to see you" }, { "sus", "He gets suspicious" } }, show = on("warn") }, { "slider", "sight.warn.lead", "Yards before he sees you", 0, 5, 0.5, hint = "Creatures of your level see you at 1.5 yards. From 1.5 on, you are warned for them too.", show = function() return on("warn")() and A.db.sight.warn.when == "see" end },
     { "toggle", "sight.warn.edge", "Red edge round the screen", show = on("warn") }, { "toggle", "sight.warn.red", "The ring at your feet turns red", show = on("warn") }, { "choice", "sight.warn.snd", "Sound", sounds, show = on("warn") }, { "toggle", "sight.warn.target", "Also for your own target", hint = "Off: no alarm for the one you are sneaking up on.", show = on("warn") }, w[1], w[2], w[3],
     { "head", "Who and how well", show = on() }, { "toggle", "sight.players", "Enemy players too", show = on() }, { "slider", "sight.extra", "Extra levels of stealth", 0, 15, 1, hint = "From gear. Your stealth talents are counted by themselves.", show = on() }, { "slider", "sight.more", "They see further", -5, 10, 0.5, yd, hint = "If you get seen sooner than the rings say.", show = on() },
-    { "choice", "sight.by", "The colour says", { { "sees", "How well he sees you" }, { "near", "How close he is to seeing you" } }, show = on() }, { "colour", "sight.low", "Harmless", show = on() }, { "colour", "sight.mid", "Careful", show = on() }, { "colour", "sight.high", "Dangerous", show = on() } }
+    { "choice", "sight.tone", "The colour says", { { "near", "How close he is to seeing you" }, { "sees", "How well he sees you" } }, show = on() }, { "colour", "sight.low", "Harmless", show = on() }, { "colour", "sight.mid", "Careful", show = on() }, { "colour", "sight.high", "Dangerous", show = on() } }
 end
