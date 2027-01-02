@@ -98,8 +98,7 @@ W.cvars.nameplateOtherAtBase = "0"; A:Set("sight.under.feet", true); W.Wait(0.3)
 W.known[1752] = true; W.player.class = "ROGUE"; W.player.level = 24; W.known[1784] = true; W.known[1785] = true; CheckInteractDistance = function(u) return W.units[u].far <= 10 end; W.units.nameplate1 = { name = "Watchman", enemy = true, npc = true, level = 20, far = 25, guid = "C-1" }
 --START
 A.sv.global.strike = true; local S = A.S; W.zoom = 9.05; W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(1); local m = S.marks[W.plates.nameplate1]; local hue = A.db.sight; local function is(k, eye) W.Wait(2.5); local r, g = m.line:GetVertexColor(); local a, b = A.UI.Hex(hue[k]); return math.abs(r - a) < 0.01 and math.abs(g - b) < 0.01 and m.eye:GetTexture():find(eye) ~= nil end
-local unit = 1213 / (UIParent:GetHeight() / 2 / (math.tan(math.rad(45)) * UIParent:GetHeight() / UIParent:GetWidth())); local function down() local _, _, _, _, y = m.line:GetPoint(1); return -y * unit end
-assert(is("low", "seye0")); assert(math.abs(down() - 136) < 8, "far: " .. down()); W.units.nameplate1.far = 7; W.Wait(3); assert(math.abs(down() - 259) < 12, "near: " .. down()); assert(is("mid", "seye1"), "5 to 8 yards"); W.units.nameplate1.far = 3; assert(is("high", "seye2"), "under 5")
+assert(is("low", "seye0")); W.units.nameplate1.far = 7; W.Wait(3); assert(is("mid", "seye1"), "5 to 8 yards"); W.units.nameplate1.far = 3; assert(is("high", "seye2"), "under 5")
 A:Set("sight.tone", "sees"); assert(is("low", "seye0"), "by how well he sees"); W.units.nameplate1.far = 60; A:Set("sight.tone", "near"); assert(is("low", "seye0")); assert(#A.errs == 0)
 --# stealth vision: a harmless one beside you does not take the ring at your feet from a dangerous one a bit further off
 W.player.class = "ROGUE"; W.player.level = 33; W.known[1784] = true; W.known[1785] = true; CheckInteractDistance = function(u) return W.units[u].far <= 10 end
@@ -111,7 +110,7 @@ W.player.class = "ROGUE"; W.player.level = 24; W.known[1784] = true; W.known[178
 W.units.nameplate1 = { name = "Watchman", enemy = true, npc = true, level = 30, far = 27, guid = "C-1" }
 --START
 local S = A.S; W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(1); local m = S.marks[W.plates.nameplate1]; assert(m.eye:GetTexture():find("seye0"), m.eye:GetTexture()); W.stealth = false; W.Event("UPDATE_STEALTH"); W.Wait(0.3); assert(not m:IsShown())
-W.units.nameplate1.far = 3; W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(0.05); assert(m.far == 1, tostring(m.far)); S.Far = function() return 0, nil end; W.Wait(1); assert(m.eye:GetTexture():find("seye2")); local r1 = m.line:GetVertexColor(); assert(math.abs(r1 - A.UI.Hex(A.db.sight.high)) < 0.01); assert(#A.errs == 0)
+W.units.nameplate1.far = 3; W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(0.05); assert(math.abs(m.far - 5.2) < 0.6, tostring(m.far)); S.Far = function() return 0, nil end; W.Wait(1); assert(m.eye:GetTexture():find("seye2")); local r1 = m.line:GetVertexColor(); assert(math.abs(r1 - A.UI.Hex(A.db.sight.high)) < 0.01); assert(#A.errs == 0)
 
 --# stealth vision: the inner circle and the colour inside go off separately, yours and theirs
 W.player.class = "ROGUE"; W.player.level = 24; W.known[1784] = true; W.known[1785] = true; CheckInteractDistance = function(u) return W.units[u].far <= 10 end
@@ -140,3 +139,33 @@ ClosestUnitPosition = nil; ForeverDB = nil; W.known[1752] = nil; assert(#A.errs 
 W.player.class = "ROGUE"; W.player.level = 24; W.known[1784] = true; W.known[1785] = true; W.units.nameplate1 = { name = "Ogre", enemy = true, npc = true, level = 32, far = 13.5, guid = "C-1" }; CheckInteractDistance = function(u) return W.units[u].far <= 10 end
 --START
 local S = A.S; local _, warn = S.view(); W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(1); assert(warn:IsShown()); W.units.nameplate1.far = 19; W.Wait(1); assert(not warn:IsShown()); assert(#A.errs == 0)
+
+--# stealth vision: the ring lies at the feet in his pictures of 2027-01-01 (dots of his screen; the camera's angle worked out from the game's own red ring), and follows the camera
+W.player.class = "ROGUE"; W.player.level = 24; W.known[1784] = true; W.known[1785] = true; W.known[1752] = true; CheckInteractDistance = function(u) return W.units[u].far <= 10 end
+W.units.nameplate1 = { name = "Watchman", enemy = true, npc = true, level = 20, far = 7, guid = "Creature-0-1-2-3-2261-0000AA" }
+--START
+A.sv.global.strike = true; local S = A.S; W.zoom = 9.05; W.pitch = 24.3; W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(2); local u = 1213 / (UIParent:GetWidth() / 2); local function near(what, v, want, by) assert(math.abs(v * u - want) <= by, what .. ": " .. v * u .. " for " .. want) end
+local d, w, h = S.Under(4.33, 0.89); near("down", d, 263, 6); near("wide", w, 78, 2); near("high", h, 34, 2); local y = S.Ground(0, 1.5); near("your own", y, -245, 14)
+W.pitch = 23.7; W.Wait(1.5); d, w, h = S.Under(20.9, 0.89); near("down", d, 138, 8)
+local m = S.marks[W.plates.nameplate1]; local _, _, _, _, y1 = m.line:GetPoint(1); W.pitch = 60; W.Wait(1.5); local _, _, _, _, y2 = m.line:GetPoint(1); assert(y2 ~= y1 and m.line:GetHeight() > m.line:GetWidth() * 0.7, "from above: rounder"); assert(m.line:GetTexture():find("sgline") and m.disc:GetTexture():find("sgfill"))
+assert(W.saves[4] > 3 and not W.saves[5] and not W.saves[3] and W.cvars.cameraView == "2"); A:Set("sight.under.form", "sees"); W.Wait(0.5); assert(m.line:GetTexture():find("sring")); W.stealth = false; W.Event("UPDATE_STEALTH"); W.Wait(0.3); assert(W.cvars.cameraPitchD == "10" and next(A.sv.global.cams) == nil, "slot put back"); assert(#A.errs == 0)
+--# stealth vision: no answer about the camera, or the game switches to the saved view: off for good, slot put back, rings by the setting
+W.player.class = "ROGUE"; W.player.level = 24; W.known[1784] = true; W.units.nameplate1 = { name = "Watchman", enemy = true, npc = true, level = 20, far = 7, guid = "C-1" }; W.cvars.cameraPitchD = "33"; local s = SaveView; SaveView = function(i) s(i); W.cvars.cameraView = tostring(i) end
+--START
+local S = A.S; W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(3); assert(S.cam.off == "the view changed" and A.sv.global.cam.never and W.saves[3] == 1 and not W.saves[4], "his own view in slot 4 stays"); assert(W.cvars.cameraView == "2" and W.cvars.cameraPitchC == "10" and W.cvars.cameraPitchD == "33"); assert(S.marks[W.plates.nameplate1].line:IsShown() and not S.Follows()); local w, h = S.marks[W.plates.nameplate1].line:GetSize(); assert(h < w * 0.6); assert(#A.errs == 0)
+--# stealth vision: a wolf is lower than a man, by its model; a missing model changes nothing
+W.player.class = "ROGUE"; W.player.level = 24; W.known[1784] = true; W.units.nameplate1 = { name = "Wolf", enemy = true, npc = true, level = 20, far = 7, guid = "Creature-0-1-2-3-77-0000AA" }; UnitCreatureType = function() return "Beast", 1 end
+local make = CreateFrame; CreateFrame = function(k, ...) if k ~= "ModelScene" then return make(k, ...) end local f = make("Frame", nil, UIParent); f.CreateActor = function() return { SetModelByUnit = function() end, GetMaxBoundingBox = function() return { z = 0 }, { z = 1.2 } end, ClearModel = function() end } end return f end
+--START
+local S = A.S; W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(2); local m = S.marks[W.plates.nameplate1]; assert(A.sv.global.tall[77] == 1.2 and math.abs(m.tall - 1.8) < 0.001); assert(S.Under(7, 0.9, 1.8) < S.Under(7, 0.9) * 0.85); assert(#A.errs == 0)
+--# stealth vision: a saved view of his own is never touched (pitch as it came, distance his), a slot left from a crash is put back at login, a wall behind you does not end it
+W.player.class = "ROGUE"; W.player.level = 24; W.known[1784] = true; W.units.nameplate1 = { name = "Watchman", enemy = true, npc = true, level = 20, far = 7, guid = "C-1" }; W.cvars.cameraDistanceD = "20"; C_CVar.GetCVarDefault = function(k) return k:find("^cameraPitch") and "10" or k:find("^cameraDistance") and "5.55" or nil end
+--START
+local S = A.S; W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(1); assert(W.saves[3] and not W.saves[4] and W.cvars.cameraDistanceD == "20" and S.Follows()); local z = GetCameraZoom; GetCameraZoom = function() return 3 end; W.Wait(7); assert(S.Follows(), "wall"); GetCameraZoom = z
+S.cam.slot = nil; W.cvars.cameraPitchC = "50"; W.stealth = false; A.db.on = false; W.Event("PLAYER_ENTERING_WORLD"); assert(W.cvars.cameraPitchC == "10" and next(A.sv.global.cams) == nil); A.db.on = true; assert(#A.errs == 0)
+for _, p in ipairs({ -88, 0, 45, 88 }) do for _, zoomed in ipairs({ 0, 2, 9, 28 }) do W.pitch, W.zoom = p, zoomed; W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(1); for _, r in ipairs({ 0.9, 6, 20, 35 }) do local y, w, h = S.Ground(0, r); assert(y == y and w == w and h == h and w > 0 and h >= 1 and w < 1e6 and math.abs(y) < 1e6, p .. " " .. zoomed .. " " .. r) end end end assert(#A.errs == 0)
+
+--# stealth vision: a SaveView that does nothing is noticed, even when the distance happens to fit
+W.player.class = "ROGUE"; W.player.level = 24; W.known[1784] = true; W.zoom = 5.6; SaveView = function() end; W.units.nameplate1 = { name = "Watchman", enemy = true, npc = true, level = 20, far = 7, guid = "C-1" }
+--START
+local S = A.S; W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(3); assert(S.cam.p == nil and S.marks[W.plates.nameplate1].line:IsShown()); W.Wait(19); assert(S.cam.off == "no answer" and not S.Follows() and next(A.sv.global.cams) == nil); assert(#A.errs == 0)

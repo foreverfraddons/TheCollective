@@ -651,7 +651,10 @@ end
 W.cvars.damageMeterEnabled = "1"
 
 -- stealth, name bars, how far, and where you are (Second Nature's stealth vision)
-function IsStealthed() return W.stealth == true end function GetCameraZoom() return W.zoom or 12 end function GetPlayerFacing() return W.facing or 0 end
+function IsStealthed() return W.stealth == true end function GetCameraZoom() return W.zoom or 12 end
+UnitCreatureType = function(u) local x = W.units[u]; if x then return "Humanoid", 7 end end W.pitch = 24.3; W.cvars.cameraView = "2"; for _, l in ipairs({ "A", "B", "C", "D", "E" }) do W.cvars["cameraPitch" .. l] = "10"; W.cvars["cameraDistance" .. l] = "5.55" end C_CVar.GetCVarDefault = function(k) return k:find("^cameraPitch") and "10" or k:find("^cameraDistance") and "5.55" or nil end
+W.saves = {}; function SaveView(i) W.saves[i] = (W.saves[i] or 0) + 1; local l = ("ABCDE"):sub(i, i); W.cvars["cameraPitch" .. l] = tostring(W.pitch); W.cvars["cameraDistance" .. l] = tostring(GetCameraZoom()) end function ResetView(i) local l = ("ABCDE"):sub(i, i); W.cvars["cameraPitch" .. l] = "10"; W.cvars["cameraDistance" .. l] = "5.55" end function SetView() error("never") end
+ function GetPlayerFacing() return W.facing or 0 end
 W.plates = {}; C_NamePlate = rawget(_G, "C_NamePlate") or {}; C_NamePlate.GetNamePlateForUnit = function(u) if not W.units[u] then return end local p = W.plates[u]; if not p then p = CreateFrame("Frame", nil, UIParent); p:SetSize(110, 30); p:SetPoint("CENTER", 0, 100); W.plates[u] = p end return p end
 W.ruler = { [8149] = 5, [17626] = 10, [4559] = 15, [10645] = 20, [13289] = 25, [835] = 30 }
 C_Item.IsItemInRange = function(id, u) local x = W.units[u]; local r = W.ruler[id]; if not x or not x.far or not r then return end return x.far - 3 <= r end          -- (from body to body)

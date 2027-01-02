@@ -13,8 +13,8 @@ local floor, max, min, sqrt, cos, sin = math.floor, math.max, math.min, math.sqr
 local ALERT, TOUCH, FAR = 5, 1.5, 45          -- (suspicious that much sooner; that near everybody sees you; further than the longest ruler)
 S.defaults = {
   on = true, players = true, extra = 0, more = 0, tone = "near", low = "56c763", mid = "ffd23f", high = "ff5446",
-  ring = { on = true, close = false, inner = true, fill = true, sus = true, name = true, font = 13, strength = 0.85, fit = 1, tilt = 0.36, up = 0 },
-  under = { on = true, close = false, line = true, fill = true, strength = 0.7, drop = 1, reach = 0.5, feet = false },
+  ring = { on = true, close = false, inner = true, fill = true, sus = true, name = true, font = 13, strength = 0.85, fit = 1, tilt = 0.36, up = 0, cam = true },
+  under = { on = true, close = false, line = true, fill = true, strength = 0.7, hang = 1, form = "game", feet = false },
   eye = { on = true, close = false, harmless = true, size = 26, up = 16 },
   map = { on = true, spots = true, walks = true, reach = 40, weak = true, size = 1, strength = 0.8 },
   warn = { on = true, when = "see", lead = 1, eye = true, text = true, size = 20, edge = true, red = true, target = true, snd = "bell" },
@@ -83,7 +83,7 @@ function S.Scan()
     local kind = foe(u); local lv = kind and P(UnitLevel(u))
     if lv then
       local lo, hi = S.Far(u)
-      local e = { u = u, sees = S.Sees(lv, kind == "player", skill), far = hi and (lo + hi) / 2 or FAR, lo = lo, hi = hi, level = lv, blind = not hi and lo <= 10 }          -- (blind: no ruler answered, so only how well he sees is known)
+      local e = { u = u, sees = S.Sees(lv, kind == "player", skill), far = hi and (lo + hi) / 2 or FAR, lo = lo, hi = hi, level = lv, npc = kind == "npc", blind = not hi and lo <= 10 }          -- (blind: no ruler answered, so only how well he sees is known)
       if kind == "npc" and not S.test then S.Try(u) end
       e.mine = P(UnitIsUnit(u, "target"), false) == true; e.step = step(e); e.hue = S.Hue(e); l[#l + 1] = e
       local sure = e.far <= e.sees and 3 or e.far <= e.sees + ALERT and 2 or 1; e.score = sure * 100 + (e.step == 3 and e.sees >= 3 and 50 or 0) + (e.step > 1 and e.sees or e.sees - e.far)          -- (who can notice you comes first, and of those the one with the best eyes)
@@ -93,15 +93,80 @@ function S.Scan()
   S.worst = worst
   return l, worst
 end
--- ---------------------------------------------------------------- yards on the screen. The camera's height is not told, so how flat a ring lies is a setting
+-- ---------------------------------------------------------------- yards on the screen
 local function zoom() local f = rawget(_G, "GetCameraZoom"); return max(f and P(f()) or 10, 0) end
 local function lens() local f = tonumber(P(C_CVar.GetCVar("cameraFov"))) or 90; f = max(50, min(f, 110)); local w, h = UIParent:GetWidth(), UIParent:GetHeight(); return h / 2 / (math.tan(math.rad(f / 2)) * h / max(w, 1)) * A.db.sight.ring.fit end
-function S.Yard(away) return lens() / max(zoom() + away, 2) end          -- units of the screen for one yard, so far in front of you
-local function low() local t = A.db.sight.ring.tilt; return sqrt(max(0, 1 - t * t)) end          -- (how much of a height you still see)
+-- How steeply the camera looks down. The game only says so about a SAVED view: so the view is saved to a slot nobody uses, and read back. Never SetView: a saved view that is switched to stops following you (Welcome Mat learned that).
+-- Any sign that it does not work, or that the game now thinks we are IN that view, and it is off for good, with the slot put back
+local LETTER = { "A", "B", "C", "D", "E" }
+local PARTS = { "cameraPitch", "cameraDistance", "cameraYaw" }
+local cam = { t = -9, bad = 0 }
+S.cam = cam
+local function var(k) local ok, v = pcall(C_CVar.GetCVar, k); return ok and P(v) or nil end
+local function me() return tostring(P(UnitGUID("player")) or "me") end
+-- (views belong to each character: so does the note which slot we are in)
+local function mine() local g = A.sv.global; g.cams = type(g.cams) == "table" and g.cams or {}; return g.cams end
+local function slot()
+  local kept, at = mine()[me()], tonumber(var("cameraView"))
+  for _, i in ipairs({ 4, 3 }) do
+    local free = at ~= i and not GetBindingKey("SETVIEW" .. i) and not GetBindingKey("SAVEVIEW" .. i) and var(PARTS[1] .. LETTER[i]) ~= nil
+    if free and kept ~= i then for _, k in ipairs(PARTS) do local v = tonumber(var(k .. LETTER[i])); local ok, d = pcall(C_CVar.GetCVarDefault, k .. LETTER[i]); d = ok and tonumber(P(d)); if v and not (d and math.abs(v - d) < 0.01) then free = false end end end
+    if free then return i end
+  end
+end
+function S.DropCam() local i = cam.slot or A.sv and mine()[me()]; if i then pcall(ResetView, i); cam.slot = nil; mine()[me()] = nil end cam.p = nil end
+local function canCam() return rawget(_G, "SaveView") ~= nil and rawget(_G, "ResetView") ~= nil and not cam.off and not (A.sv.global.cam and A.sv.global.cam.never) end
+local function readCam()
+  if not canCam() or not A.db.sight.ring.cam then if cam.slot then S.DropCam() end return end
+  local t, held = GetTime(), rawget(_G, "IsMouseButtonDown") and P(IsMouseButtonDown()) == true; if t - cam.t < (held and 0.06 or 0.4) then return end cam.t = t
+  if not cam.slot then cam.slot = slot(); if not cam.slot then cam.off = "no free slot"; A.sv.global.cam = { off = cam.off } return end mine()[me()] = cam.slot; A.sv.global.cam = {}; cam.first = t; cam.before = tostring(var("cameraPitch" .. LETTER[cam.slot])) .. tostring(var("cameraDistance" .. LETTER[cam.slot])) end
+  local was = var("cameraView"); local ok = pcall(SaveView, cam.slot); local c = LETTER[cam.slot]
+  local p, far = tonumber(var("cameraPitch" .. c)), tonumber(var("cameraDistance" .. c)); local log = A.sv.global.cam
+  if var("cameraView") ~= was then cam.off = "the view changed"; S.DropCam(); pcall(C_CVar.SetCVar, "cameraView", was); log.off, log.never = cam.off, true return end
+  log.p, log.far, log.zoom = p, far, zoom()
+  -- (the distance that comes with it proves once that it is the view of now; later a wall may push the camera closer)
+  if ok and p and far and math.abs(far - zoom()) < 1.5 and tostring(var("cameraPitch" .. c)) .. tostring(var("cameraDistance" .. c)) ~= cam.before then cam.sure = true end
+  if ok and p and cam.sure then cam.p = math.rad(max(-88, min(p, 88)))
+  elseif t - cam.first > 20 then cam.off = "no answer"; S.DropCam(); log.off = cam.off end
+end
+-- (without an answer: the setting. 0.36 is about 21 degrees)
+local pitch, L
+local function aimCam() L = lens(); local p = cam.p or math.asin(max(0, min(A.db.sight.ring.tilt, 0.98))); pitch = pitch and pitch + (p - pitch) * 0.5 or p end
+-- The camera turns round a point about EYE yards above your feet. A name bar hangs on a point ANCHOR yards above the feet of a human, and a fixed bit higher on the screen (LIFT, in parts of the lens). BODYRING = the game's own ring.
+-- All four measured in his pictures of 2027-01-01: one camera (24 degrees) explains feet, head, name bar and red ring in them to a few dots
+local EYE, ANCHOR, LIFT, BODYRING = 2.13, 2.7, 0.0193, 0.89
+-- a point so many yards in front of you and so high above that point: how far over the middle of the screen
+local function spot(away, y) local si, co = sin(pitch), cos(pitch); return (away * si + y * co) / max(zoom() + away * co - y * si, 1.5) * L end
+-- a ring on the ground: its middle on the screen, half its width, half its height. (One that reaches behind the camera is cut short, or its line would get as thick as a tree)
+function S.Ground(away, r)
+  if not pitch then aimCam() end
+  local si, co = sin(pitch), cos(pitch); local f = max(zoom() + away * co + EYE * si, 1.5); local k = min(r * co, f * 0.75); local near = min(r, k / max(co, 0.01))
+  local top, low = ((away + r) * si - EYE * co) / (f + r * co), ((away - near) * si - EYE * co) / (f - k); local z = L
+  return (top + low) / 2 * z, r / sqrt(f * f - k * k) * z, max((top - low) / 2 * z, 1)
+end
+-- how far under a name bar his ring lies, and its half sizes
+function S.Under(away, r, tall) local y, w, h = S.Ground(away, r); return spot(away, (tall or ANCHOR) - EYE) + LIFT * L - y, w, h end
+-- how tall a creature is, from its model. People keep the measured height
+local scene, load, none = nil, nil, {}          -- (none = no answer, until the next reload)
+local function tall(u)
+  local okK, _, kind = pcall(UnitCreatureType, u); kind = okK and P(kind); if kind == 7 or not kind then return end          -- (7 = humanoid)
+  local ok, id = pcall(UnitGUID, u); id = ok and P(id); id = type(id) == "string" and tonumber(id:match("^Creature%-.-%-.-%-.-%-.-%-(%d+)")); if not id then return end
+  local g = A.sv.global; g.tall = type(g.tall) == "table" and g.tall or {}
+  if g.tall[id] == nil and not none[id] then
+    if scene == nil then local o, f = pcall(CreateFrame, "ModelScene", nil, UIParent); scene = false; if o and f then f:SetSize(1, 1); f:SetPoint("TOPLEFT"); f:SetAlpha(0.01); f:EnableMouse(false); local o2, act = pcall(f.CreateActor, f); scene = o2 and act or false end end
+    if scene and not load then load = { id = id, t = GetTime() }; pcall(scene.ClearModel, scene); pcall(scene.SetModelByUnit, scene, u)          -- (one at a time)
+    elseif scene and load.id == id then
+      local o, lo, hi = pcall(scene.GetMaxBoundingBox, scene); local z = o and lo and hi and P(hi.z)
+      if type(z) == "number" and z > 0.1 then local n = 0; for _ in pairs(g.tall) do n = n + 1 end if n >= 400 then wipe(g.tall) end g.tall[id] = floor(z * 100 + 0.5) / 100 elseif GetTime() - load.t > 6 then none[id] = true; load = nil; pcall(scene.ClearModel, scene) end
+      if g.tall[id] then load = nil; pcall(scene.ClearModel, scene) end
+    elseif scene and GetTime() - load.t > 8 then load = nil end          -- (he went away)
+  end
+  local z = g.tall[id]; return z and max(0.8, min(z + 0.6, 12)) or nil
+end
 -- ---------------------------------------------------------------- the ring at your feet
 local feet
 local function ringOn(f, layer, file, sub) local t = f:CreateTexture(nil, layer, nil, sub or 0); t:SetTexture(PIC .. file); return t end
-local function oval(t, f, r, y) t:ClearAllPoints(); t:SetPoint("CENTER", f, "CENTER", 0, y or 0); t:SetSize(max(r * 2, 1), max(r * 2 * A.db.sight.ring.tilt, 1)) end
+local function oval(t, f, y, w, h) t:ClearAllPoints(); t:SetPoint("CENTER", f, "CENTER", 0, y); t:SetSize(max(w * 2, 1), max(h * 2, 1)) end
 local function newFeet()
   local f = CreateFrame("Frame", "SecondNatureFeet", UIParent); f:SetFrameStrata("BACKGROUND"); f:EnableMouse(false); f:SetSize(2, 2); f:Hide()
   f.disc, f.line, f.sus = ringOn(f, "BACKGROUND", "sdisc"), ringOn(f, "BORDER", "sring"), ringOn(f, "BORDER", "sdash")
@@ -113,17 +178,17 @@ local function placeFeet()
   local d = A.db.sight.ring
   if not aim or zoom() < 1 then feet:Hide() return end
   now = now and now + (aim.sees - now) * 0.25 or aim.sees
-  local y = S.Yard(0); local r = now * y / 0.93
-  feet:ClearAllPoints(); feet:SetPoint("CENTER", UIParent, "CENTER", 0, -1.9 * low() * y + d.up)
+  local at = spot(0, -EYE); feet:ClearAllPoints(); feet:SetPoint("CENTER", UIParent, "CENTER", 0, at + d.up)
+  local mid, r, h = S.Ground(0, now / 0.93); mid = mid - at
   local k = d.strength; local cr, cg, cb = U.Hex(A.db.sight.warn.red and S.hot and A.db.sight.high or aim.hue)
   if S.hot and A.db.sight.warn.red and not A.db.calm then k = k * (0.7 + 0.3 * sin(GetTime() * 9)) end
-  oval(feet.disc, feet, r); oval(feet.line, feet, r); feet.disc:SetVertexColor(cr, cg, cb, 0.34 * k * min(1, 240 / r))          -- (a big one is only a line: it must not tint the world)
+  oval(feet.disc, feet, mid, r, h); oval(feet.line, feet, mid, r, h); feet.disc:SetVertexColor(cr, cg, cb, 0.34 * k * min(1, 240 / r))          -- (a big one is only a line: it must not tint the world)
   feet.line:SetVertexColor(cr, cg, cb, k); feet.line:SetShown(d.inner); feet.disc:SetShown(d.inner and d.fill)
-  feet.sus:SetShown(d.sus); if d.sus then oval(feet.sus, feet, (now + ALERT) * y / 0.955); feet.sus:SetVertexColor(cr, cg, cb, 0.55 * k) end
+  feet.sus:SetShown(d.sus); if d.sus then local m2, r2, h2 = S.Ground(0, (now + ALERT) / 0.955); oval(feet.sus, feet, m2 - at, r2, h2); feet.sus:SetVertexColor(cr, cg, cb, 0.55 * k) end
   feet.name:SetShown(d.name); feet.say:SetShown(d.name and d.inner)          -- ("sees you here" belongs to the inner ring)
   if d.name then
     feet.name:SetFont(U.BOLD, d.font, "OUTLINE"); feet.say:SetFont(U.FONT, max(8, d.font - 1), "OUTLINE"); feet.say:SetTextColor(cr, cg, cb)
-    feet.name:ClearAllPoints(); feet.name:SetPoint("BOTTOMLEFT", feet, "CENTER", min(r * 0.8, 260) + 8, r * d.tilt * 0.62); feet.say:ClearAllPoints(); feet.say:SetPoint("TOPLEFT", feet.name, "BOTTOMLEFT", 0, -1)
+    feet.name:ClearAllPoints(); feet.name:SetPoint("BOTTOMLEFT", feet, "CENTER", min(r * 0.8, 260) + 8, h * 0.62 + mid); feet.say:ClearAllPoints(); feet.say:SetPoint("TOPLEFT", feet.name, "BOTTOMLEFT", 0, -1)
   end
   feet:Show()
 end
@@ -153,18 +218,28 @@ local function drawMarks(l)
         m.eye:SetShown(eye); if eye then m.eye:SetTexture(PIC .. eyeOf(e)); m.eye:SetSize(d.eye.size, d.eye.size); m.eye:ClearAllPoints(); m.eye:SetPoint("BOTTOM", m, "CENTER", 0, d.eye.up); m.eye:SetVertexColor(r, g, b) end
         m.disc:SetShown(ring and d.under.fill); m.line:SetShown(ring and d.under.line)
         if ring then
-          -- (how far he is comes in steps: glide from one to the next. The height is fitted to two pictures from the game, at 3 and at about 22 yards: it shrinks half as fast as the distance grows)
-          m.far = m:IsShown() and m.u == e.u and m.far + (max(1, e.far - BODY) - m.far) * 0.4 or max(1, e.far - BODY); m.u = e.u          -- (fitted without the bodies)
-         
-          local y = S.Yard(m.far * 0.7); local down = S.Dropped() and 0 or -2.4 * low() * S.Yard(m.far * d.under.reach) * d.under.drop
-          oval(m.disc, m, e.sees * y / 0.93, down); oval(m.line, m, e.sees * y / 0.93, down); local k = d.under.strength * (near and 1 or 0.75); m.disc:SetVertexColor(r, g, b, 0.4 * k); m.line:SetVertexColor(r, g, b, k)
+          local game = d.under.form == "game"; if m.game ~= game then m.game = game; m.disc:SetTexture(PIC .. (game and "sgfill" or "sdisc")); m.line:SetTexture(PIC .. (game and "sgline" or "sring")) end
+          -- (how far he is comes in steps: placeMarks glides from one to the next. In the first one you stand rather at its end)
+          m.to = e.lo == 0 and e.hi and e.hi * 0.65 or e.far; if not (m:IsShown() and m.u == e.u and m.far) then m.far = m.to end m.u = e.u
+          m.tall = e.npc and tall(e.u) or nil; m.r = (game and BODYRING * max(0.8, min((m.tall or ANCHOR) / ANCHOR, 2.5)) or e.sees) / 0.93
+          local k = d.under.strength * (near and 1 or 0.75); if game then k = min(1, k * 1.4) end
+          m.disc:SetVertexColor(r, g, b, (game and 0.75 or 0.4) * k); m.line:SetVertexColor(r, g, b, k)
         end
       end
     end
   end
-  for _, m in pairs(marks) do m:SetShown(m.want) end
+  for _, m in pairs(marks) do m.ring = m.want and d.under.on and m.far and (m.disc:IsShown() or m.line:IsShown()); m:SetShown(m.want) end
+  S.PlaceMarks()
 end
 S.marks = marks
+function S.PlaceMarks()
+  local d, base = A.db.sight.under, S.Dropped()
+  for _, m in pairs(marks) do if m.ring and m:IsShown() then
+    m.far = m.far + (m.to - m.far) * 0.1; local down, w, h = S.Under(m.far, m.r, m.tall)
+    if base then down = spot(m.far, -EYE) - (S.Ground(m.far, m.r)) else down = down * d.hang end          -- (with the bars at their feet only the slant is left)
+    oval(m.disc, m, -down, w, h); oval(m.line, m, -down, w, h)
+  end end
+end
 -- name bars at their feet while you are stealthed, if he wants that and the game can. The old value is kept for each character and comes back with the end of stealth, of a fight, at logout, or at the next login
 local ATBASE = "nameplateOtherAtBase"
 local function bar() local ok, v = pcall(C_CVar.GetCVar, ATBASE); v = ok and P(v); return v ~= nil and v ~= false and tostring(v) or nil end
@@ -315,7 +390,7 @@ end
 local job, glide
 function S.Stealthed() local ok, v = pcall(IsStealthed); return ok and P(v) == true end
 function S.Active() return A:Live() and A.db.sight.on and S.Can() and not InCombatLockdown() and (S.test or S.Stealthed()) end
-local function clear() aim, now, S.hot, S.worst = nil, nil, nil, nil; wipe(S.list); feet:Hide(); map:Hide(); warn:Hide(); edge:Hide(); for _, m in pairs(marks) do m:Hide() end end
+local function clear() S.DropCam(); aim, now, S.hot, S.worst = nil, nil, nil, nil; wipe(S.list); feet:Hide(); map:Hide(); warn:Hide(); edge:Hide(); for _, m in pairs(marks) do m:Hide() end end
 local turn = 0
 local function look()
   if not S.Active() then S.Refresh() return end
@@ -328,7 +403,7 @@ local function look()
   drawMarks(l); drawWarn(hit or S.test and {} or nil)
   turn = turn + 1; if turn % 2 == 1 then if d.map.on then drawMap() else map:Hide() end end
 end
-local function pulse() if edge:IsShown() then edge:SetAlpha(A.db.calm and 0.75 or 0.65 + 0.35 * sin(GetTime() * 6)) end placeFeet() end
+local function pulse() if edge:IsShown() then edge:SetAlpha(A.db.calm and 0.75 or 0.65 + 0.35 * sin(GetTime() * 6)) end readCam(); aimCam(); placeFeet(); S.PlaceMarks() end
 function S.Refresh()
   if not feet then return end
   if S.test and (InCombatLockdown() or not A:Live() or not A.db.sight.on) then S.test = false end
@@ -359,7 +434,8 @@ A:On("PLAYER_REGEN_DISABLED", function()
 end)
 A:On("PLAYER_REGEN_ENABLED", function() S.Refresh() end)
 A:On("UPDATE_STEALTH", function() if S.Stealthed() then S.test = false end end)          -- (the real thing takes over)
-A:On("PLAYER_LOGOUT", function() raise() end)
+A:On("PLAYER_LOGOUT", function() S.DropCam(); raise() end)
+A:On("PLAYER_ENTERING_WORLD", function() if not cam.slot and mine()[me()] then S.DropCam() end end)          -- (left over from a crash)
 -- (ForeverDB is big: better right after the login than in the moment you go into stealth)
 A:On("PLAYER_ENTERING_WORLD", function() if not S.Stealthed() then raise() end if S.Can() and A.db.sight.on and A.db.sight.map.on and not rawget(_G, "ForeverDB") then C_Timer.After(6, function() if A:Live() then base() end end) end end)
 for _, e in ipairs({ "UPDATE_STEALTH", "UPDATE_SHAPESHIFT_FORM", "PLAYER_ENTERING_WORLD" }) do A:On(e, function() S.Refresh() end) end
@@ -384,12 +460,13 @@ local function table3(row)
     for i, f in ipairs(r.f) do
       local lv = max(1, me + LV[i]); local e = { sees = S.Sees(lv), step = 1, blind = true }; local c = e.sees < 3 and d.low or e.sees < 7.5 and d.mid or d.high; local R1, G1, B1 = U.Hex(c)
       f.t:SetText("Level " .. lv); f.w:SetText(("sees you at %.1f yards"):format(e.sees)); f.eye:SetTexture(PIC .. eyeOf(e)); f.eye:SetVertexColor(R1, G1, B1); f.eye:SetAlpha(d.eye.on and 1 or 0.2)
-      for k, t in ipairs({ f.disc, f.line }) do t:ClearAllPoints(); t:SetPoint("CENTER", f, "TOP", 0, -70); local w = min(180, 14 + e.sees * 9); t:SetSize(w, w * d.ring.tilt); t:SetVertexColor(R1, G1, B1, (k == 1 and 0.4 or 1) * (d.under.on and d.under.strength or 0.15)); t:SetShown(k == 1 and d.under.fill or k == 2 and d.under.line) end
+      for k, t in ipairs({ f.disc, f.line }) do t:ClearAllPoints(); t:SetPoint("CENTER", f, "TOP", 0, -70); local game = d.under.form == "game"; t:SetTexture(PIC .. (game and (k == 1 and "sgfill" or "sgline") or k == 1 and "sdisc" or "sring")); local w = game and 74 or min(180, 14 + e.sees * 9); t:SetSize(w, w * 0.36); t:SetVertexColor(R1, G1, B1, (k == 1 and 0.4 or 1) * (d.under.on and d.under.strength or 0.15)); t:SetShown(k == 1 and d.under.fill or k == 2 and d.under.line) end
     end
   end
   return r
 end
 function S.Warn() return { { "slider", "sight.warn.size", "Size", 10, 48, 1 }, { "toggle", "sight.warn.eye", "The eye" }, { "toggle", "sight.warn.text", "Name and words" } } end
+function S.Follows() return A.db.sight.ring.cam and canCam() end
 function S.Page(sounds)
   local w = S.Warn(); for _, x in ipairs(w) do x.show = on("warn") end
   return { name = "Stealth vision", noPreview = true, inEditor = true, of = "warn",
@@ -409,9 +486,9 @@ function S.Page(sounds)
     { "toggle", "sight.ring.close", "Only when it gets close", show = on("ring") }, { "toggle", "sight.ring.inner", "Inner circle: here he sees you", show = on("ring") }, { "toggle", "sight.ring.fill", "Colour inside the inner circle", show = function() return on("ring")() and A.db.sight.ring.inner end }, { "toggle", "sight.ring.sus", "Dashed ring: here he gets suspicious", show = on("ring") }, { "toggle", "sight.ring.name", "Say who it is", show = on("ring") }, { "slider", "sight.ring.font", "Letters", 9, 24, 1, show = on("ring") }, { "slider", "sight.ring.strength", "Strength", 0.1, 1, 0.05, pct, show = on("ring") },
     { "slider", "sight.ring.up", "Up and down", -200, 200, 1, show = on("ring") },
     { "head", "Rings under enemies", show = on("under") },
-    { "toggle", "sight.under.close", "Only when it gets close", show = on("under") }, { "toggle", "sight.under.line", "Circle line", show = on("under") }, { "toggle", "sight.under.fill", "Colour inside the circle", show = on("under") }, { "slider", "sight.under.strength", "Strength", 0.1, 1, 0.05, pct, show = on("under") }, { "slider", "sight.under.drop", "How far under the name bar", 0, 2.5, 0.05, pct, show = function() return on("under")() and not A.db.sight.under.feet end }, { "slider", "sight.under.reach", "Higher when he is far away", 0, 1.2, 0.05, pct, show = function() return on("under")() and not A.db.sight.under.feet end },
+    { "toggle", "sight.under.close", "Only when it gets close", show = on("under") }, { "choice", "sight.under.form", "Size and look", { { "game", "Like the game's own ring" }, { "sees", "As far as he sees you" } }, show = on("under") }, { "toggle", "sight.under.line", "Circle line", show = on("under") }, { "toggle", "sight.under.fill", "Colour inside the circle", show = on("under") }, { "slider", "sight.under.strength", "Strength", 0.1, 1, 0.05, pct, show = on("under") }, { "slider", "sight.under.hang", "How far under the name bar", 0, 2.5, 0.05, pct, show = function() return on("under")() and not A.db.sight.under.feet end },
     { "toggle", "sight.under.feet", "Move name bars down to their feet", hint = "While you are stealthed. The rings fit better then. If a fight starts, the bars stay down until it is over.", show = function() return on("under")() and S.CanDrop() end },
-    { "head", "Shape of all rings", show = rings }, { "slider", "sight.ring.tilt", "How flat they lie", 0.1, 1, 0.01, pct, hint = "Press Test, click yourself, and match the circle under you. Use the height you usually look from.", show = rings }, { "slider", "sight.ring.fit", "Size of a yard", 0.4, 2, 0.01, pct, show = rings },
+    { "head", "Shape of all rings", show = rings }, { "toggle", "sight.ring.cam", "Follow the camera", hint = "The rings lie as steep as you look down.", show = rings }, { "slider", "sight.ring.tilt", "How flat they lie", 0.1, 0.9, 0.01, pct, hint = "Press Test, click yourself, and match the circle under you.", show = function() return rings() and not S.Follows() end }, { "slider", "sight.ring.fit", "Size of a yard", 0.4, 2, 0.01, pct, show = rings },
     { "head", "Eyes on the name bars", show = on("eye") }, { "toggle", "sight.eye.close", "Only when it gets close", show = on("eye") }, { "toggle", "sight.eye.harmless", "Also on those who hardly see you", show = on("eye") }, { "slider", "sight.eye.size", "Size", 12, 60, 1, show = on("eye") }, { "slider", "sight.eye.up", "Height above the bar", -40, 100, 1, show = on("eye") },
     { "head", "On the minimap", show = on("map") }, { "toggle", "sight.map.spots", "Usual spots", show = on("map") }, { "toggle", "sight.map.walks", "Patrol routes", show = on("map") }, { "slider", "sight.map.reach", "How far around you", 15, 200, 5, function(v) return ("%d yd"):format(v) end, show = on("map") }, { "toggle", "sight.map.weak", "Also those who hardly see you", show = on("map") }, { "slider", "sight.map.size", "Size", 0.5, 2.5, 0.1, pct, show = on("map") }, { "slider", "sight.map.strength", "Strength", 0.1, 1, 0.05, pct, show = on("map") },
     { "head", "Warning", show = on("warn") }, { "choice", "sight.warn.when", "When", { { "see", "He is about to see you" }, { "sus", "He gets suspicious" } }, show = on("warn") }, { "slider", "sight.warn.lead", "Yards before he sees you", 0, 5, 0.5, hint = "Creatures of your level see you at 1.5 yards. From 1.5 on, you are warned for them too.", show = function() return on("warn")() and A.db.sight.warn.when == "see" end },

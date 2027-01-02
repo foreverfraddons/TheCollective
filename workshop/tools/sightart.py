@@ -19,3 +19,8 @@ for i,o in enumerate((.14,.62,1.)):
     p=top+bot; g.polygon(p,fill=(0,0,0,215)); g.line(p+p[:3],fill=(0,0,0,255),width=int(9*S),joint='curve'); g.polygon(p,fill=(10,10,10,225)); g.line(p+p[:3],fill=(255,255,255,255),width=int(4.4*S),joint='curve')
     if o>.3: q=9.5*(.55+.45*o); g.ellipse([(32-q)*S,(32-q)*S,(32+q)*S,(32+q)*S],fill=(255,255,255,255)); g.ellipse([(32-q*.42)*S,(32-q*.42)*S,(32+q*.42)*S,(32+q*.42)*S],fill=(0,0,0,255))
     a=np.asarray(im.resize((64,64),Image.LANCZOS)).astype(float); save(a,'seye%d'%i)
+# the ring under an enemy, in the manner of the game's own: a thin bright line, a fainter one just inside, colour that thins out to the middle. Behind his legs (the far side, in the middle) it fades: we can only draw on top of him
+legs=1-np.exp(-((x-127.5)/127.5/.30)**4)*np.clip((127.5-y)/127.5/.10+.5,0,1)*.9
+o=np.clip(1-np.abs(r-.93)/.026,0,1)**.6; i=np.clip(1-np.abs(r-.85)/.014,0,1)**.8*.5; bloom=np.exp(-((r-.93)/.05)**2)*.4
+save(white(np.clip(np.maximum(o,i)+bloom*(1-o),0,1)*(r<1)*legs),'sgline')
+save(white(np.clip((.93-r)/.02,0,1)*np.clip((r-.30)/.6,0,1)**1.3*legs),'sgfill')
