@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 16002
 ## Title: |cffe0a87fThe Collective|r
 ## Notes: One interface from all of our addons: settings in one window, looks, whole-screen layouts, moving everything at once, moments, profiles, the minimap and a flight timer.
 ## Author: Fatedfr

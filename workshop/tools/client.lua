@@ -175,7 +175,8 @@ function Texture:SetTextureSliceMode() end
 function Region:AdjustPointsOffset(x, y) for _, p in ipairs(self._pts or {}) do p[4] = (p[4] or 0) + x; p[5] = (p[5] or 0) + y end if W.dirty then W.dirty(self) end end
 function Texture:SetRotation(r) self._rot = num(r, "SetRotation") end
 function Texture:SetGradient(dir, a, b) self._grad = { dir, a, b } end
-function Texture:AddMaskTexture(m) if m == nil or m._kind ~= "MaskTexture" then error("AddMaskTexture needs a mask", 2) end self._masks = self._masks or {}; for _, q in ipairs(self._masks) do if q == m then error("mask twice", 2) end end self._masks[#self._masks + 1] = m end
+function Texture:AddMaskTexture(m) if m == nil or m._kind ~= "MaskTexture" then error("AddMaskTexture needs a mask", 2) end self._masks = self._masks or {}; for _, q in ipairs(self._masks) do if q == m then error("mask twice", 2) end end if #self._masks >= 3 then error("AddMaskTexture(): Texture already has the maximum number of mask textures (3)", 2) end self._masks[#self._masks + 1] = m end
+function Texture:GetNumMaskTextures() return #(self._masks or {}) end
 function Texture:RemoveMaskTexture(m) for i, q in ipairs(self._masks or {}) do if q == m then table.remove(self._masks, i) return end end end
 function Texture:SetPortraitToUnit() end
 inherit(Texture, Region)

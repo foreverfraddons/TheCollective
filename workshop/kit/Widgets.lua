@@ -91,6 +91,7 @@ local function clip(c)
   if c.k == k and c.m == m and c.tall == tall then return end
   c.k, c.m, c.tall = k, m, tall
   if k == 0 then if c.on then c.on = nil; c.t:RemoveMaskTexture(c.a); c.t:RemoveMaskTexture(c.b) end return end
+  if not c.on and c.t.GetNumMaskTextures and (A.Plain(c.t:GetNumMaskTextures()) or 0) > 1 then return end          -- (a picture takes three shapes at most and ours are two: one the game already shaped twice, as its gamepad bag buttons, keeps the game's corners)
   if not c.a then local p = c.t:GetParent(); c.a, c.b = p:CreateMaskTexture(), p:CreateMaskTexture() end
   c.a:SetTexture(M .. (tall and "cT" or "cL") .. k, "CLAMPTOWHITE", "CLAMPTOWHITE"); c.b:SetTexture(M .. (tall and "cB" or "cR") .. k, "CLAMPTOWHITE", "CLAMPTOWHITE")
   c.a:ClearAllPoints(); c.b:ClearAllPoints(); c.a:SetPoint("TOPLEFT", c.host); c.b:SetPoint("BOTTOMRIGHT", c.host)

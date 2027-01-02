@@ -217,3 +217,11 @@ A:Set("pageStyle", "bar"); g:Refresh(); A.db.ed = {}; A:Set("pageStyle", "tiles"
 A:ToggleWindow("Editor"); W.Wait(0.3); local P, D = A.E.P, A.D; D.Scope.set(true); P.kind = "w:character"; P.part = "tab"; P:Read(); A:Set("pageStyle", "rail"); A:Set("pageSize", 140); W.Wait(0.2)
 D.WipePart("tab"); W.Wait(0.2); assert(A.db.pageStyle == "beside" and A.db.pageSize == 100); P.undoB:Click(); W.Wait(0.2); assert(A.db.pageStyle == "rail" and A.db.pageSize == 140, "undone"); P.S.reset:Click(); W.Wait(0.2); assert(A.db.pageStyle == "beside"); P.undoB:Click(); W.Wait(0.2); assert(A.db.pageStyle == "rail")
 local g = A.G.demo or A.G.Example(CreateFrame("Frame", nil, UIParent), {}); g.host:SetSize(400, 300); A:Set("pageStyle", "tiles"); g:Refresh(); local k = g.list[2].k; g.hover = g.list[2].t; A.db.ed["w:character"] = { tab = { col = "0000ff" } }; g:Refresh(); assert(k.over:IsShown()); A.db.ed["w:character"].tab.light = false; g:Refresh(); assert(not k.over:IsShown() and A.UI.Worn(k.name) == "soft")
+--# a bag picture the game already shaped twice keeps the game's corners and gives no error; one shaped once still gets ours
+W.window("CharacterFrame"); W.S = {}
+for i = 0, 2 do local s = CreateFrame("Button", nil, CharacterFrame); s:SetSize(37, 37); s:SetPoint("TOPLEFT", 20 + i * 50, -40); s.icon = s:CreateTexture(nil, "BORDER"); s.icon:SetAllPoints(); s.icon:SetTexture(135000); s.IconBorder = s:CreateTexture(nil, "OVERLAY"); s.IconBorder:SetAtlas("auctionhouse-itemicon-border-white"); for _ = 1, i do s.icon:AddMaskTexture(s:CreateMaskTexture()) end W.S[i] = s end
+--START
+local function n(i) return W.S[i].icon:GetNumMaskTextures() end
+A:Set("round", 8); CharacterFrame:Show(); W.Wait(1.2); assert(n(0) == 2 and n(1) == 3 and n(2) == 2, n(0) .. n(1) .. n(2)); assert(#W.errors == 0)
+A:Set("round", 3); W.Wait(0.3); A:Set("round", 0); W.Wait(0.3); assert(n(0) == 0 and n(1) == 1 and n(2) == 2); A:Set("round", 8); W.Wait(0.3); assert(n(1) == 3 and n(2) == 2)
+CharacterFrame:Hide(); CharacterFrame:Show(); W.Wait(1); A:Set("w.character", false); W.Wait(0.3); assert(n(0) == 0 and n(1) == 1 and n(2) == 2, "given back")
