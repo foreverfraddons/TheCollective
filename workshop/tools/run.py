@@ -18,11 +18,57 @@ def toc(addon):
         if m: meta[m[1]] = m[2]
         elif l and not l.startswith("#"): out.append(l.replace("\\", "/"))
     return out, meta
+# the game stops at a division by zero, plain Lua does not: every divisor goes through NZ
+def strict(src):
+    out, i, n = [], 0, len(src)
+    def skip(j):          # past a string or a comment that starts at j, else j
+        if src.startswith("--", j):
+            m = re.match(r"--\[(=*)\[", src[j:])
+            if m: return src.index("]" + m[1] + "]", j) + 2 + len(m[1])
+            e = src.find("\n", j); return n if e < 0 else e
+        m = re.match(r"\[(=*)\[", src[j:j + 20])
+        if m and src[j] == "[": return src.index("]" + m[1] + "]", j) + 2 + len(m[1])
+        if src[j] in "\"'":
+            q, j = src[j], j + 1
+            while src[j] != q: j += 2 if src[j] == "\\" else 1
+            return j + 1
+        return j
+    def group(j):         # past a bracketed part that opens at j
+        depth = 0
+        while True:
+            k = skip(j)
+            if k != j: j = k; continue
+            if src[j] in "([{": depth += 1
+            elif src[j] in ")]}":
+                depth -= 1
+                if depth == 0: return j + 1
+            j += 1
+    while i < n:
+        k = skip(i)
+        if k != i: out.append(src[i:k]); i = k; continue
+        ch = src[i]; i += 1; out.append(ch)
+        if ch in "/%":
+            j = i
+            while src[j] in " \n": j += 1
+            a = j
+            if src[j] == "#": j += 1
+            m = re.match(r"[A-Za-z_]\w*", src[j:])
+            if m: j += len(m[0])
+            elif src[j] == "(": j = group(j)
+            else: continue          # (a number)
+            while j < n:
+                m = re.match(r"[.:][A-Za-z_]\w*", src[j:])
+                if m and not src.startswith("..", j): j += len(m[0])
+                elif src[j] in "([" and not re.match(r"\[=*\[", src[j:]): j = group(j)
+                else: break
+            out.append(" NZ(" + strict(src[a:j]) + ")"); i = j
+    return "".join(out)
 class Client:
     def __init__(self, sv=None):
         self.lua = L.LuaRuntime(unpack_returned_tuples=True)
         self.lua.execute(open(f"{ROOT}/tools/client.lua").read())
         self.lua.execute(open(f"{ROOT}/tools/mail.lua").read())
+        self.lua.execute("function NZ(v) if v == 0 then error('Division by zero', 2) end return v end")
         self.g = self.lua.globals()
         self.lua.eval("function(f) W.measure = f end")(measure)
         self.names = []
@@ -36,7 +82,7 @@ class Client:
         if before: self.lua.execute(before)
         self.lua.execute(f"NS = NS or {{}}; NS['{addon}'] = {{}}")
         load = self.lua.eval("""function(src, name, addon) local fn, e = loadstring(src, "@" .. name); if not fn then error(e, 0) end fn(addon, NS[addon]) end""")
-        for f in files: load(open(f"{ROOT}/dist/{addon}/{f}", encoding="utf8").read(), f"{addon}/{f}", addon)
+        for f in files: load(strict(open(f"{ROOT}/dist/{addon}/{f}", encoding="utf8").read()), f"{addon}/{f}", addon)
         self.names.append(addon)
         return self
     def start(self):

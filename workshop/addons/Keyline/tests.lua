@@ -61,3 +61,8 @@ W.forms = { { 132349, true, true, 2457 }, { 132341, false, true, 71 } }; A:Toggl
 local function shown() local n, pics = 0, {}; local function walk(f) for _, k in ipairs({ f:GetChildren() }) do if k.icon and k.up and k:IsVisible() then n = n + 1; pics[n] = k.icon:GetTexture() end walk(k) end end walk(A.window); return n, pics end
 for i, t in ipairs(page.tabs) do page:Open(i); W.Wait(0.1); if A.window:IsShown() then A.db.now = 11; A:Changed("now"); W.Wait(0.3); local n, p = shown(); if n > 0 and n ~= 1 then assert(n == 2 and p[1] == 132349, "stances " .. n .. " " .. tostring(p[1])); A.db.now = 12; A:Changed("now"); W.Wait(0.3); assert(shown() == 0, "no pet, no pet bar"); A.db.now = 1; A:Changed("now"); W.Wait(0.2); break end end end
 A:ToggleWindow()
+--# the picture of the stance bar for a class without stances: no error, and the next bar shows again
+W.forms = { { 132349, true, true, 2457 }, { 132341, false, true, 71 } }; A:ToggleWindow(); W.Wait(0.3); local page = A.window.body.collectivePage
+local function shown() local n, pics = 0, {}; local function walk(f) for _, k in ipairs({ f:GetChildren() }) do if k.icon and k.up and k:IsVisible() then n = n + 1; pics[n] = k.icon:GetTexture() end walk(k) end end walk(A.window); return n, pics end
+GetNumShapeshiftForms = function() return 0 end
+local seen; for i in ipairs(page.tabs) do page:Open(i); W.Wait(0.1); A.db.now = 1; A:Changed("now"); W.Wait(0.2); if shown() > 1 then seen = true; A.db.now = 11; A:Changed("now"); W.Wait(0.2); assert(shown() == 0, "none"); A.db.now = 1; A:Changed("now"); W.Wait(0.2); assert(shown() > 1, "back"); break end end assert(seen); assert(#W.errors == 0)
