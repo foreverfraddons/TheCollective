@@ -155,9 +155,9 @@ W.player.class = "ROGUE"; W.player.level = 24; W.known[1784] = true; W.units.nam
 local S = A.S; W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(3); assert(S.cam.off == "the view changed" and A.sv.global.cam.never and W.saves[3] == 1 and not W.saves[4], "his own view in slot 4 stays"); assert(W.cvars.cameraView == "2" and W.cvars.cameraPitchC == "10" and W.cvars.cameraPitchD == "33"); assert(S.marks[W.plates.nameplate1].line:IsShown() and not S.Follows()); local w, h = S.marks[W.plates.nameplate1].line:GetSize(); assert(h < w * 0.6); assert(#A.errs == 0)
 --# stealth vision: a wolf is lower than a man, by its model; a missing model changes nothing
 W.player.class = "ROGUE"; W.player.level = 24; W.known[1784] = true; W.units.nameplate1 = { name = "Wolf", enemy = true, npc = true, level = 20, far = 7, guid = "Creature-0-1-2-3-77-0000AA" }; UnitCreatureType = function() return "Beast", 1 end
-local make = CreateFrame; CreateFrame = function(k, ...) if k ~= "ModelScene" then return make(k, ...) end local f = make("Frame", nil, UIParent); f.CreateActor = function() return { SetModelByUnit = function() end, GetMaxBoundingBox = function() return { z = 0 }, { z = 1.2 } end, ClearModel = function() end } end return f end
+local make = CreateFrame; CreateFrame = function(k, ...) if k ~= "ModelScene" then return make(k, ...) end local f = make("Frame", nil, UIParent); f.CreateActor = function() return { SetModelByUnit = function() end, GetMaxBoundingBox = function() return -1, -1, 0, 1, 1, 1.2 end, GetActiveBoundingBox = function() return -1, -1, 0, 1, 1, 1 end, ClearModel = function() end } end return f end
 --START
-local S = A.S; W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(2); local m = S.marks[W.plates.nameplate1]; assert(A.sv.global.tall[77] == 1.2 and math.abs(m.tall - 1.8) < 0.001); assert(S.Under(7, 0.9, 1.8) < S.Under(7, 0.9) * 0.85); assert(#A.errs == 0)
+local S = A.S; W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(2); local m = S.marks[W.plates.nameplate1]; assert(A.sv.global.tall[77] == 1.2 and A.sv.global.still[77] == 1 and math.abs(m.tall - 1.8) < 0.001); assert(S.Under(7, 0.9, 1.8) < S.Under(7, 0.9) * 0.85); assert(#A.errs == 0)
 --# stealth vision: a saved view of his own is never touched (pitch as it came, distance his), a slot left from a crash is put back at login, a wall behind you does not end it
 W.player.class = "ROGUE"; W.player.level = 24; W.known[1784] = true; W.units.nameplate1 = { name = "Watchman", enemy = true, npc = true, level = 20, far = 7, guid = "C-1" }; W.cvars.cameraDistanceD = "20"; C_CVar.GetCVarDefault = function(k) return k:find("^cameraPitch") and "10" or k:find("^cameraDistance") and "5.55" or nil end
 --START
@@ -169,3 +169,10 @@ for _, p in ipairs({ -88, 0, 45, 88 }) do for _, zoomed in ipairs({ 0, 2, 9, 28 
 W.player.class = "ROGUE"; W.player.level = 24; W.known[1784] = true; W.zoom = 5.6; SaveView = function() end; W.units.nameplate1 = { name = "Watchman", enemy = true, npc = true, level = 20, far = 7, guid = "C-1" }
 --START
 local S = A.S; W.stealth = true; W.Event("UPDATE_STEALTH"); W.Wait(3); assert(S.cam.p == nil and S.marks[W.plates.nameplate1].line:IsShown()); W.Wait(19); assert(S.cam.off == "no answer" and not S.Follows() and next(A.sv.global.cams) == nil); assert(#A.errs == 0)
+
+--# stealth vision: a client without entries for saved views (as on Forever): the slot counts as free, is used again the next time, and a view he saves there later is left alone
+W.player.class = "ROGUE"; W.player.level = 24; W.known[1784] = true; W.units.nameplate1 = { name = "Watchman", enemy = true, npc = true, level = 20, far = 7, guid = "C-1" }; for _, l in ipairs({ "A", "B", "C", "D", "E" }) do W.cvars["cameraPitch" .. l] = nil; W.cvars["cameraDistance" .. l] = nil end C_CVar.GetCVarDefault = function() end
+UnitIsUnit = function(a, b) return a == "nameplate1" and b == "target" end
+--START
+local S = A.S; local function sneak(on) W.stealth = on; W.Event("UPDATE_STEALTH"); W.Wait(1) end sneak(true); assert(S.cam.p and S.cam.slot == 4 and S.Follows()); local l = A.sv.global.last; assert(l.read == true and l.lo and l.zoom and math.abs(l.pitch - 24.3) < 3, "noted for his target"); sneak(false); local n = W.saves[4]; sneak(true); assert(S.cam.slot == 4 and W.saves[4] > n, "again"); sneak(false)
+W.cvars.cameraPitchD = "40"; sneak(true); assert(S.cam.slot == 3 and W.cvars.cameraPitchD == "40", "his own now"); assert(#A.errs == 0)

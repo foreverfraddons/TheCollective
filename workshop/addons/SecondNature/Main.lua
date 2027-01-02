@@ -269,7 +269,7 @@ local editor = { kinds = { { "mid", "Big, in the middle" }, { "side", "Beside yo
   size = function(k) if k == "warn" then local s = A.db.sight.warn.size; return s * 11, s * 5 end local d = A.db[k]; if k == "mid" then return d.size, d.size + 30 end return d.size + 8 + d.font * 7, d.size end,
   draw = function(f, k) if k == "warn" then S.Example(f) elseif k == "lock" then L.Example(f) elseif k == "mid" then drawMid(f, example()[1]) else drawLine(f, example()[1]) end end,
   rows = own }
-A:Setup({ editor = editor, name = "Second Nature", slug = "secondnature", rev = 7, version = "0.4.0", slash = { "second", "secondnature" }, words = "test, sight", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 130,
+A:Setup({ editor = editor, name = "Second Nature", slug = "secondnature", rev = 8, version = "0.4.1", slash = { "second", "secondnature" }, words = "test, sight", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 130,
   open = { list = true, fill = true }, mine = { key = true, ["lock.key"] = true }, check = R.Check,
   command = function(w) if w == "sight" then S.Test() return true end if w == "test" then if A.Yields() then A:Print("Any Second shows these now.") elseif A:Live() and not InCombatLockdown() then test = not test; paint() end return true end end,
   start = function()

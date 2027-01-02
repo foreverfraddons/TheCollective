@@ -106,15 +106,18 @@ local function var(k) local ok, v = pcall(C_CVar.GetCVar, k); return ok and P(v)
 local function me() return tostring(P(UnitGUID("player")) or "me") end
 -- (views belong to each character: so does the note which slot we are in)
 local function mine() local g = A.sv.global; g.cams = type(g.cams) == "table" and g.cams or {}; return g.cams end
+local function look3(i) local t = {}; for n, k in ipairs(PARTS) do local v = tonumber(var(k .. LETTER[i])); t[n] = v and ("%.1f"):format(v) or "nil" end return table.concat(t, " ") end
+local EMPTY = "nil nil nil"          -- (the client makes these entries when a view is saved for the first time)
+local function clean(i, put) local g = A.sv.global; g.clean = type(g.clean) == "table" and g.clean or {}; local k = me() .. " " .. i; if put then g.clean[k] = look3(i) end return g.clean[k] end
 local function slot()
   local kept, at = mine()[me()], tonumber(var("cameraView"))
   for _, i in ipairs({ 4, 3 }) do
-    local free = at ~= i and not GetBindingKey("SETVIEW" .. i) and not GetBindingKey("SAVEVIEW" .. i) and var(PARTS[1] .. LETTER[i]) ~= nil
-    if free and kept ~= i then for _, k in ipairs(PARTS) do local v = tonumber(var(k .. LETTER[i])); local ok, d = pcall(C_CVar.GetCVarDefault, k .. LETTER[i]); d = ok and tonumber(P(d)); if v and not (d and math.abs(v - d) < 0.01) then free = false end end end
+    local free = at ~= i and not GetBindingKey("SETVIEW" .. i) and not GetBindingKey("SAVEVIEW" .. i)
+    if free and kept ~= i and look3(i) ~= EMPTY and look3(i) ~= clean(i) then for _, k in ipairs(PARTS) do local v = tonumber(var(k .. LETTER[i])); local ok, d = pcall(C_CVar.GetCVarDefault, k .. LETTER[i]); d = ok and tonumber(P(d)); if v and not (d and math.abs(v - d) < 0.01) then free = false end end end
     if free then return i end
   end
 end
-function S.DropCam() local i = cam.slot or A.sv and mine()[me()]; if i then pcall(ResetView, i); cam.slot = nil; mine()[me()] = nil end cam.p = nil end
+function S.DropCam() local i = cam.slot or A.sv and mine()[me()]; if i then pcall(ResetView, i); clean(i, true); C_Timer.After(0.5, function() if not cam.slot then clean(i, true) end end); cam.slot = nil; mine()[me()] = nil end cam.p = nil end
 local function canCam() return rawget(_G, "SaveView") ~= nil and rawget(_G, "ResetView") ~= nil and not cam.off and not (A.sv.global.cam and A.sv.global.cam.never) end
 local function readCam()
   if not canCam() or not A.db.sight.ring.cam then if cam.slot then S.DropCam() end return end
@@ -147,20 +150,24 @@ end
 -- how far under a name bar his ring lies, and its half sizes
 function S.Under(away, r, tall) local y, w, h = S.Ground(away, r); return spot(away, (tall or ANCHOR) - EYE) + LIFT * L - y, w, h end
 -- how tall a creature is, from its model. People keep the measured height
-local scene, load, none = nil, nil, {}          -- (none = no answer, until the next reload)
+local scene
+local function box(f) local ok, a, b, c, d, e, g = pcall(f, scene); if not ok or a == nil then return end if type(a) == "table" then return type(b) == "table" and P(b.z) or nil end return P(g) end          -- (the client's own code takes six numbers, its papers say two points)
+local load, none = nil, {}          -- (none = no answer, until the next reload)
 local function tall(u)
-  local okK, _, kind = pcall(UnitCreatureType, u); kind = okK and P(kind); if kind == 7 or not kind then return end          -- (7 = humanoid)
+  local okK, _, kind = pcall(UnitCreatureType, u); kind = okK and P(kind); if not kind then return end
   local ok, id = pcall(UnitGUID, u); id = ok and P(id); id = type(id) == "string" and tonumber(id:match("^Creature%-.-%-.-%-.-%-.-%-(%d+)")); if not id then return end
   local g = A.sv.global; g.tall = type(g.tall) == "table" and g.tall or {}
   if g.tall[id] == nil and not none[id] then
     if scene == nil then local o, f = pcall(CreateFrame, "ModelScene", nil, UIParent); scene = false; if o and f then f:SetSize(1, 1); f:SetPoint("TOPLEFT"); f:SetAlpha(0.01); f:EnableMouse(false); local o2, act = pcall(f.CreateActor, f); scene = o2 and act or false end end
     if scene and not load then load = { id = id, t = GetTime() }; pcall(scene.ClearModel, scene); pcall(scene.SetModelByUnit, scene, u)          -- (one at a time)
     elseif scene and load.id == id then
-      local o, lo, hi = pcall(scene.GetMaxBoundingBox, scene); local z = o and lo and hi and P(hi.z)
-      if type(z) == "number" and z > 0.1 then local n = 0; for _ in pairs(g.tall) do n = n + 1 end if n >= 400 then wipe(g.tall) end g.tall[id] = floor(z * 100 + 0.5) / 100 elseif GetTime() - load.t > 6 then none[id] = true; load = nil; pcall(scene.ClearModel, scene) end
+      local z = box(scene.GetMaxBoundingBox)
+      if type(z) == "number" and z > 0.1 then local n = 0; for _ in pairs(g.tall) do n = n + 1 end if n >= 400 then wipe(g.tall); g.still = nil end g.tall[id] = floor(z * 100 + 0.5) / 100; local now = scene.GetActiveBoundingBox and box(scene.GetActiveBoundingBox); g.still = type(g.still) == "table" and g.still or {}; g.still[id] = type(now) == "number" and floor(now * 100 + 0.5) / 100 or nil          -- (the second only to compare)
+      elseif GetTime() - load.t > (kind == 7 and 1.5 or 6) then none[id] = true; load = nil; pcall(scene.ClearModel, scene) end
       if g.tall[id] then load = nil; pcall(scene.ClearModel, scene) end
     elseif scene and GetTime() - load.t > 8 then load = nil end          -- (he went away)
   end
+  if kind == 7 then return end          -- (people: noted, but the measured height is used)
   local z = g.tall[id]; return z and max(0.8, min(z + 0.6, 12)) or nil
 end
 -- ---------------------------------------------------------------- the ring at your feet
@@ -221,7 +228,8 @@ local function drawMarks(l)
           local game = d.under.form == "game"; if m.game ~= game then m.game = game; m.disc:SetTexture(PIC .. (game and "sgfill" or "sdisc")); m.line:SetTexture(PIC .. (game and "sgline" or "sring")) end
           -- (how far he is comes in steps: placeMarks glides from one to the next. In the first one you stand rather at its end)
           m.to = e.lo == 0 and e.hi and e.hi * 0.65 or e.far; if not (m:IsShown() and m.u == e.u and m.far) then m.far = m.to end m.u = e.u
-          m.tall = e.npc and tall(e.u) or nil; m.r = (game and BODYRING * max(0.8, min((m.tall or ANCHOR) / ANCHOR, 2.5)) or e.sees) / 0.93
+          m.tall = e.npc and tall(e.u) or nil; if e.mine then A.sv.global.last = { lo = e.lo, hi = e.hi, to = m.to, far = m.far, tall = m.tall, level = e.level, zoom = zoom(), pitch = pitch and math.deg(pitch), read = cam.p ~= nil, off = cam.off } end          -- (his target, to check a picture by)
+          m.r = (game and BODYRING * max(0.8, min((m.tall or ANCHOR) / ANCHOR, 2.5)) or e.sees) / 0.93
           local k = d.under.strength * (near and 1 or 0.75); if game then k = min(1, k * 1.4) end
           m.disc:SetVertexColor(r, g, b, (game and 0.75 or 0.4) * k); m.line:SetVertexColor(r, g, b, k)
         end
