@@ -458,7 +458,7 @@ C_Spell = { GetSpellName = function(id) local h = issecretvalue(id); local s = W
   GetSpellCooldownDuration = function(id) local c = W.cds[id]; if c and c[1] + c[2] > W.now then return W.Duration(c[1], c[2]) end return W.Duration(0, 0) end,
   GetSpellPowerCost = function(id) local s = W.spells[id]; if s and s.cost then return { { type = s.ctype or 0, cost = s.cost } } end return {} end, GetSpellSubtext = function(id) local s = W.spells[id]; return s and s.rank or "" end,
   IsSpellHelpful = function(id) local s = W.spells[W.Peek(id)]; local v = s ~= nil and s.helps == true; if issecretvalue(id) then return W.Hide(v) end return v end, IsSpellImportant = function(id) local s = W.spells[W.Peek(id)]; local v = s ~= nil and s.lethal == true; if issecretvalue(id) then return W.Hide(v) end return v end,
-  IsSpellUsable = function(id) return true, false end, IsSpellHarmful = function() return false end, DoesSpellExist = function(id) return W.spells[id] ~= nil end, RequestLoadSpellData = function() end, GetSpellCharges = function() end, IsSpellInRange = function() return true end, IsCurrentSpell = function(k) return W.current == k end, GetSpellDescription = function(id) local s = W.spells[id]; return s and s.text or "" end }
+  IsSpellUsable = function(id) return true, false end, IsSpellHarmful = function() return false end, DoesSpellExist = function(id) return W.spells[id] ~= nil end, RequestLoadSpellData = function() end, GetSpellCharges = function() end, IsSpellInRange = function(id, u) local x = W.units[u or "target"]; if x and x.far and (id == 1752 or id == 1082) then return x.far <= 5 end return true end, IsCurrentSpell = function(k) return W.current == k end, GetSpellDescription = function(id) local s = W.spells[id]; return s and s.text or "" end }
 function IsPlayerSpell(id) return W.known[id] == true end
 function W.Book() local o = {}; for id in pairs(W.known) do if W.spells[id] then o[#o + 1] = id end end table.sort(o) return o end
 C_SpellBook = { IsSpellKnown = function(id) return W.known[id] == true end, GetNumSpellBookSkillLines = function() return 2 end, GetSpellBookSkillLineInfo = function(i) return { name = i == 1 and "General" or "Class", itemIndexOffset = 0, numSpellBookItems = i == 1 and 0 or #W.Book() } end,
@@ -654,7 +654,7 @@ W.cvars.damageMeterEnabled = "1"
 function IsStealthed() return W.stealth == true end function GetCameraZoom() return W.zoom or 12 end function GetPlayerFacing() return W.facing or 0 end
 W.plates = {}; C_NamePlate = rawget(_G, "C_NamePlate") or {}; C_NamePlate.GetNamePlateForUnit = function(u) if not W.units[u] then return end local p = W.plates[u]; if not p then p = CreateFrame("Frame", nil, UIParent); p:SetSize(110, 30); p:SetPoint("CENTER", 0, 100); W.plates[u] = p end return p end
 W.ruler = { [8149] = 5, [17626] = 10, [4559] = 15, [10645] = 20, [13289] = 25, [835] = 30 }
-C_Item.IsItemInRange = function(id, u) local x = W.units[u]; local r = W.ruler[id]; if not x or not x.far or not r then return end return x.far <= r end
+C_Item.IsItemInRange = function(id, u) local x = W.units[u]; local r = W.ruler[id]; if not x or not x.far or not r then return end return x.far - 3 <= r end          -- (from body to body)
 C_Item.RequestLoadItemDataByID = C_Item.RequestLoadItemDataByID or function() end
 function UnitPosition() if W.pos then return W.pos[1], W.pos[2], 0, W.pos[3] or 0 end end
 C_Minimap.GetViewRadius = function() return W.view or 200 end

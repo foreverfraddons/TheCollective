@@ -10,13 +10,13 @@ local S = { on = {}, list = {}, test = false }
 A.S = S
 local PIC = A.MEDIA
 local floor, max, min, sqrt, cos, sin = math.floor, math.max, math.min, math.sqrt, math.cos, math.sin
-local ALERT, TOUCH, FAR = 5, 1.5, 40          -- (suspicious that much sooner; that near everybody sees you; further than the longest ruler)
+local ALERT, TOUCH, FAR = 5, 1.5, 45          -- (suspicious that much sooner; that near everybody sees you; further than the longest ruler)
 S.defaults = {
   on = true, players = true, extra = 0, more = 0, tone = "near", low = "56c763", mid = "ffd23f", high = "ff5446",
   ring = { on = true, close = false, inner = true, fill = true, sus = true, name = true, font = 13, strength = 0.85, fit = 1, tilt = 0.36, up = 0 },
   under = { on = true, close = false, line = true, fill = true, strength = 0.7, drop = 1, reach = 0.5, feet = false },
   eye = { on = true, close = false, harmless = true, size = 26, up = 16 },
-  map = { on = true, spots = true, walks = true, weak = true, size = 1, strength = 0.8 },
+  map = { on = true, spots = true, walks = true, reach = 40, weak = true, size = 1, strength = 0.8 },
   warn = { on = true, when = "see", lead = 1, eye = true, text = true, size = 20, edge = true, red = true, target = true, snd = "bell" },
 }
 -- ---------------------------------------------------------------- how well somebody sees you
@@ -45,11 +45,15 @@ function S.Sees(level, player, skill)
   return max(TOUCH, min(30, max(0, base + (level - (skill or S.Skill())) * each)) + A.db.sight.more)
 end
 -- ---------------------------------------------------------------- how far away somebody is: the rulers the game has, short ones first
-local RULER = { { 5, 8149, 22432, 15826 }, { 8, duel = true }, { 10, 17626, 17689, 10699 }, { 15, 4559 }, { 20, 10645, 4388, 1191 }, { 25, 13289 }, { 30, 835, 10716, 7734 } }
+-- He sees you by the way from his middle to yours, but the range of an item counts from the edge of both bodies: about 1.5 yards each, so 3 more. A strike is 5 from middle to middle, a duel about 10. (Bigger creatures: a bit more.)
+local BODY = 3
+local STRIKE = { 1752, 1766, 53, 1082, 5221, 6807, 6603 }          -- (Sinister Strike, Kick, Backstab, Claw, Shred, Maul, Attack: the first one you know)
+local RULER = { { 5, strike = true }, { 5 + BODY, 8149, 22432, 15826 }, { 10, duel = true }, { 10 + BODY, 17626, 17689, 10699 }, { 15 + BODY, 4559 }, { 20 + BODY, 10645, 4388, 1191 }, { 25 + BODY, 13289 }, { 30 + BODY, 835, 10716, 7734 } }
 local asked
 local function ask() if asked then return end asked = true; for _, r in ipairs(RULER) do for i = 2, #r do pcall(C_Item.RequestLoadItemDataByID, r[i]) end end end
 local function within(r, u)
   if r.duel then local ok, v = pcall(CheckInteractDistance, u, 3); if ok then return P(v) end return end
+  if r.strike then for _, id in ipairs(STRIKE) do if known(id) then local ok, v = pcall(C_Spell.IsSpellInRange, id, u); v = ok and P(v); if v == true then A.sv.global.strike = true; return true end if ok and v == false then if A.sv.global.strike then return false end return end end end return end          -- (a "no" only counts once a "yes" has been seen: nobody knows yet that the game answers in stealth)
   for i = 2, #r do local ok, v = pcall(C_Item.IsItemInRange, r[i], u); v = ok and P(v); if v == true or v == false and ok and v ~= nil then return v end end
 end
 function S.Far(u)          -- at least, at most (nil = further than all of them)
@@ -66,7 +70,7 @@ local function foe(u)
   local r = P(UnitReaction(u, "player")); if r and r >= 4 then return end          -- (who is neutral leaves you alone)
   return "npc"
 end
--- 1 = far enough, 2 = may get suspicious, 3 = may see you. By the near end of the step he is in: under 5 yards nobody can tell 1 from 4, so that is red
+-- 1 = far enough, 2 = may get suspicious, 3 = may see you. By the near end of the step he is in: within your strike nobody can tell 1 yard from 4, so that is red
 local function step(e) if e.blind then return 1 elseif e.lo < e.sees then return 3 elseif e.lo < e.sees + ALERT then return 2 end return 1 end
 function S.Hue(e)
   local d = A.db.sight
@@ -79,7 +83,8 @@ function S.Scan()
     local kind = foe(u); local lv = kind and P(UnitLevel(u))
     if lv then
       local lo, hi = S.Far(u)
-      local e = { u = u, sees = S.Sees(lv, kind == "player", skill), far = hi and (lo + hi) / 2 or FAR, lo = lo, hi = hi, level = lv, blind = not hi and lo == 0 }          -- (blind: no ruler answered, so only how well he sees is known)
+      local e = { u = u, sees = S.Sees(lv, kind == "player", skill), far = hi and (lo + hi) / 2 or FAR, lo = lo, hi = hi, level = lv, blind = not hi and lo <= 10 }          -- (blind: no ruler answered, so only how well he sees is known)
+      if kind == "npc" and not S.test then S.Try(u) end
       e.mine = P(UnitIsUnit(u, "target"), false) == true; e.step = step(e); e.hue = S.Hue(e); l[#l + 1] = e
       local sure = e.far <= e.sees and 3 or e.far <= e.sees + ALERT and 2 or 1; e.score = sure * 100 + (e.step == 3 and e.sees >= 3 and 50 or 0) + (e.step > 1 and e.sees or e.sees - e.far)          -- (who can notice you comes first, and of those the one with the best eyes)
       if hi and (not worst or e.score > worst.score) then worst = e end
@@ -149,7 +154,8 @@ local function drawMarks(l)
         m.disc:SetShown(ring and d.under.fill); m.line:SetShown(ring and d.under.line)
         if ring then
           -- (how far he is comes in steps: glide from one to the next. The height is fitted to two pictures from the game, at 3 and at about 22 yards: it shrinks half as fast as the distance grows)
-          m.far = m:IsShown() and m.u == e.u and m.far + (e.far - m.far) * 0.4 or e.far; m.u = e.u
+          m.far = m:IsShown() and m.u == e.u and m.far + (max(1, e.far - BODY) - m.far) * 0.4 or max(1, e.far - BODY); m.u = e.u          -- (fitted without the bodies)
+         
           local y = S.Yard(m.far * 0.7); local down = S.Dropped() and 0 or -2.4 * low() * S.Yard(m.far * d.under.reach) * d.under.drop
           oval(m.disc, m, e.sees * y / 0.93, down); oval(m.line, m, e.sees * y / 0.93, down); local k = d.under.strength * (near and 1 or 0.75); m.disc:SetVertexColor(r, g, b, 0.4 * k); m.line:SetVertexColor(r, g, b, k)
         end
@@ -206,6 +212,14 @@ local function sortOut(where)
   local function go() if not work then return end local ok, err = coroutine.resume(work); if not ok then work = nil; error(err, 0) end if coroutine.status(work) == "dead" then work = nil else C_Timer.After(0, go) end end
   go()
 end
+-- does the game tell where a creature stands? ClosestUnitPosition is said to answer only in starting zones, and hides its answer. Tried once per creature you see, kept for us to read: how many values came, hidden or not
+local tried = {}
+function S.Try(u)
+  local id = P(UnitGUID(u)); id = type(id) == "string" and tonumber(id:match("^Creature%-.-%-.-%-.-%-.-%-(%d+)")); if not id or tried[id] or not rawget(_G, "ClosestUnitPosition") then return end tried[id] = true
+  local r = { pcall(ClosestUnitPosition, id) }; local n = 0; for i = 2, r[1] and 4 or 1 do if r[i] ~= nil then n = n + 1 end end
+  local g = A.sv.global; g.near = type(g.near) == "table" and g.near or {}; if #g.near >= 40 then table.remove(g.near, 1) end
+  g.near[#g.near + 1] = { id = id, ok = r[1], n = n, hidden = n > 0 and A.Secret(r[2]) or false }
+end
 function S.Sorted() return grid ~= nil and work == nil, grid, routes end
 local map
 local function newMap() local f = CreateFrame("Frame", "SecondNatureSpots", Minimap); f:SetAllPoints(); f:EnableMouse(false); f:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 4); f.p, f.d = {}, {}; f:Hide(); return f end
@@ -216,15 +230,15 @@ local function drawMap()
   if gridOf ~= where then sortOut(where) end
   if not grid then map:Hide(); S.says = "ForeverDB is not on, so the minimap stays empty." return end
   local okV, view = pcall(C_Minimap.GetViewRadius); view = okV and P(view) or 200; if view <= 0 then view = 200 end
-  local half = (P(Minimap:GetWidth()) or 140) / 2; local px = half / view
+  local wide = min(view * 0.94, d.reach); local half = (P(Minimap:GetWidth()) or 140) / 2; local px = half / view
   local face = P(C_CVar.GetCVar("rotateMinimap")) == "1" and P(GetPlayerFacing()) or 0; local c, s = cos(face), sin(face)
   local function at(wx, wy) local ex, no = -(wy - y) * px, (wx - x) * px; return ex * c + no * s, -ex * s + no * c end
   local n, skill = 0, S.Skill()
   if d.spots then
     local near = {}
-    for cx = floor((x - view) / CELL), floor((x + view) / CELL) do for cy = floor((y - view) / CELL), floor((y + view) / CELL) do
+    for cx = floor((x - wide) / CELL), floor((x + wide) / CELL) do for cy = floor((y - wide) / CELL), floor((y + wide) / CELL) do
       local q = grid[cx * 4096 + cy]
-      for i = 1, q and #q or 0, 3 do local far = (q[i] - x) ^ 2 + (q[i + 1] - y) ^ 2; if far < (view * 0.94) ^ 2 then local sees = S.Sees(q[i + 2], false, skill); if d.weak or sees >= 3 then near[#near + 1] = { far, q[i], q[i + 1], sees } end end end
+      for i = 1, q and #q or 0, 3 do local far = (q[i] - x) ^ 2 + (q[i + 1] - y) ^ 2; if far < wide ^ 2 then local sees = S.Sees(q[i + 2], false, skill); if d.weak or sees >= 3 then near[#near + 1] = { far, q[i], q[i + 1], sees } end end end
     end end
     table.sort(near, function(a, b) return a[1] < b[1] end)
     for i = 1, min(#near, 60) do
@@ -239,14 +253,14 @@ local function drawMap()
   if d.walks and routes then
     local r, g, b = U.Hex("ff9a3c")
     for _, q in ipairs(routes) do
-      if m < 120 and q.x1 < x + view and q.x2 > x - view and q.y1 < y + view and q.y2 > y - view then
+      if m < 120 and q.x1 < x + wide and q.x2 > x - wide and q.y1 < y + wide and q.y2 > y - wide then
         local gap, rest = view / 16, 0
         local last = q.loop and #q or #q - 2
         for i = 1, last, 2 do
           local ax, ay = q[i], q[i + 1]; local j = i + 2 <= #q and i + 2 or 1; local bx, by = q[j], q[j + 1]; local len = sqrt((bx - ax) ^ 2 + (by - ay) ^ 2); local t = rest
           while t < len and m < 120 do
             local wx, wy = ax + (bx - ax) * t / len, ay + (by - ay) * t / len; t = t + gap
-            if (wx - x) ^ 2 + (wy - y) ^ 2 < (view * 0.94) ^ 2 then
+            if (wx - x) ^ 2 + (wy - y) ^ 2 < wide ^ 2 then
               m = m + 1; local o = map.d[m]; if not o then o = map:CreateTexture(nil, "ARTWORK"); o:SetTexture(U.M .. "dot"); map.d[m] = o end
               local sx, sy = at(wx, wy); o:ClearAllPoints(); o:SetPoint("CENTER", map, "CENTER", sx, sy); o:SetSize(3 * d.size, 3 * d.size); o:SetVertexColor(r, g, b, d.strength); o:Show()
             end
@@ -283,7 +297,7 @@ local function alarm(l)
   local d, w = A.db.sight.warn, nil
   if not d.on then return end
   for _, e in ipairs(l) do
-    if e.hi and (d.target or not e.mine) and e.far < e.sees + (d.when == "sus" and ALERT or d.lead) and (not w or e.score > w.score) then w = e end
+    if e.hi and (d.target or not e.mine) and (e.far < e.sees + (d.when == "sus" and ALERT or d.lead) or e.lo > 0 and e.lo < e.sees + (d.when == "sus" and ALERT or 0)) and (not w or e.score > w.score) then w = e end
   end
   return w
 end
@@ -339,7 +353,7 @@ A:OnUnit("UNIT_SPELLCAST_SENT", "player", function() acted = GetTime() end)
 A:On("PLAYER_REGEN_DISABLED", function()
   if job and not S.test and GetTime() - acted > 1.5 and S.worst then
     local g, e = A.sv.global, S.worst; g.caught = type(g.caught) == "table" and g.caught or {}
-    table.insert(g.caught, { me = P(UnitLevel("player")), skill = S.Skill(), level = e.level, lo = e.lo, hi = e.hi, sees = floor(e.sees * 10 + 0.5) / 10 }); while #g.caught > 40 do table.remove(g.caught, 1) end
+    table.insert(g.caught, { me = P(UnitLevel("player")), skill = S.Skill(), level = e.level, lo = e.lo, hi = e.hi, mid = true, sees = floor(e.sees * 10 + 0.5) / 10 }); while #g.caught > 40 do table.remove(g.caught, 1) end
   end
   S.Refresh()
 end)
@@ -384,7 +398,7 @@ function S.Page(sounds)
     { "toggle", "sight.ring.on", "Ring at your feet", hint = "How near the most dangerous one may come. Inside it, he sees you.", show = on() },
     { "toggle", "sight.under.on", "Rings under enemies", hint = "The colour is the sure part. How big and where is a guess.", show = on() },
     { "toggle", "sight.eye.on", "Eyes on the name bars", hint = "Shut: you are safe. Half open: he may get suspicious. Wide open: he may see you.", show = on() },
-    { "toggle", "sight.map.on", "Spots and patrols on the minimap", hint = "Where they usually stand, from ForeverDB. Not where they are now, and only outdoors. Neutral ones too.", show = on() },
+    { "toggle", "sight.map.on", "Spots and patrols on the minimap", hint = "Where they usually stand near you, not where they are now. Only outdoors.", show = on() },
     { "toggle", "sight.warn.on", "Warning when somebody is about to see you", show = on() },
     { "custom", 122, table3, show = on() },
     { "text", "The distances were measured in Classic, from the front. From behind he sees you later. The game doesn't say which way he looks, and how far away he is comes in steps of 2 to 5 yards.", show = on() },
@@ -399,7 +413,7 @@ function S.Page(sounds)
     { "toggle", "sight.under.feet", "Move name bars down to their feet", hint = "While you are stealthed. The rings fit better then. If a fight starts, the bars stay down until it is over.", show = function() return on("under")() and S.CanDrop() end },
     { "head", "Shape of all rings", show = rings }, { "slider", "sight.ring.tilt", "How flat they lie", 0.1, 1, 0.01, pct, hint = "Press Test, click yourself, and match the circle under you. Use the height you usually look from.", show = rings }, { "slider", "sight.ring.fit", "Size of a yard", 0.4, 2, 0.01, pct, show = rings },
     { "head", "Eyes on the name bars", show = on("eye") }, { "toggle", "sight.eye.close", "Only when it gets close", show = on("eye") }, { "toggle", "sight.eye.harmless", "Also on those who hardly see you", show = on("eye") }, { "slider", "sight.eye.size", "Size", 12, 60, 1, show = on("eye") }, { "slider", "sight.eye.up", "Height above the bar", -40, 100, 1, show = on("eye") },
-    { "head", "On the minimap", show = on("map") }, { "toggle", "sight.map.spots", "Usual spots", show = on("map") }, { "toggle", "sight.map.walks", "Patrol routes", show = on("map") }, { "toggle", "sight.map.weak", "Also those who hardly see you", show = on("map") }, { "slider", "sight.map.size", "Size", 0.5, 2.5, 0.1, pct, show = on("map") }, { "slider", "sight.map.strength", "Strength", 0.1, 1, 0.05, pct, show = on("map") },
+    { "head", "On the minimap", show = on("map") }, { "toggle", "sight.map.spots", "Usual spots", show = on("map") }, { "toggle", "sight.map.walks", "Patrol routes", show = on("map") }, { "slider", "sight.map.reach", "How far around you", 15, 200, 5, function(v) return ("%d yd"):format(v) end, show = on("map") }, { "toggle", "sight.map.weak", "Also those who hardly see you", show = on("map") }, { "slider", "sight.map.size", "Size", 0.5, 2.5, 0.1, pct, show = on("map") }, { "slider", "sight.map.strength", "Strength", 0.1, 1, 0.05, pct, show = on("map") },
     { "head", "Warning", show = on("warn") }, { "choice", "sight.warn.when", "When", { { "see", "He is about to see you" }, { "sus", "He gets suspicious" } }, show = on("warn") }, { "slider", "sight.warn.lead", "Yards before he sees you", 0, 5, 0.5, hint = "Creatures of your level see you at 1.5 yards. From 1.5 on, you are warned for them too.", show = function() return on("warn")() and A.db.sight.warn.when == "see" end },
     { "toggle", "sight.warn.edge", "Red edge round the screen", show = on("warn") }, { "toggle", "sight.warn.red", "The ring at your feet turns red", show = on("warn") }, { "choice", "sight.warn.snd", "Sound", sounds, show = on("warn") }, { "toggle", "sight.warn.target", "Also for your own target", hint = "Off: no alarm for the one you are sneaking up on.", show = on("warn") }, w[1], w[2], w[3],
     { "head", "Who and how well", show = on() }, { "toggle", "sight.players", "Enemy players too", show = on() }, { "slider", "sight.extra", "Extra levels of stealth", 0, 15, 1, hint = "From gear. Your stealth talents are counted by themselves.", show = on() }, { "slider", "sight.more", "They see further", -5, 10, 0.5, yd, hint = "If you get seen sooner than the rings say.", show = on() },
