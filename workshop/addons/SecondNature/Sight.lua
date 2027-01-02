@@ -13,10 +13,10 @@ local floor, max, min, sqrt, cos, sin = math.floor, math.max, math.min, math.sqr
 local ALERT, TOUCH, FAR = 5, 1.5, 40          -- (suspicious that much sooner; that near everybody sees you; further than the longest ruler)
 S.defaults = {
   on = true, players = true, extra = 0, more = 0, tone = "near", low = "56c763", mid = "ffd23f", high = "ff5446",
-  ring = { on = true, close = false, sus = true, name = true, font = 13, strength = 0.85, fit = 1, tilt = 0.36, up = 0 },
-  under = { on = true, close = false, strength = 0.7, drop = 1, reach = 0.5, feet = false },
+  ring = { on = true, close = false, inner = true, fill = true, sus = true, name = true, font = 13, strength = 0.85, fit = 1, tilt = 0.36, up = 0 },
+  under = { on = true, close = false, line = true, fill = true, strength = 0.7, drop = 1, reach = 0.5, feet = false },
   eye = { on = true, close = false, harmless = true, size = 26, up = 16 },
-  map = { on = true, spots = true, walks = true, harmless = false, size = 1, strength = 0.8 },
+  map = { on = true, spots = true, walks = true, weak = true, size = 1, strength = 0.8 },
   warn = { on = true, when = "see", lead = 1, eye = true, text = true, size = 20, edge = true, red = true, target = true, snd = "bell" },
 }
 -- ---------------------------------------------------------------- how well somebody sees you
@@ -113,9 +113,9 @@ local function placeFeet()
   local k = d.strength; local cr, cg, cb = U.Hex(A.db.sight.warn.red and S.hot and A.db.sight.high or aim.hue)
   if S.hot and A.db.sight.warn.red and not A.db.calm then k = k * (0.7 + 0.3 * sin(GetTime() * 9)) end
   oval(feet.disc, feet, r); oval(feet.line, feet, r); feet.disc:SetVertexColor(cr, cg, cb, 0.34 * k * min(1, 240 / r))          -- (a big one is only a line: it must not tint the world)
-  feet.line:SetVertexColor(cr, cg, cb, k)
+  feet.line:SetVertexColor(cr, cg, cb, k); feet.line:SetShown(d.inner); feet.disc:SetShown(d.inner and d.fill)
   feet.sus:SetShown(d.sus); if d.sus then oval(feet.sus, feet, (now + ALERT) * y / 0.955); feet.sus:SetVertexColor(cr, cg, cb, 0.55 * k) end
-  feet.name:SetShown(d.name); feet.say:SetShown(d.name)
+  feet.name:SetShown(d.name); feet.say:SetShown(d.name and d.inner)          -- ("sees you here" belongs to the inner ring)
   if d.name then
     feet.name:SetFont(U.BOLD, d.font, "OUTLINE"); feet.say:SetFont(U.FONT, max(8, d.font - 1), "OUTLINE"); feet.say:SetTextColor(cr, cg, cb)
     feet.name:ClearAllPoints(); feet.name:SetPoint("BOTTOMLEFT", feet, "CENTER", min(r * 0.8, 260) + 8, r * d.tilt * 0.62); feet.say:ClearAllPoints(); feet.say:SetPoint("TOPLEFT", feet.name, "BOTTOMLEFT", 0, -1)
@@ -146,7 +146,7 @@ local function drawMarks(l)
         local m = mark(plate); m.want = true; m:SetScale(UIParent:GetEffectiveScale())
         local r, g, b = U.Hex(e.hue)
         m.eye:SetShown(eye); if eye then m.eye:SetTexture(PIC .. eyeOf(e)); m.eye:SetSize(d.eye.size, d.eye.size); m.eye:ClearAllPoints(); m.eye:SetPoint("BOTTOM", m, "CENTER", 0, d.eye.up); m.eye:SetVertexColor(r, g, b) end
-        m.disc:SetShown(ring); m.line:SetShown(ring)
+        m.disc:SetShown(ring and d.under.fill); m.line:SetShown(ring and d.under.line)
         if ring then
           -- (how far he is comes in steps: glide from one to the next. The height is fitted to two pictures from the game, at 3 and at about 22 yards: it shrinks half as fast as the distance grows)
           m.far = m:IsShown() and m.u == e.u and m.far + (e.far - m.far) * 0.4 or e.far; m.u = e.u
@@ -177,7 +177,8 @@ end
 local CELL = 120
 local grid, routes, gridOf, work
 local function letter() return P(UnitFactionGroup("player")) == "Horde" and "H" or "A" end
-local function hostile(db, id) local n = db.npc and db.npc[id]; local s = db.nfac and db.nfac[id]; if not n or type(s) == "string" and s:find(letter(), 1, true) then return end return n[4] and floor(((n[3] or n[4]) + n[4]) / 2 + 0.5) end
+local function hostile(db, id) local n = db.npc and db.npc[id]; local s = db.nfac and db.nfac[id]; if not n or type(s) == "string" and s:find(letter(), 1, true) or (n[4] or 0) <= 1 then return end          -- (friends, neutral ones who like you too, and rabbits)
+   return n[4] and floor(((n[3] or n[4]) + n[4]) / 2 + 0.5) end
 local loaded
 local function base() local db = rawget(_G, "ForeverDB"); if not db and not loaded and not InCombatLockdown() then loaded = true; pcall(C_AddOns.LoadAddOn, "ForeverDB"); db = rawget(_G, "ForeverDB") end return type(db) == "table" and type(db.spw) == "table" and db or nil end
 -- sorts the spots of this continent into squares, a little in every frame
@@ -211,9 +212,9 @@ local function newMap() local f = CreateFrame("Frame", "SecondNatureSpots", Mini
 local function drawMap()
   local d = A.db.sight.map
   local ok, x, y, _, where = pcall(UnitPosition, "player"); x, y, where = ok and P(x), ok and P(y), ok and P(where)
-  if not (x and y and where) or where ~= 0 and where ~= 1 then map:Hide() return end          -- (inside, the game keeps your place to itself)
+  if not (x and y and where) or where ~= 0 and where ~= 1 then map:Hide(); S.says = "in here the game doesn't say where you are, so the minimap stays empty." return end          -- (inside, the game keeps your place to itself)
   if gridOf ~= where then sortOut(where) end
-  if not grid then map:Hide() return end
+  if not grid then map:Hide(); S.says = "ForeverDB is not on, so the minimap stays empty." return end
   local okV, view = pcall(C_Minimap.GetViewRadius); view = okV and P(view) or 200; if view <= 0 then view = 200 end
   local half = (P(Minimap:GetWidth()) or 140) / 2; local px = half / view
   local face = P(C_CVar.GetCVar("rotateMinimap")) == "1" and P(GetPlayerFacing()) or 0; local c, s = cos(face), sin(face)
@@ -223,10 +224,10 @@ local function drawMap()
     local near = {}
     for cx = floor((x - view) / CELL), floor((x + view) / CELL) do for cy = floor((y - view) / CELL), floor((y + view) / CELL) do
       local q = grid[cx * 4096 + cy]
-      for i = 1, q and #q or 0, 3 do local far = (q[i] - x) ^ 2 + (q[i + 1] - y) ^ 2; if far < (view * 0.94) ^ 2 then local sees = S.Sees(q[i + 2], false, skill); if d.harmless or sees >= 3 then near[#near + 1] = { far, q[i], q[i + 1], sees } end end end
+      for i = 1, q and #q or 0, 3 do local far = (q[i] - x) ^ 2 + (q[i + 1] - y) ^ 2; if far < (view * 0.94) ^ 2 then local sees = S.Sees(q[i + 2], false, skill); if d.weak or sees >= 3 then near[#near + 1] = { far, q[i], q[i + 1], sees } end end end
     end end
     table.sort(near, function(a, b) return a[1] < b[1] end)
-    for i = 1, min(#near, 40) do
+    for i = 1, min(#near, 60) do
       local e = near[i]; n = n + 1
       local p = map.p[n]; if not p then p = { ringOn(map, "ARTWORK", "sdisc"), ringOn(map, "ARTWORK", "sring", 1), map:CreateTexture(nil, "ARTWORK", nil, 2) }; p[3]:SetTexture(U.M .. "dot"); map.p[n] = p end
       local ax, ay = at(e[2], e[3]); local w = max(9 * d.size, e[4] * 2 * px); local r, g, b = U.Hex(e[4] < 3 and A.db.sight.low or e[4] < 7.5 and A.db.sight.mid or A.db.sight.high)
@@ -256,6 +257,7 @@ local function drawMap()
     end
   end
   for i = m + 1, #map.d do map.d[i]:Hide() end
+  S.says = not work and ("on the minimap: %s, %s."):format(d.spots and n .. " usual spots" or "usual spots are switched off", not d.walks and "patrols are switched off" or m > 0 and "and a patrol route" or "no patrol route known here")
   map:Show()
 end
 -- ---------------------------------------------------------------- the warning
@@ -318,10 +320,10 @@ function S.Refresh()
   if S.test and (InCombatLockdown() or not A:Live() or not A.db.sight.on) then S.test = false end
   local on = S.Active()
   if on and not job then ask(); turn = 0; job, glide = A:Every(0.2, look), A:Every(0.03, pulse) elseif not on and job then job, glide = A:Stop(job), A:Stop(glide); clear() end
-  dropBars(on and A.db.sight.under.on and A.db.sight.under.feet)
+  local u = A.db.sight.under; dropBars(on and u.on and u.feet and (u.line or u.fill))
   if on then look() elseif A.arranging and A:Live() and A.db.sight.on and A.db.sight.warn.on and S.Can() then S.Example(warn); warn:Show() elseif not job then warn:Hide() end
 end
-function S.Test() if InCombatLockdown() then A:Print("not in a fight.") return end if not (A:Live() and A.db.sight.on) then A:Print("switch stealth vision on first.") return end if not S.Can() then A:Print("this is for rogues and druids.") return end S.test = not S.test; S.Refresh() end
+function S.Test() if InCombatLockdown() then A:Print("not in a fight.") return end if not (A:Live() and A.db.sight.on) then A:Print("switch stealth vision on first.") return end if not S.Can() then A:Print("this is for rogues and druids.") return end S.test = not S.test; S.Refresh(); if S.test and A.db.sight.map.on then S.turn = (S.turn or 0) + 1; local mine, tries = S.turn, 0; S.says = nil; local function tell() tries = tries + 1; if not S.test or mine ~= S.turn then return end if S.says then A:Print(S.says) elseif tries < 15 then C_Timer.After(1, tell) end end C_Timer.After(1, tell) end end
 function S.Stop() S.test = false; if feet then job, glide = A:Stop(job), A:Stop(glide); clear(); dropBars(false) end end
 function S.Start()
   raise()          -- (left over from a logout in a fight, or switched off since)
@@ -368,7 +370,7 @@ local function table3(row)
     for i, f in ipairs(r.f) do
       local lv = max(1, me + LV[i]); local e = { sees = S.Sees(lv), step = 1, blind = true }; local c = e.sees < 3 and d.low or e.sees < 7.5 and d.mid or d.high; local R1, G1, B1 = U.Hex(c)
       f.t:SetText("Level " .. lv); f.w:SetText(("sees you at %.1f yards"):format(e.sees)); f.eye:SetTexture(PIC .. eyeOf(e)); f.eye:SetVertexColor(R1, G1, B1); f.eye:SetAlpha(d.eye.on and 1 or 0.2)
-      for k, t in ipairs({ f.disc, f.line }) do t:ClearAllPoints(); t:SetPoint("CENTER", f, "TOP", 0, -70); local w = min(180, 14 + e.sees * 9); t:SetSize(w, w * d.ring.tilt); t:SetVertexColor(R1, G1, B1, (k == 1 and 0.4 or 1) * (d.under.on and d.under.strength or 0.15)) end
+      for k, t in ipairs({ f.disc, f.line }) do t:ClearAllPoints(); t:SetPoint("CENTER", f, "TOP", 0, -70); local w = min(180, 14 + e.sees * 9); t:SetSize(w, w * d.ring.tilt); t:SetVertexColor(R1, G1, B1, (k == 1 and 0.4 or 1) * (d.under.on and d.under.strength or 0.15)); t:SetShown(k == 1 and d.under.fill or k == 2 and d.under.line) end
     end
   end
   return r
@@ -390,14 +392,14 @@ function S.Page(sounds)
     { "button", function() if InCombatLockdown() then A:Print("not in a fight.") return end pcall(C_CVar.SetCVar, "nameplateShowEnemies", "1"); A:Changed("sight") end, "Enemy name bars", "Turn on", show = function() return on()() and not bars() end },
     { "button", function() S.Test() end, "Show it without stealth, to set it up", "Test", show = on() },
     { "head", "Ring at your feet", show = on("ring") },
-    { "toggle", "sight.ring.close", "Only when it gets close", show = on("ring") }, { "toggle", "sight.ring.sus", "Dashed ring: here he gets suspicious", show = on("ring") }, { "toggle", "sight.ring.name", "Say who it is", show = on("ring") }, { "slider", "sight.ring.font", "Letters", 9, 24, 1, show = on("ring") }, { "slider", "sight.ring.strength", "Strength", 0.1, 1, 0.05, pct, show = on("ring") },
+    { "toggle", "sight.ring.close", "Only when it gets close", show = on("ring") }, { "toggle", "sight.ring.inner", "Inner circle: here he sees you", show = on("ring") }, { "toggle", "sight.ring.fill", "Colour inside the inner circle", show = function() return on("ring")() and A.db.sight.ring.inner end }, { "toggle", "sight.ring.sus", "Dashed ring: here he gets suspicious", show = on("ring") }, { "toggle", "sight.ring.name", "Say who it is", show = on("ring") }, { "slider", "sight.ring.font", "Letters", 9, 24, 1, show = on("ring") }, { "slider", "sight.ring.strength", "Strength", 0.1, 1, 0.05, pct, show = on("ring") },
     { "slider", "sight.ring.up", "Up and down", -200, 200, 1, show = on("ring") },
     { "head", "Rings under enemies", show = on("under") },
-    { "toggle", "sight.under.close", "Only when it gets close", show = on("under") }, { "slider", "sight.under.strength", "Strength", 0.1, 1, 0.05, pct, show = on("under") }, { "slider", "sight.under.drop", "How far under the name bar", 0, 2.5, 0.05, pct, show = function() return on("under")() and not A.db.sight.under.feet end }, { "slider", "sight.under.reach", "Higher when he is far away", 0, 1.2, 0.05, pct, show = function() return on("under")() and not A.db.sight.under.feet end },
+    { "toggle", "sight.under.close", "Only when it gets close", show = on("under") }, { "toggle", "sight.under.line", "Circle line", show = on("under") }, { "toggle", "sight.under.fill", "Colour inside the circle", show = on("under") }, { "slider", "sight.under.strength", "Strength", 0.1, 1, 0.05, pct, show = on("under") }, { "slider", "sight.under.drop", "How far under the name bar", 0, 2.5, 0.05, pct, show = function() return on("under")() and not A.db.sight.under.feet end }, { "slider", "sight.under.reach", "Higher when he is far away", 0, 1.2, 0.05, pct, show = function() return on("under")() and not A.db.sight.under.feet end },
     { "toggle", "sight.under.feet", "Move name bars down to their feet", hint = "While you are stealthed. The rings fit better then. If a fight starts, the bars stay down until it is over.", show = function() return on("under")() and S.CanDrop() end },
     { "head", "Shape of all rings", show = rings }, { "slider", "sight.ring.tilt", "How flat they lie", 0.1, 1, 0.01, pct, hint = "Press Test, click yourself, and match the circle under you. Use the height you usually look from.", show = rings }, { "slider", "sight.ring.fit", "Size of a yard", 0.4, 2, 0.01, pct, show = rings },
     { "head", "Eyes on the name bars", show = on("eye") }, { "toggle", "sight.eye.close", "Only when it gets close", show = on("eye") }, { "toggle", "sight.eye.harmless", "Also on those who hardly see you", show = on("eye") }, { "slider", "sight.eye.size", "Size", 12, 60, 1, show = on("eye") }, { "slider", "sight.eye.up", "Height above the bar", -40, 100, 1, show = on("eye") },
-    { "head", "On the minimap", show = on("map") }, { "toggle", "sight.map.spots", "Usual spots", show = on("map") }, { "toggle", "sight.map.walks", "Patrol routes", show = on("map") }, { "toggle", "sight.map.harmless", "Also those who hardly see you", show = on("map") }, { "slider", "sight.map.size", "Size", 0.5, 2.5, 0.1, pct, show = on("map") }, { "slider", "sight.map.strength", "Strength", 0.1, 1, 0.05, pct, show = on("map") },
+    { "head", "On the minimap", show = on("map") }, { "toggle", "sight.map.spots", "Usual spots", show = on("map") }, { "toggle", "sight.map.walks", "Patrol routes", show = on("map") }, { "toggle", "sight.map.weak", "Also those who hardly see you", show = on("map") }, { "slider", "sight.map.size", "Size", 0.5, 2.5, 0.1, pct, show = on("map") }, { "slider", "sight.map.strength", "Strength", 0.1, 1, 0.05, pct, show = on("map") },
     { "head", "Warning", show = on("warn") }, { "choice", "sight.warn.when", "When", { { "see", "He is about to see you" }, { "sus", "He gets suspicious" } }, show = on("warn") }, { "slider", "sight.warn.lead", "Yards before he sees you", 0, 5, 0.5, hint = "Creatures of your level see you at 1.5 yards. From 1.5 on, you are warned for them too.", show = function() return on("warn")() and A.db.sight.warn.when == "see" end },
     { "toggle", "sight.warn.edge", "Red edge round the screen", show = on("warn") }, { "toggle", "sight.warn.red", "The ring at your feet turns red", show = on("warn") }, { "choice", "sight.warn.snd", "Sound", sounds, show = on("warn") }, { "toggle", "sight.warn.target", "Also for your own target", hint = "Off: no alarm for the one you are sneaking up on.", show = on("warn") }, w[1], w[2], w[3],
     { "head", "Who and how well", show = on() }, { "toggle", "sight.players", "Enemy players too", show = on() }, { "slider", "sight.extra", "Extra levels of stealth", 0, 15, 1, hint = "From gear. Your stealth talents are counted by themselves.", show = on() }, { "slider", "sight.more", "They see further", -5, 10, 0.5, yd, hint = "If you get seen sooner than the rings say.", show = on() },
