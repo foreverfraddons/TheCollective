@@ -5,7 +5,7 @@ local U = A.UI
 function A.Yields(key) local o = A.hub.addons.anysecond; return o ~= nil and o.db ~= nil and type(o.db.k) == "table" and o.db.k.on == true and (not key or o.db.k.key ~= "") and o:Live() == true end
 A.SOUND = { none = false, tick = "IG_MAINMENU_OPTION_CHECKBOX_ON", bell = "ALARM_CLOCK_WARNING_3", chime = "UI_EPICLOOT_TOAST", drum = "RAID_WARNING" }
 local SOUNDS = { { "none", "No sound" }, { "tick", "Tick" }, { "bell", "Bell" }, { "chime", "Chime" }, { "drum", "Drum" } }
-local R, K, L = A.R, A.K, A.L
+local R, K, L, S = A.R, A.K, A.L, A.S
 local P = A.Plain
 local mid, side, job, test, soon
 local fight = false
@@ -13,6 +13,7 @@ local defaults = {
   show = { mid = true, bar = true, side = true }, list = {}, fill = {}, game = true, gameSnd = "none", key = "", colour = "ffd75e", calm = false,
   mid = { size = 64, font = 15, word = "name", click = false }, bar = { glow = 0.9, line = true }, side = { size = 26, font = 14, word = "name", to = "right", most = 3 },
   lock = { on = true, key = "", size = 44, font = 13, words = true, hard = false },
+  sight = S.defaults,
 }
 local PLACE = { mid = { 0, -120 }, side = { 110, 20 }, lock = { -300, -60 } }
 local function look(id, name, about, m, b, s) return { id = id, name = name, about = about, values = { ["show.mid"] = m, ["show.bar"] = b, ["show.side"] = s, pos = PLACE } } end
@@ -146,10 +147,10 @@ local function paint()
 end
 function A.Soon() if soon then return end soon = true; C_Timer.After(0, function() soon = nil; if A:Live() then paint() end end) end
 local function clock() local on = A:Live() and fight and not A.Yields(); if on and not job then job = A:Every(0.2, paint) elseif not on and job then job = A:Stop(job) end end          -- (what runs out has no moment of its own)
-function A.OnRefresh() local d = A.db.side; side:SetSize(d.size, d.size); A:PlaceAll(); K.Write(); L.Refresh(); clock(); paint() end
+function A.OnRefresh() local d = A.db.side; side:SetSize(d.size, d.size); A:PlaceAll(); K.Write(); L.Refresh(); clock(); paint(); S.Refresh() end
 function A.OnOn() fight = InCombatLockdown(); where = nil end
-function A.OnOff() test = false; job = A:Stop(job); R.Forget(); mid:Hide(); side:Hide(); breathe(mid, false); drawSide(side, {}); drawBars({}); K.Write(); L.Refresh() end
-function A.OnArrange() test = false; K.Write(); L.Refresh(); paint() end
+function A.OnOff() test = false; job = A:Stop(job); R.Forget(); mid:Hide(); side:Hide(); breathe(mid, false); drawSide(side, {}); drawBars({}); K.Write(); L.Refresh(); S.Stop() end
+function A.OnArrange() test = false; K.Write(); L.Refresh(); paint(); S.Refresh() end
 A:On("PLAYER_REGEN_DISABLED", function() fight = true; test = false; clock(); A.Soon() end)
 A:On("PLAYER_REGEN_ENABLED", function() fight = false; clock(); A.Soon() end)
 A:On("SPELLS_CHANGED", function() where = nil; K.Write(); A.Soon() end)
@@ -222,7 +223,7 @@ local pct = function(v) return ("%d%%"):format(v * 100 + 0.5) end
 local MID = { { "slider", "mid.size", "Size", 30, 140, 1 }, { "slider", "mid.font", "Letters", 9, 30, 1 }, { "choice", "mid.word", "Word under it", WORDS }, { "toggle", "mid.click", "Can be clicked", hint = "Then it keeps that spot for the whole fight: clicks there never reach the world." } }
 local SIDE = { { "slider", "side.size", "Size", 14, 64, 1 }, { "slider", "side.font", "Letters", 9, 30, 1 }, { "choice", "side.word", "Word", WORDS }, { "choice", "side.to", "Word stands", { { "right", "Right of it" }, { "left", "Left of it" } } }, { "slider", "side.most", "At most", 1, 6, 1 } }
 local LOCK = { { "slider", "lock.size", "Size of the button", 24, 96, 1 }, { "slider", "lock.font", "Letters", 9, 24, 1 }, { "toggle", "lock.words", "Name and number" } }
-local function own(k) return k == "mid" and MID or k == "side" and SIDE or LOCK end
+local function own(k) return k == "mid" and MID or k == "side" and SIDE or k == "warn" and S.Warn() or LOCK end
 local function on(k) return function() return A.db.show[k] end end
 local function with(l, show) local o = {}; for i, x in ipairs(l) do local c = {}; for a, b in pairs(x) do c[a] = b end c.show = show; o[i] = c end return o end
 local function join(...) local o = {}; for _, l in ipairs({ ... }) do if l.name then for a, b in pairs(l) do if type(a) ~= "number" then o[a] = b end end end for _, x in ipairs(l) do o[#o + 1] = x end end return o end
@@ -246,6 +247,7 @@ local pages = {
     { "text", function() return not rogue() and "This part is for rogues." or not L.Can() and "You have not learned Pick Lock yet." or "The button is there while you carry a locked box, and rests during a fight. One tap, one box, easiest first." end },
     { "toggle", "lock.on", "Lockbox button", show = rogue }, { "custom", 40, keyRow("lock.key", "Key", "Click, then press the key. Escape takes it off. It is only taken while you carry a box you can pick; the rest of the time it does its normal job."), show = rogue },
     { "toggle", "lock.hard", "Also show boxes that are too hard", hint = "With the skill they ask for. The button can't pick those.", show = rogue }, unpack(with(LOCK, rogue)) },
+  S.Page(SOUNDS),
 }
 -- the picture above the pages: one of each
 local function preview(box)
@@ -260,20 +262,20 @@ local function preview(box)
     b[2]:SetTexture(C_Spell.GetSpellTexture(x[1].id)); local r, g, bl = U.Hex(d.colour); local k = d.bar.glow; b.m.halo:SetVertexColor(r * k, g * k, bl * k); b.m.edge:Key(d.colour, d.bar.line and 1 or 0)
   end
 end
-local editor = { kinds = { { "mid", "Big, in the middle" }, { "side", "Beside you" }, { "lock", "Lockbox button" } },
-  grip = function(k, id) return id == "*" and { w = k .. ".size", h = k .. ".size" } or nil end,
-  parts = function(k) return k == "lock" and { n = { "lock.size" }, name = { "lock.font", "lock.words" }, why = { "lock.font" } } or { halo = { "colour", "calm" }, word = { k .. ".word", k .. ".font" }, k = { "mid.size" } } end,
-  make = function(h, k) if k == "lock" then return L.Make(h) end local f = k == "mid" and newMid(h) or newLine(h); f:SetPoint("CENTER"); return f end,
-  size = function(k) local d = A.db[k]; if k == "mid" then return d.size, d.size + 30 end return d.size + 8 + d.font * 7, d.size end,
-  draw = function(f, k) if k == "lock" then L.Example(f) elseif k == "mid" then drawMid(f, example()[1]) else drawLine(f, example()[1]) end end,
+local editor = { kinds = { { "mid", "Big, in the middle" }, { "side", "Beside you" }, { "lock", "Lockbox button" }, { "warn", "Stealth warning" } },
+  grip = function(k, id) if k == "warn" then return id == "*" and { w = "sight.warn.size", h = "sight.warn.size" } or nil end return id == "*" and { w = k .. ".size", h = k .. ".size" } or nil end,
+  parts = function(k) if k == "warn" then return { eye = { "sight.warn.eye", "sight.high" }, name = { "sight.warn.text", "sight.warn.size" }, say = { "sight.warn.text", "sight.high" } } end return k == "lock" and { n = { "lock.size" }, name = { "lock.font", "lock.words" }, why = { "lock.font" } } or { halo = { "colour", "calm" }, word = { k .. ".word", k .. ".font" }, k = { "mid.size" } } end,
+  make = function(h, k) if k == "warn" then local f = S.NewWarn(h); f:SetPoint("CENTER", 0, 20); return f end if k == "lock" then return L.Make(h) end local f = k == "mid" and newMid(h) or newLine(h); f:SetPoint("CENTER"); return f end,
+  size = function(k) if k == "warn" then local s = A.db.sight.warn.size; return s * 11, s * 5 end local d = A.db[k]; if k == "mid" then return d.size, d.size + 30 end return d.size + 8 + d.font * 7, d.size end,
+  draw = function(f, k) if k == "warn" then S.Example(f) elseif k == "lock" then L.Example(f) elseif k == "mid" then drawMid(f, example()[1]) else drawLine(f, example()[1]) end end,
   rows = own }
-A:Setup({ editor = editor, name = "Second Nature", slug = "secondnature", rev = 2, version = "0.2.0", slash = { "second", "secondnature" }, words = "test", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 130,
+A:Setup({ editor = editor, name = "Second Nature", slug = "secondnature", rev = 3, version = "0.3.0", slash = { "second", "secondnature" }, words = "test, sight", defaults = defaults, looks = looks, pages = pages, preview = preview, previewHeight = 130,
   open = { list = true, fill = true }, mine = { key = true, ["lock.key"] = true }, check = R.Check,
-  command = function(w) if w == "test" then if A.Yields() then A:Print("Any Second shows these now.") elseif A:Live() and not InCombatLockdown() then test = not test; paint() end return true end end,
+  command = function(w) if w == "sight" then S.Test() return true end if w == "test" then if A.Yields() then A:Print("Any Second shows these now.") elseif A:Live() and not InCombatLockdown() then test = not test; paint() end return true end end,
   start = function()
     mid, side = newMid(UIParent), CreateFrame("Frame", nil, UIParent); side:EnableMouse(false)
     for _, f in ipairs({ mid, side }) do f:SetFrameStrata("MEDIUM"); f:Hide() end
     mid:SetSize(64, 64); side:SetSize(26, 26)
     A:Piece("mid", mid, "Reaction, big", 0, -120, { size = "mid.size", on = function() return A.db.show.mid end, placed = K.At })
-    A:Piece("side", side, "Reaction, beside you", 110, 20, { size = "side.size", on = function() return A.db.show.side end })
+    A:Piece("side", side, "Reaction, beside you", 110, 20, { size = "side.size", on = function() return A.db.show.side end }); S.Start()
   end })

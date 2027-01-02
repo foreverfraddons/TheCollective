@@ -649,3 +649,12 @@ do
     GetCombatSessionSourceFromID = function(id, k, g) return source(get(id), g) end, GetCombatSessionSourceFromType = function(t, k, g) return source(byType(t), g) end, ResetAllCombatSessions = function() W.fights = {} end }
 end
 W.cvars.damageMeterEnabled = "1"
+
+-- stealth, name bars, how far, and where you are (Second Nature's stealth vision)
+function IsStealthed() return W.stealth == true end function GetCameraZoom() return W.zoom or 12 end function GetPlayerFacing() return W.facing or 0 end
+W.plates = {}; C_NamePlate = rawget(_G, "C_NamePlate") or {}; C_NamePlate.GetNamePlateForUnit = function(u) if not W.units[u] then return end local p = W.plates[u]; if not p then p = CreateFrame("Frame", nil, UIParent); p:SetSize(110, 30); p:SetPoint("CENTER", 0, 100); W.plates[u] = p end return p end
+W.ruler = { [8149] = 5, [17626] = 10, [4559] = 15, [10645] = 20, [13289] = 25, [835] = 30 }
+C_Item.IsItemInRange = function(id, u) local x = W.units[u]; local r = W.ruler[id]; if not x or not x.far or not r then return end return x.far <= r end
+C_Item.RequestLoadItemDataByID = C_Item.RequestLoadItemDataByID or function() end
+function UnitPosition() if W.pos then return W.pos[1], W.pos[2], 0, W.pos[3] or 0 end end
+C_Minimap.GetViewRadius = function() return W.view or 200 end
